@@ -1,0 +1,29 @@
+{
+  "name": "my-expert",
+  "version": "1.0.0",
+  "description": "One English sentence about what this expert does.",
+  "author": { "name": "", "email": "" },
+  "agents": ["./agents/my-expert.md"],
+  "expertType": "agent",
+  "agentName": "my-expert",
+  "plugin": "my-expert",
+  "displayName": { "zh": "专家名称", "en": "Expert Name" },
+  "profession": { "zh": "职业或岗位", "en": "Profession" },
+  "displayDescription": {
+    "zh": "用四十到五十个字说明这位专家擅长什么、适合哪些场景，以及最终会交付什么样的结果给用户。",
+    "en": "What this expert is good at, when to use it and what it delivers."
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": "07-SalesCommerce",
+  "defaultInitPrompt": { "zh": "第一条示例问题", "en": "First example prompt" },
+  "tags": [
+    { "zh": "标签一", "en": "Tag one" },
+    { "zh": "标签二", "en": "Tag two" },
+    { "zh": "标签三", "en": "Tag three" }
+  ],
+  "quickPrompts": [
+    { "zh": "第一条示例问题", "en": "First example prompt" },
+    { "zh": "第二条示例问题", "en": "Second example prompt" },
+    { "zh": "第三条示例问题", "en": "Third example prompt" }
+  ]
+}

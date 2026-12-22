@@ -16,6 +16,8 @@ docker compose ps
 Probe 'studio' 'http://127.0.0.1:13000/main/api/healthz'
 Probe 'core' 'http://127.0.0.1:13001/main/api/healthz'
 Probe 'gitea' 'http://127.0.0.1:13002/api/healthz'
+# Any well-formed link serves the page, which then says whether the link exists.
+try { Write-Host "share $((Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:13004/s/aaaaaaaaaa' -TimeoutSec 10).StatusCode)" } catch { Write-Host "share FAIL $($_.Exception.Message)"; $failed = $true }
 docker exec nocobase-platform-core-1 node -e "fetch('http://minio:9000/minio/health/live').then(r=>{console.log('minio '+r.status); process.exit(+!r.ok)}).catch(()=>process.exit(1))"
 if ($LASTEXITCODE -ne 0) { Write-Host 'minio FAIL'; $failed = $true }
 if ($failed) { exit 1 }

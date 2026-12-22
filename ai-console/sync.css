@@ -1,0 +1,56 @@
+.app .dev section.sync{padding:0;margin-bottom:24px}
+.dev .sync header{height:auto;padding:14px 18px 0;font-size:15px}
+.sync header div{display:flex;gap:8px}
+.sync header button,.sync header a,.syncHead>button{border:1px solid #e3e6eb;border-radius:8px;height:32px;padding:0 11px;gap:6px;font-size:13px;font-weight:400;color:#101727;white-space:nowrap}
+.sync header a{display:inline-flex;align-items:center;text-decoration:none}
+.sync header a:hover,.sync header button:hover,.syncHead>button:hover{background:#f5f7f9;color:#101727}
+.sync header button.dark{background:#101727;border-color:#101727;color:white}
+.sync header button.dark:hover{background:#2a3242;color:white}
+.dev .sync>p{margin:4px 18px 16px}
+.sync small{margin:0;font-size:12px;color:#758094;line-height:1.6;overflow-wrap:anywhere}
+.sync form{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;padding:16px 18px 18px;border-top:1px solid #edf0f4;background:#fafbfc}
+.syncAdd{display:flex;gap:8px;margin:8px 0}
+.app .syncAdd input{margin:0;flex:1;min-width:0;width:100%}
+.syncAdd .primary{flex:none}
+.sync form pre{margin:0;padding:12px 16px;border-left:2px solid #dce1e8;font:12px/1.9 Consolas,"Microsoft YaHei",monospace;color:#485366;white-space:pre-wrap}
+.syncRepo{border-top:1px solid #edf0f4;padding:14px 18px}
+.syncHead{display:flex;align-items:center;gap:12px}
+.syncHead>svg{color:#485366}
+.syncHead a{display:inline-flex;align-items:center;gap:4px;color:#101727;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.syncHead a:hover{text-decoration:underline}
+.syncHead .grow>span{display:block;font-size:12px;color:#758094;margin-top:3px;overflow-wrap:anywhere}
+.dev .syncError{margin:12px 0 0 30px;color:#a16207}
+.syncRepo details{margin:12px 0 0 30px}
+.syncRepo summary{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;color:#596475;list-style:none}
+.syncRepo summary::-webkit-details-marker{display:none}
+.syncRepo summary svg{transition:transform .16s;transform:rotate(-90deg)}
+.syncRepo details[open] summary svg{transform:none}
+.sync summary b,.sync li>b{font-weight:500;font-size:12px;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.sync .plain{color:#596475;background:#f1f3f6}
+.syncRepo ul{list-style:none;margin:8px 0 0;padding:0}
+.syncRepo li{display:flex;align-items:flex-start;gap:14px;padding:10px 0;border-top:1px solid #f0f2f5}
+.syncRepo li em{font-style:normal;font-size:12px;color:#596475;width:56px;flex:none;line-height:20px}
+.syncRepo li .grow>span{display:flex;align-items:baseline;gap:8px;line-height:20px;overflow-wrap:anywhere}
+.syncRepo li .link{text-align:left;font-weight:500}
+.sync small.say{color:#8a5a0a}
+.repoDialog p{line-height:1.65}
+.repoDialog a{display:inline-flex;align-items:center;gap:6px;color:#33445d;font-size:13px}
+.repoDialog footer>a{margin-right:auto}
+.peopleTitle{font-size:13px;color:#475569;margin-bottom:7px}
+.people{border:1px solid #e3e6eb;border-radius:10px;padding:4px 12px 11px;margin:0 0 4px}
+.people ul{list-style:none;margin:0;padding:0;max-height:232px;overflow:auto;scrollbar-width:thin}
+.people li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f5;font-size:13px}
+.people li i{flex:none;width:28px;height:28px;border-radius:8px;background:#eef0f3;color:#485366;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600}
+.people li span{flex:1;min-width:0;overflow-wrap:anywhere;color:#151d2c}
+.people li small{margin:0;font-size:12px;color:#758094}
+.dialog .people li select{width:96px;flex:none;height:32px;margin:0;padding:0 8px;font-size:13px}
+.people>a{margin-top:11px}
+.dialog .people p{margin:10px 0 0}
+.peopleFind{display:flex;align-items:center;gap:8px;border-bottom:1px solid #edf0f4;color:#758094}
+.dialog .people .peopleFind input{border:0;box-shadow:none;margin:0;padding:0;outline-offset:4px}
+.cloneLine{display:flex;align-items:center;gap:10px;background:#f6f7fa;border-radius:10px;padding:10px 10px 10px 14px;margin:14px 0}
+.cloneLine code{flex:1;min-width:0;overflow-wrap:anywhere;font:12.5px/1.6 Consolas,monospace;color:#101727}
+.cloneLine button{flex:none;gap:6px;border:1px solid #dce2eb;background:white;border-radius:8px;height:32px;padding:0 10px;font-size:13px}
+.repoFailed{background:#fff8e8;color:#8a5a0a;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.7;margin:0 0 12px}
+@media(max-width:800px){.sync form{grid-template-columns:1fr;gap:14px}.syncHead{flex-wrap:wrap}.syncHead .grow{flex-basis:calc(100% - 32px)}.syncRepo details,.dev .syncError{margin-left:0}.dev .sync header{align-items:flex-start;gap:10px;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.syncRepo summary svg{transition:none}}

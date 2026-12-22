@@ -1,0 +1,118 @@
+import { useEffect, useRef } from 'react'
+import * as THREE from 'three'
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mark } from './mark.mjs'
+
+// A softbox whose brightness fades across its width, so flat faces reflect a gradient and not a flat patch.
+function softbox(stops, vertical) {
+  const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = c.getContext('2d')
+  const fill = vertical ? g.createLinearGradient(0, 0, 0, 256) : g.createLinearGradient(0, 0, 256, 0)
+  stops.forEach(([at, color]) => fill.addColorStop(at, color))
+  g.fillStyle = fill; g.fillRect(0, 0, 256, 256)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+
+function studio(renderer, colour) {
+  const room = new THREE.Scene(); room.background = new THREE.Color('#0b0b0d')
+  const used = []
+  const panel = (w, h, at, power, stops, vertical) => {
+    const map = softbox(stops, vertical), geometry = new THREE.PlaneGeometry(w, h)
+    const material = new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }); material.color.setScalar(power)
+    const mesh = new THREE.Mesh(geometry, material); mesh.position.set(...at); mesh.lookAt(0, 0, 0)
+    room.add(mesh); used.push(map, geometry, material)
+  }
+  const white = [[0, '#000'], [.45, '#777'], [1, '#fff']]
+  const spectrum = [[0, '#8f7bff'], [.22, '#4aa3ff'], [.42, '#3fd6a4'], [.6, '#ffd166'], [.8, '#ff8a4c'], [1, '#ff5d6c']]
+  // Left: what the front faces mirror. Right: the sides. Top: the bevels.
+  panel(15, 13, [-8, 2.5, 6], 1.1, white)
+  panel(9, 11, [8, 2, -4], colour ? 3.2 : 1.3, colour ? spectrum : white, true)
+  panel(12, 6, [0, 9, 1], 2.6, colour ? spectrum : [[0, '#fff'], [1, '#666']])
+  const pmrem = new THREE.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0.015)
+  pmrem.dispose(); used.forEach(u => u.dispose())
+  return target
+}
+
+export default function Sculpture({ light }) {
+  const host = useRef(null), level = useRef(light), wake = useRef(null)
+  level.current = light
+  useEffect(() => { wake.current?.() }, [light])
+  useEffect(() => {
+    const box = host.current
+    let renderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, failIfMajorPerformanceCaveat: true })
+      // Without a graphics card the page would freeze for seconds; the flat mark takes the sculpture's place.
+      const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
+      if (info && /swiftshader|llvmpipe|basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) throw renderer.dispose()
+    } catch { box.classList.add('flat'); return }
+    renderer.toneMapping = THREE.NeutralToneMapping
+    box.append(renderer.domElement)
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .1, 60)
+    const plain = studio(renderer, false), tinted = studio(renderer, true)
+
+    const shapes = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${mark}"/></svg>`).paths.flatMap(p => SVGLoader.createShapes(p))
+    let geometry = new THREE.ExtrudeGeometry(shapes, { depth: 120, bevelEnabled: true, bevelSize: 7, bevelOffset: -7, bevelThickness: 7, bevelSegments: 6, curveSegments: 20 })
+    geometry.center(); geometry.scale(.005, -.005, .005)
+    // Mirroring the y axis turns the triangles inside out; swap two corners of each to restore them.
+    for (const name of ['position', 'normal', 'uv']) {
+      const a = geometry.attributes[name], n = a.itemSize
+      for (let i = 0; i < a.count; i += 3) for (let k = 0; k < n; k++) { const j = (i + 1) * n + k, m = j + n, v = a.array[j]; a.array[j] = a.array[m]; a.array[m] = v }
+    }
+    const sharp = geometry; geometry = toCreasedNormals(sharp, .7); if (geometry !== sharp) sharp.dispose()
+    // The large faces are flat: keep the rounded edges from bending their reflections.
+    const at = geometry.attributes.position, nor = geometry.attributes.normal, p = [0, 1, 2].map(() => new THREE.Vector3()), flat = new THREE.Vector3()
+    for (let i = 0; i < at.count; i += 3) {
+      p.forEach((v, k) => v.fromBufferAttribute(at, i + k))
+      flat.subVectors(p[1], p[0]).cross(p[2].sub(p[0])).normalize()
+      if (Math.abs(flat.z) > .999) for (let k = 0; k < 3; k++) nor.setXYZ(i + k, 0, 0, Math.sign(flat.z))
+    }
+    const glass = env => new THREE.MeshPhysicalMaterial({ color: '#6d6f76', metalness: 1, roughness: .24, clearcoat: 1, clearcoatRoughness: .04, envMap: env.texture })
+    const base = glass(plain), sheen = glass(tinted)
+    Object.assign(sheen, { transparent: true, opacity: 0, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    const body = new THREE.Group(); body.add(new THREE.Mesh(geometry, base), new THREE.Mesh(geometry, sheen)); scene.add(body)
+
+    const sc = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = sc.getContext('2d')
+    const fade = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+    fade.addColorStop(0, 'rgba(12,13,18,.62)'); fade.addColorStop(.35, 'rgba(12,13,18,.3)'); fade.addColorStop(.7, 'rgba(12,13,18,.07)'); fade.addColorStop(1, 'rgba(12,13,18,0)')
+    g.fillStyle = fade; g.fillRect(0, 0, 256, 256)
+    const shadowMap = new THREE.CanvasTexture(sc)
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.5), new THREE.MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false, toneMapped: false }))
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -1.3; scene.add(floor)
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const aim = { x: 0, y: 0 }, pose = { x: 0, y: 0 }
+    let raf = 0, seen = true
+    const draw = t => {
+      raf = 0
+      pose.x += (aim.x - pose.x) * .05; pose.y += (aim.y - pose.y) * .05
+      const sway = still ? 0 : Math.sin(t / 4200) * .07
+      body.rotation.y = -.55 + sway + pose.x * .08 - level.current * .13
+      floor.rotation.z = body.rotation.y
+      camera.position.set(0, .75 + pose.y * .15, 8.2); camera.lookAt(0, -.08, 0)
+      sheen.opacity = level.current; sheen.visible = level.current > .001
+      renderer.render(scene, camera)
+      if (!still && seen && !document.hidden) raf = requestAnimationFrame(draw)
+    }
+    const run = () => { if (!raf) raf = requestAnimationFrame(draw) }
+    wake.current = run
+    const size = () => {
+      const w = box.clientWidth, h = box.clientHeight
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h)
+      camera.aspect = w / h; camera.fov = w / h < .95 ? 2 * Math.atan(Math.tan(13 * Math.PI / 180) * .95 / (w / h)) * 180 / Math.PI : 26
+      camera.updateProjectionMatrix(); run()
+    }
+    const move = e => { if (still) return; aim.x = e.clientX / innerWidth * 2 - 1; aim.y = 1 - e.clientY / innerHeight * 2 }
+    const ro = new ResizeObserver(size); ro.observe(box)
+    const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen) run() }); io.observe(box)
+    addEventListener('pointermove', move, { passive: true }); document.addEventListener('visibilitychange', run)
+    return () => {
+      cancelAnimationFrame(raf); wake.current = null; ro.disconnect(); io.disconnect()
+      removeEventListener('pointermove', move); document.removeEventListener('visibilitychange', run)
+      for (const x of [geometry, base, sheen, shadowMap, floor.geometry, floor.material, plain, tinted, renderer]) x.dispose()
+      renderer.forceContextLoss(); renderer.domElement.remove()
+    }
+  }, [])
+  return <div ref={host} className="sculpture" aria-hidden="true"><svg viewBox="212.5 194 600 600"><path d={mark} /></svg></div>
+}

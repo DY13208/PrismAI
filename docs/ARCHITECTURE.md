@@ -12,7 +12,8 @@
                      ├─ studio
                      └─ core
 
-Gitea :13002（仅本机）
+Gitea :13002
+客户分享页 :13004（经 gateway，只转发 /s/* 和 /mcp）
 MinIO（仅内部网络）
 Runner（Linux 容器，Node 24，Codex）
 ```
@@ -34,5 +35,6 @@ Runner（Linux 容器，Node 24，Codex）
 - 开发 Agent 凭据只属于 Runner / Studio，不写入 Core。
 - 业务模型由管理员在 Core 的 AI 设置中单独配置。
 - 数据库、MinIO 不对外映射端口。
-- Gitea 只绑定 `127.0.0.1:13002`。
+- 客户只访问 13004 端口，网关只转发分享页、它的下载和棱镜 MCP，其他路径一律返回 404。
+- Gitea 经网关开放在 13002 端口，必须登录才能查看，不开放注册。登录使用 Core 的账号：网关先向 Core 确认身份，再把账号名用只有网关能设置的请求头交给 Gitea。
 - 密钥放在 `.env` 和 `config/*.yml`，不写入源码仓库。

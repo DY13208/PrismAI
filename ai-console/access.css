@@ -1,0 +1,35 @@
+/* The class is doubled where the general button, input and small rules of the console would win otherwise. */
+.connect{border:1px solid #e3e6eb;border-radius:12px;padding:16px 18px;margin:16px 0;background:#fff}
+.connectHead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.connectHead b{font-size:15px;font-weight:600;color:#101727}
+.connectHead div{display:flex;gap:2px;background:#f1f3f6;border-radius:8px;padding:3px}
+.connect.connect .connectHead button{height:28px;padding:0 10px;border:0;border-radius:6px;background:none;font-size:12.5px;font-weight:400;color:#596475;white-space:nowrap}
+.connect.connect .connectHead button[aria-pressed=true]{background:#fff;color:#101727;font-weight:500;box-shadow:0 1px 2px #10172718}
+.connect.connect p{margin:12px 0 8px;padding:0;font-size:13px;color:#475569}
+.connectCode{position:relative;background:#f6f7fa;border-radius:10px;padding:12px 14px}
+.connectCode pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 Consolas,"Microsoft YaHei",monospace;color:#101727}
+.connectCode pre::before{content:"";float:right;width:76px;height:32px}
+.connect.connect .connectCode button{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #dce2eb;background:#fff;border-radius:8px;height:30px;padding:0 10px;font-size:12.5px}
+.connect.connect small{display:block;margin:9px 0 0;padding:0;font-size:12px;line-height:1.6;color:#758094}
+.connect small a{color:#101727;text-underline-offset:3px;margin:0 2px}
+.dev section+.service{margin-top:16px}
+.service.service form,.service.service details{padding:0;margin:0}
+.service.service form p{margin:0 0 14px}
+.service.service form label{display:block;font-size:13px;color:#475569;margin:0 0 10px}
+.service.service form input{display:block;width:100%;min-width:0;margin:6px 0 0}
+.service.service form>small{display:block;margin:0;padding:0;font-size:12px;line-height:1.6;color:#758094}
+.service.service .serviceHeader{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) 40px;gap:8px;margin-bottom:8px}
+.service.service .serviceHeader input{margin:0;height:40px}
+.service.service .serviceHeader button{height:40px;border:1px solid #e3e6eb;border-radius:8px;justify-content:center;font-size:13px;color:#596475}
+.service.service .serviceHeader .kept{justify-content:flex-start;padding:0 12px;background:#f6f7fa}
+.service.service .addHeader{gap:6px;font-size:13px;color:#33445d;padding:6px 0}
+.service.service form .devButtons{margin:10px 0 14px}
+.service.service .dangerText{color:#b3372e}
+.service details{font-size:13px}
+.service.service summary{cursor:pointer;color:#33445d;padding:10px 0}
+.service details ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;scrollbar-width:thin}
+.service details li{padding:9px 0;border-top:1px solid #f0f2f5}
+.service details code{font:12.5px/1.5 Consolas,monospace;color:#101727}
+.service.service details small{display:block;margin:2px 0 0;padding:0;font-size:12px;line-height:1.55;color:#758094}
+.service .devButtons span{font-size:13px;color:#8a5a0a;align-self:center}
+@media(max-width:800px){.service.service .serviceHeader{grid-template-columns:minmax(0,1fr) 40px}.serviceHeader>:nth-child(2){grid-row:2}}

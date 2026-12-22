@@ -1,14 +1,21 @@
 import {Hono} from 'hono'
-import {authenticationToken} from '@nocobase/app-plugin-authentication'
+import {authenticationToken,userAdministrationServiceToken} from '@nocobase/app-plugin-authentication'
 import {authorizationToken} from '@nocobase/app-plugin-authorization/server'
 import {defineApiRoutes} from '@nocobase/app-server/router'
 import knex from 'knex'
-import {health,get,put,detect,source,scan,sha,token,check} from './prism-storage.mjs'
+import devkit from './prism-devkit.mjs'
+import {createSync} from './prism-sync.mjs'
+import {createRepos} from './prism-repos.mjs'
+import {createAccounts} from './prism-accounts.mjs'
+import {addGate} from './prism-gate.mjs'
+import {createShares,shareUrl} from './prism-share.mjs'
+import {createMcp} from './prism-mcp.mjs'
+import {health,get,put,detect,source,scan,sha,token,check,gitUrl} from './prism-storage.mjs'
 
 const versions=r=>[r,...r.history||[]]
 const fresh=()=>({tests:{},grants:[],audit:[]})
 const signature=v=>v.pack?.hash||'-'
-function report(v,info){return {result:'通过',date:Date.now(),source:signature(v),reason:'服务端已校验 SHA-256、ZIP 结构和入口 '+info.path+'，共 '+info.files+' 个文件。未执行代码。'}}
+function report(v,info){return {result:'通过',date:Date.now(),source:signature(v),reason:'服务端已校验 SHA-256、ZIP 结构和入口 '+info.path+'，共 '+info.files+' 个文件。未执行代码。'+(info.notes?.length?'提醒：'+info.notes.join('；')+'。':'')}}
 export default defineApiRoutes(app=>{
  const router=new Hono()
  const auth=app.container.resolve(authenticationToken)
@@ -16,6 +23,15 @@ export default defineApiRoutes(app=>{
  const cfg=app.config.get('database').connections.main
  const db=knex({client:'pg',connection:{host:cfg.host,port:cfg.port,user:cfg.username,password:cfg.password,database:cfg.database},pool:{min:0,max:5}})
  const api='/prism'
+ const sync=createSync(db,{versions,fresh,report})
+ const root=async id=>(await authz.permissionSets.getEffective({principal:{type:'user',id},subjects:[]})).some(r=>r.key==='root')
+ const users=app.container.resolve(userAdministrationServiceToken)
+ const accounts=createAccounts(db,{users,root})
+ const repos=createRepos(db,sync,{users,accounts})
+ const shares=createShares(db,{versions})
+ // On the same address as shared links, so that only one has to be reachable for customers.
+ const mcp=createMcp(db,{versions,url:shareUrl})
+ setInterval(()=>{repos.prepare();sync.tick();accounts.tick()},60000).unref()
  const guarded=async(c,fn)=>{
  c.header('Cache-Control','no-store')
  try{return await fn()}catch(e){
@@ -28,6 +44,7 @@ export default defineApiRoutes(app=>{
  c.header('Content-Type','application/zip')
  return c.body(await get(hash))
  }
+ addGate(router,api,{auth,accounts,guarded})
  router.get(api+'/download/:ticket',c=>guarded(c,async()=>{
  const share=await db('prism.shares').where({digest:sha(c.req.param('ticket'))}).where('expires','>',db.fn.now()).first()
  check(share,'下载链接无效或已过期',404)
@@ -52,12 +69,13 @@ export default defineApiRoutes(app=>{
  }
  return c.json({valid:true,product:r.identifier,version:v.version,hash:v.pack.hash,expires:k.end})
  }))
+ shares.mount(router,api,guarded)
+ mcp.mount(router,api,guarded)
  const base=api+'/admin'
  router.use(base+'/*',auth.required(),async(c,next)=>{
  const user=c.get('auth')
  if(!user||user.credential||c.req.header('x-api-key')||await auth.isScopedSession(user,c.req.raw))return c.json({error:'需管理员登录'},403)
- const roles=await authz.permissionSets.getEffective({principal:{type:'user',id:user.user.id},subjects:[]})
- if(!roles.some(r=>r.key==='root')||c.req.header('x-prism')!=='1')return c.json({error:'仅 Core 系统管理员可操作棱镜 AI'},403)
+ if(!await root(user.user.id)||c.req.header('x-prism')!=='1')return c.json({error:'仅 Core 系统管理员可操作棱镜 AI'},403)
  await next()
  })
  const logs=async()=>db('prism.calls').select('id','customer as c','product as p','version','task','ok','ms',db.raw('(extract(epoch from ts)*1000)::float8 as t')).orderBy('id','desc').limit(50000)
@@ -71,7 +89,7 @@ export default defineApiRoutes(app=>{
  const keys=await tx('prism.licenses').orderBy('data','asc').pluck('data')
  return {revision:rev.value,catalog:{people,tools:products.map(p=>p.data)},dev:Object.fromEntries(products.map(p=>[p.id,p.dev])),keys}
  })
- return c.json({...data,logs:await logs()})
+ return c.json({...data,git:gitUrl,logs:await logs()})
  }))
  router.post(base+'/upload',c=>guarded(c,async()=>{
  check(Number(c.req.header('content-length'))<=20971520,'ZIP 超过 20 MB')
@@ -81,6 +99,39 @@ export default defineApiRoutes(app=>{
  const b=await c.req.json()
  check([1,2,3].includes(b.type)&&b.repo&&typeof b.repo==='object','请填写仓库地址')
  return c.json(await detect(b.repo,b.type))
+ }))
+ // The developer skill: how to lay out a repository, and a checker with the platform's own rules.
+ router.get(base+'/devkit',c=>guarded(c,async()=>{
+ c.header('Content-Type','application/zip')
+ return c.body(Buffer.from(devkit,'base64'))
+ }))
+ router.get(base+'/repos',c=>guarded(c,async()=>c.json(await sync.list())))
+ router.get(base+'/repos/:id/members',c=>guarded(c,async()=>c.json(await repos.members(Number(c.req.param('id'))))))
+ router.get(base+'/developers',c=>guarded(c,async()=>c.json(await repos.developers(c.req.query('q')||''))))
+ router.post(base+'/repos',c=>guarded(c,async()=>{
+ const b=await c.req.json()
+ const actor=String(c.get('auth').user.id)
+ if(b.op==='create')return c.json({...await repos.create(b,actor),list:await sync.list()})
+ if(b.op==='member')return c.json(await repos.member(b,actor))
+ if(b.op==='add')await sync.add(b)
+ else{
+ check(Number.isInteger(b.id)&&['sync','remove'].includes(b.op),'未知操作')
+ await (b.op==='sync'?sync.run(b.id,true):sync.remove(b.id))
+ }
+ return c.json(await sync.list())
+ }))
+ router.get(base+'/services',c=>guarded(c,async()=>c.json(await mcp.list())))
+ router.post(base+'/services',c=>guarded(c,async()=>c.json(await mcp.save(await c.req.json(),String(c.get('auth').user.id)))))
+ router.get(base+'/shares',c=>guarded(c,async()=>c.json(await shares.list())))
+ router.get(base+'/shares/:id/log',c=>guarded(c,async()=>c.json(await shares.log(c.req.param('id')))))
+ router.post(base+'/shares',c=>guarded(c,async()=>{
+ const b=await c.req.json(),actor=String(c.get('auth').user.id)
+ const made=await (b.op==='create'?shares.create(b,actor):shares.update(b,actor))
+ return c.json({made,...await shares.list()})
+ }))
+ router.post(base+'/bundles',c=>guarded(c,async()=>{
+ await shares.saveBundle(await c.req.json(),String(c.get('auth').user.id))
+ return c.json(await shares.list())
  }))
  router.get(base+'/zip/:hash',c=>guarded(c,()=>file(c,c.req.param('hash'))))
  router.post(base+'/share',c=>guarded(c,async()=>{
@@ -130,7 +181,9 @@ export default defineApiRoutes(app=>{
  }
  event+=' '+out.key.id
  }else if(b.op==='product'||b.op==='dev'){
- const id=b.id
+ // A sync may have added products since the page was loaded, so a new one is numbered here.
+ const id=b.op==='product'&&b.id===null?Number((await tx('prism.products').count('* as n').first()).n):b.id
+ if(b.id===null&&b.row)b.row.id=id
  const old=await tx('prism.products').where({id}).first()
  const d=old?.dev||fresh()
  let r=old?.data
@@ -141,7 +194,7 @@ export default defineApiRoutes(app=>{
  check(!await tx('prism.products').whereNot({id}).whereRaw("lower(data->>'identifier')=lower(?)",[x.identifier]).first(),'标识已存在')
  const changed=!r||x.version!==r.version
  if(changed){
- check(!r||!versions(r).some(v=>v.version===x.version),'版本已存在')
+ check(!r||!versions(r).some(v=>v.version===x.version),'版本已存在，或刚从仓库同步过，请刷新后查看')
  x.history=r?[{...r,history:undefined},...r.history||[]]:[]
  delete x.mirror
  const info=await source(x)
@@ -168,6 +221,8 @@ export default defineApiRoutes(app=>{
  check(v&&r.status!=='已停用'&&d.tests[v.version]?.result==='通过'&&d.tests[v.version]?.source===signature(v),'请先完成检查')
  await scan(v,r.type)
  d.active=v.version
+ // Editing a draft withdraws it, so the current version stops being one once it is released.
+ if(v===r)r.status='已发布'
  }else if(a==='grants'){
  check(Array.isArray(b.grants)&&b.grants.length===(await tx('prism.licenses').whereIn('id',b.grants)).length,'密钥无效')
  d.grants=b.grants

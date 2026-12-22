@@ -1,0 +1,12 @@
+{
+  "name": "my-mcp",
+  "version": "1.0.0",
+  "description": "用一句话说明这个 MCP 服务提供什么能力。",
+  "type": "module",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "zod": "^3.25.0"
+  }
+}

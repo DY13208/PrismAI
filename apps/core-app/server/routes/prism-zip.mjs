@@ -4422,11 +4422,11 @@ var init_zip_reader = __esm({
         return true;
       }
       async getEntries(options = {}) {
-        const entries = [];
+        const entries2 = [];
         for await (const entry of this.getEntriesGenerator(options)) {
-          entries.push(entry);
+          entries2.push(entry);
         }
-        return entries;
+        return entries2;
       }
       async close() {
         const { reader } = this;
@@ -5343,10 +5343,10 @@ async function appendZipEntries(zipWriter, reader, options = {}) {
     const { ZipReader: ZipReader2, getEntryDataDescriptorLength: getEntryDataDescriptorLength2 } = await Promise.resolve().then(() => (init_zip_reader(), zip_reader_exports));
     const zipReader = new ZipReader2(reader, readerOptions);
     const keptEntries = [];
-    let entries;
+    let entries2;
     try {
-      entries = await zipReader.getEntries();
-      for (const entry of entries) {
+      entries2 = await zipReader.getEntries();
+      for (const entry of entries2) {
         if (!filter || await filter(entry, getExistingEntry(fileEntries, entry.filename))) {
           keptEntries.push(entry);
         }
@@ -5381,7 +5381,7 @@ async function appendZipEntries(zipWriter, reader, options = {}) {
         zipWriter.offset += SPLIT_ZIP_FILE_SIGNATURE_LENGTH;
       }
     }
-    const entryPositions = await copyZipData(zipWriter, reader, entries, keptEntries, directoryOffset, Boolean(filter), getEntryDataDescriptorLength2);
+    const entryPositions = await copyZipData(zipWriter, reader, entries2, keptEntries, directoryOffset, Boolean(filter), getEntryDataDescriptorLength2);
     keptEntries.forEach((entry) => {
       const {
         version,
@@ -7104,11 +7104,11 @@ function removeExtraFieldZip64(rawExtraField) {
   }
   return rawExtraField;
 }
-async function copyZipData(zipWriter, reader, entries, keptEntries, directoryOffset, compact, getEntryDataDescriptorLength2) {
+async function copyZipData(zipWriter, reader, entries2, keptEntries, directoryOffset, compact, getEntryDataDescriptorLength2) {
   const { writer } = zipWriter;
   const entryPositions = /* @__PURE__ */ new Map();
   if (writer.closeDisk || compact) {
-    const sortedEntries = Array.from(entries).sort((firstEntry, secondEntry) => getSourceOffset(reader, firstEntry) - getSourceOffset(reader, secondEntry));
+    const sortedEntries = Array.from(entries2).sort((firstEntry, secondEntry) => getSourceOffset(reader, firstEntry) - getSourceOffset(reader, secondEntry));
     const regionEnds = getRegionEnds(reader, sortedEntries, directoryOffset);
     const keptEntrySet = new Set(keptEntries);
     const localHeaderLengths = /* @__PURE__ */ new Map();
@@ -7163,7 +7163,7 @@ async function copyZipData(zipWriter, reader, entries, keptEntries, directoryOff
   } else {
     const baseOffset = zipWriter.offset;
     await copyData(zipWriter, reader, 0, directoryOffset);
-    entries.forEach((entry) => entryPositions.set(entry, {
+    entries2.forEach((entry) => entryPositions.set(entry, {
       offset: baseOffset + getSourceOffset(reader, entry),
       diskNumberStart: 0
     }));
@@ -7972,8 +7972,10 @@ e(setDefaultConfiguration);
 
 // project-meta.mjs
 import { parse } from "yaml";
+var manifest = /^(.*\/)?\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i;
 function priority(type, f2) {
   const rules = type === 1 ? ["expert.json", "agent.json", "expert.yaml", "agent.yaml", "agent.md", "agents.md", "expert.md", "soul.md", "prompt.md", "readme.md", "skill.md"] : ["server.json", "mcp.json", "package.json", "pyproject.toml", "server.py", "server.ts", "index.ts", "index.js", "main.py"];
+  if (type === 1 && manifest.test(f2)) return 20 * (f2.split("/").length - 2) - 1;
   const base = f2.split("/").pop().toLowerCase();
   const n3 = rules.indexOf(base);
   const fallback = type === 1 ? /\.(md|txt|ya?ml|json)$/i : /\.(py|ts|js|mjs|cjs)$/i;
@@ -7982,7 +7984,7 @@ function priority(type, f2) {
 }
 function supporting(type, f2) {
   if (type === 2 || /(^|\/)(node_modules|dist|tests?|__pycache__|\.venv)\//i.test(f2)) return false;
-  return /(^|\/)readme[^/]*\.md$/i.test(f2) || type === 3 && /\.(py|ts|js|mjs|cjs)$/i.test(f2);
+  return /(^|\/)readme[^/]*\.md$/i.test(f2) || type === 1 && /(^|\/)agents\/[^/]+\.md$/i.test(f2) || type === 3 && /\.(py|ts|js|mjs|cjs)$/i.test(f2);
 }
 var clean = (s) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/<[^>]+>/g, "").replace(/\*\*|`/g, "").trim();
 function prose(md = "") {
@@ -7993,6 +7995,38 @@ function prose(md = "") {
     if (text.length >= 4) return { title, text };
   }
   return { title, text: "" };
+}
+function identify(type, info, fallback) {
+  const slug = [info.slug || "", info.name, fallback].map((s) => s.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[._-]+|[._-]+$/g, "").slice(0, 60)).find(Boolean);
+  return slug ? ["", "expert.", "skill.", "mcp."][type] + slug : "";
+}
+var zh = (v) => String((v && typeof v === "object" ? v.zh || v.en : v) || "").trim();
+function expertNotes(meta, base, docs, paths) {
+  const notes = [], has = (p) => paths.includes(base + p.replace(/^\.\//, ""));
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(meta.name || "")) notes.push("name \u5E94\u4E3A\u5C0F\u5199\u5B57\u6BCD\u3001\u6570\u5B57\u548C\u8FDE\u5B57\u7B26");
+  if (!/^\d+\.\d+\.\d+/.test(meta.version || "")) notes.push("\u7F3A\u5C11 version\uFF0C\u4F8B\u5982 1.0.0");
+  if (!["agent", "team"].includes(meta.expertType)) notes.push("expertType \u5E94\u4E3A agent \u6216 team");
+  for (const k of ["displayName", "profession", "displayDescription", "defaultInitPrompt"]) if (!zh(meta[k])) notes.push("\u7F3A\u5C11 " + k);
+  const agent = docs.find((d) => d.path === base + "agents/" + meta.agentName + ".md");
+  if (!agent) notes.push("\u627E\u4E0D\u5230 agentName \u5BF9\u5E94\u7684 agents/" + (meta.agentName || "\u2026") + ".md");
+  else {
+    let front = {};
+    try {
+      front = parse(agent.text.match(/^---\s*\n([\s\S]*?)\r?\n---/)?.[1] || "", { maxAliasCount: 0 }) || {};
+    } catch {
+      notes.push(agent.path.slice(base.length) + " \u7684 YAML \u683C\u5F0F\u6709\u8BEF");
+    }
+    if (front.name !== meta.agentName) notes.push("agents/" + meta.agentName + ".md \u91CC\u7684 name \u5E94\u4E0E agentName \u4E00\u81F4");
+    if (front.tools !== void 0) notes.push("agents/" + meta.agentName + ".md \u4E0D\u5E94\u58F0\u660E tools");
+  }
+  if (!meta.avatar || !has(meta.avatar)) notes.push("\u627E\u4E0D\u5230\u5934\u50CF\u6587\u4EF6 " + (meta.avatar || "avatars/expert.png"));
+  for (const s of [meta.skills].flat().filter((s2) => typeof s2 === "string")) if (!has(s.replace(/\/$/, "") + "/SKILL.md")) notes.push("\u627E\u4E0D\u5230 " + s + "/SKILL.md");
+  const mcp = meta.dependencies?.mcpServers;
+  if (typeof mcp === "string" && !has(mcp)) notes.push("\u627E\u4E0D\u5230 " + mcp);
+  for (const k of ["tags", "quickPrompts"]) if (meta[k]?.length !== 3) notes.push(k + " \u5E94\u4E3A 3 \u9879");
+  if (meta.quickPrompts?.length && zh(meta.quickPrompts[0]) !== zh(meta.defaultInitPrompt)) notes.push("defaultInitPrompt \u5E94\u4E0E\u7B2C\u4E00\u6761 quickPrompts \u76F8\u540C");
+  if (meta.expertType === "team" && (!meta.teamInfo || !meta.members)) notes.push("\u56E2\u961F\u4E13\u5BB6\u9700\u8981 teamInfo \u548C members");
+  return notes;
 }
 var only = (rules, text) => {
   const hits = rules.filter(([, re]) => re.test(text));
@@ -8012,24 +8046,26 @@ function projectMeta(file, files, path, body, type, docs = [], paths = []) {
     throw Error("\u65E0\u6CD5\u89E3\u6790 " + path + "\uFF0C\u8BF7\u68C0\u67E5\u6587\u4EF6\u683C\u5F0F\u3002");
   }
   const text = (v) => typeof v === "string" ? v.trim() : "";
+  const plugin = type === 1 ? manifest.exec(path) : null;
   const readme = docs.filter((d) => /readme[^/]*\.md$/i.test(d.path)).sort((a, b2) => a.path.split("/").length - b2.path.split("/").length || a.path.length - b2.path.length)[0];
   const own = /\.(md|txt)$/i.test(path) ? prose(body) : { title: "", text: "" };
   const guide = readme && readme.path !== path ? prose(readme.text) : { title: "", text: "" };
   const code = docs.filter((d) => d !== readme && !/\.md$/i.test(d.path)).map((d) => d.text).join("\n");
   const [key, server] = Object.entries(meta?.mcpServers || {})[0] || [];
   const coded = type === 3 ? code.match(/FastMCP\(\s*(?:name\s*=\s*)?["']([^"'\r\n]{1,80})["']/)?.[1] || code.match(/new\s+(?:Mcp)?Server\(\s*\{\s*["']?name["']?\s*:\s*["']([^"'\r\n]{1,80})["']/)?.[1] : "";
-  const name = (text(meta?.name).replace(/^@[^/]+\//, "") || text(key) || text(coded) || own.title || guide.title || file.name.replace(/\.zip$/i, "")).slice(0, 80);
+  const name = (plugin && zh(meta.displayName) || text(meta?.name).replace(/^@[^/]+\//, "") || text(key) || text(coded) || own.title || guide.title || file.name.replace(/\.zip$/i, "")).slice(0, 80);
   const version = text(meta?.version || meta?.metadata?.version).replace(/^v/, "");
-  const described = text(meta?.description) || own.text;
+  const described = plugin && zh(meta.displayDescription) || text(meta?.description) || own.text;
   const known = { "streamable-http": "Streamable HTTP", "streamable_http": "Streamable HTTP", stdio: "stdio", sse: "SSE", WorkBuddy: "WorkBuddy", "Claude Code": "Claude Code", Codex: "Codex" };
   let runtime;
   if (type === 3) {
     const raw = meta?.transport?.type || meta?.transport || meta?.remotes?.[0]?.type || meta?.packages?.[0]?.transport?.type;
     runtime = known[raw] || (server ? server.command ? "stdio" : server.type === "sse" ? "SSE" : "Streamable HTTP" : void 0) || only([["Streamable HTTP", /StreamableHTTPServerTransport|transport\s*=\s*["']streamable[-_]http/], ["SSE", /SSEServerTransport|transport\s*=\s*["']sse["']/], ["stdio", /StdioServerTransport|stdio_server|transport\s*=\s*["']stdio["']/]], code) || only([["Streamable HTTP", /streamable[- _]?http/i], ["SSE", /\bSSE\b/], ["stdio", /\bstdio\b/i]], readme?.text || "");
-  } else runtime = known[meta?.platform] || only([["WorkBuddy", /workbuddy/i], ["Claude Code", /claude code|(^|\/)(\.claude\/|claude\.md$)/im], ["Codex", /\bcodex\b|(^|\/)\.codex\//im]], [body, readme?.text || "", ...paths].join("\n"));
+  } else if (plugin) runtime = plugin[2].toLowerCase() === "claude" && !meta.expertType ? "Claude Code" : "WorkBuddy";
+  else runtime = known[meta?.platform] || only([["WorkBuddy", /workbuddy/i], ["Claude Code", /claude code|(^|\/)(\.claude\/|claude\.md$)/im], ["Codex", /\bcodex\b|(^|\/)\.codex\//im]], [body, readme?.text || "", ...paths].join("\n"));
   const from = [path];
   if (readme && readme.path !== path && (!described && guide.text || name === guide.title)) from.push(readme.path);
-  return { name, description: (described || guide.text).slice(0, 500), version, files, path, from, runtime };
+  return { name, description: (described || guide.text).slice(0, 500), version, files, path, from, runtime, slug: text(meta?.name).replace(/^@[^/]+\//, ""), notes: plugin ? expertNotes(meta, plugin[1] || "", docs, paths) : [] };
 }
 
 // inspect.mjs
@@ -8053,24 +8089,24 @@ async function inspect(file, type = 2) {
       total += item.uncompressedSize;
       if (total > 64 * 1024 * 1024) throw Error("\u89E3\u538B\u603B\u91CF\u8D85\u8FC7 64 MB\u3002");
       const score = priority(type, f2);
-      const manifest = type !== 2 ? score < Infinity && (!path || score < priority(type, path)) && item.uncompressedSize <= 512 * 1024 : /(^|\/)SKILL\.md$/.test(f2);
-      if (type === 2 && manifest && path) throw Error("\u68C0\u6D4B\u5230\u591A\u4E2A SKILL.md\uFF0C\u8BF7\u6BCF\u6B21\u53EA\u5BFC\u5165\u4E00\u4E2A\u6280\u80FD\u3002");
-      if (manifest && item.uncompressedSize > 512 * 1024) throw Error("SKILL.md \u8D85\u8FC7 512 KB\u3002");
-      const extra = !manifest && supporting(type, f2) && item.uncompressedSize <= 256 * 1024 && (read += item.uncompressedSize) <= 2 * 1024 * 1024;
+      const manifest2 = type !== 2 ? score < Infinity && (!path || score < priority(type, path)) && item.uncompressedSize <= 512 * 1024 : /(^|\/)SKILL\.md$/.test(f2);
+      if (type === 2 && manifest2 && path) throw Error("\u68C0\u6D4B\u5230\u591A\u4E2A SKILL.md\uFF0C\u8BF7\u6BCF\u6B21\u53EA\u5BFC\u5165\u4E00\u4E2A\u6280\u80FD\u3002");
+      if (manifest2 && item.uncompressedSize > 512 * 1024) throw Error("SKILL.md \u8D85\u8FC7 512 KB\u3002");
+      const extra = !manifest2 && supporting(type, f2) && item.uncompressedSize <= 256 * 1024 && (read += item.uncompressedSize) <= 2 * 1024 * 1024;
       let n3 = 0, content = "";
-      const decoder = new TextDecoder("utf-8", { fatal: manifest });
+      const decoder = new TextDecoder("utf-8", { fatal: manifest2 });
       await item.getData(new WritableStream({ write(chunk) {
         n3 += chunk.length;
         if (n3 > item.uncompressedSize) throw Error("\u89E3\u538B\u5927\u5C0F\u5F02\u5E38\u3002");
-        if (manifest || extra) content += decoder.decode(chunk, { stream: true });
+        if (manifest2 || extra) content += decoder.decode(chunk, { stream: true });
       } }));
       if (n3 !== item.uncompressedSize) throw Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5339\u914D\u3002");
-      if (manifest || extra) content += decoder.decode();
-      if (manifest) {
+      if (manifest2 || extra) content += decoder.decode();
+      if (manifest2) {
         md = content;
         path = f2;
       }
-      if (extra || manifest && supporting(type, f2)) docs.push({ path: f2, text: content });
+      if (extra || manifest2 && supporting(type, f2)) docs.push({ path: f2, text: content });
       seen.push(f2);
       files++;
       py ||= /\.py$/i.test(f2);
@@ -8097,18 +8133,59 @@ async function inspect(file, type = 2) {
   return { name, description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6" };
 }
 
+// discover.mjs
+var kinds = { skills: 2, experts: 1, mcp: 3 };
+var isMcp = (files) => {
+  if (files.some((f2) => /^(server|mcp)\.json$/i.test(f2.path))) return true;
+  const deps = files.find((f2) => /^(package\.json|pyproject\.toml|requirements\.txt)$/i.test(f2.path) && /@modelcontextprotocol\/|fastmcp|^\s*["']?mcp\b/im.test(f2.content.toString("utf8")));
+  return !!deps;
+};
+function discover(files) {
+  const has = (re) => files.some((f2) => re.test(f2.path));
+  const manifest2 = files.find((f2) => /^\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i.test(f2.path));
+  if (manifest2 && (has(/^agents\/[^/]+\.md$/i) || /"expertType"/.test(manifest2.content.toString("utf8"))) || has(/^(expert\.(json|ya?ml|md)|agent\.(json|ya?ml|md))$/i)) return [{ type: 1, path: "", files }];
+  if (has(/^SKILL\.md$/)) return [{ type: 2, path: "", files }];
+  const found = /* @__PURE__ */ new Map();
+  for (const f2 of files) {
+    const [root, name, ...rest] = f2.path.split("/");
+    if (!Object.hasOwn(kinds, root) || !rest.length || /^[._]/.test(name)) continue;
+    const path = root + "/" + name;
+    if (!found.has(path)) found.set(path, { type: kinds[root], path, files: [] });
+    found.get(path).files.push({ ...f2, path: rest.join("/") });
+  }
+  if (found.size) return [...found.values()].sort((a, b2) => a.path < b2.path ? -1 : 1);
+  return isMcp(files) ? [{ type: 3, path: "", files }] : [];
+}
+var validVersion = (v) => /^\d+(\.\d+){1,3}([-+][\w.-]+)?$/.test(v);
+function compareVersions(a, b2) {
+  const split = (v) => {
+    const [, n3, pre = ""] = /^([\d.]+)(?:-([^+]*))?/.exec(v) || [, "0"];
+    return [n3.split(".").map(Number), pre];
+  };
+  const [x, p] = split(a), [y2, q] = split(b2);
+  for (let i2 = 0; i2 < 4; i2++) if ((x[i2] || 0) !== (y2[i2] || 0)) return (x[i2] || 0) - (y2[i2] || 0);
+  return p === q ? 0 : !p ? 1 : !q ? -1 : p.localeCompare(q, "en", { numeric: true });
+}
+
 // server-zip.mjs
-async function unpack(bytes, sub) {
+var unsafe = (path) => /(^|\/)\.{1,2}(\/|$)|[\\:\x00-\x1f]|^\//.test(path);
+var refuse = () => {
+  throw Error("\u975E\u6CD5\u8DEF\u5F84\u3001\u94FE\u63A5\u6216\u8D85\u51FA\u89E3\u538B\u9650\u5236");
+};
+async function entries(bytes, { rename, max, size, bad }) {
   const reader = new ZipReader(new BlobReader(new Blob([bytes])), { useWebWorkers: false, checkSignature: true });
   const files = [];
   let total = 0;
   try {
     for await (const e3 of reader.getEntriesGenerator()) {
       if (e3.directory) continue;
-      const p = sub === void 0 ? e3.filename : e3.filename.split("/").slice(1).join("/");
-      if (sub && !p.startsWith(sub + "/")) continue;
-      const path = sub ? p.slice(sub.length + 1) : p;
-      if (!path || e3.symlink || e3.encrypted || /(^|\/)\.{1,2}(\/|$)|[\\:\x00-\x1f]|^\//.test(path) || files.length >= 500 || (total += e3.uncompressedSize) > 64 * 1024 * 1024) throw Error("\u975E\u6CD5\u8DEF\u5F84\u3001\u94FE\u63A5\u6216\u8D85\u51FA\u89E3\u538B\u9650\u5236");
+      const path = rename(e3.filename);
+      if (path === null) continue;
+      if (!path || files.length >= max || (total += e3.uncompressedSize) > size) refuse();
+      if (e3.symlink || e3.encrypted || unsafe(path)) {
+        files.push(bad(path));
+        continue;
+      }
       let n3 = 0;
       const pieces = [];
       await e3.getData(new WritableStream({ write(b2) {
@@ -8120,13 +8197,32 @@ async function unpack(bytes, sub) {
   } finally {
     await reader.close();
   }
-  if (!files.length) throw Error("\u6CA1\u6709\u53EF\u7528\u6587\u4EF6\uFF0C\u8BF7\u68C0\u67E5\u8DEF\u5F84");
-  if (sub === void 0) return files;
+  return files;
+}
+var inner = (f2) => f2.split("/").slice(1).join("/");
+var tree = (bytes) => entries(bytes, { rename: inner, max: 5e3, size: 256 * 1024 * 1024, bad: (path) => ({ path, content: Buffer.alloc(0), bad: true }) });
+async function pack(files) {
+  if (files.length > 500 || files.some((f2) => f2.bad) || files.reduce((n3, f2) => n3 + f2.content.length, 0) > 64 * 1024 * 1024) refuse();
   const writer = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
   for (const f2 of files) await writer.add(f2.path, new BlobReader(new Blob([f2.content])), { lastModDate: /* @__PURE__ */ new Date("2000-01-01T00:00:00Z") });
   return Buffer.from(await writer.close());
 }
+async function unpack(bytes, sub) {
+  const files = await entries(bytes, { max: 500, size: 64 * 1024 * 1024, bad: refuse, rename: (f2) => {
+    if (sub === void 0) return f2;
+    const p = inner(f2);
+    return !sub ? p : p.startsWith(sub + "/") ? p.slice(sub.length + 1) : null;
+  } });
+  if (!files.length) throw Error("\u6CA1\u6709\u53EF\u7528\u6587\u4EF6\uFF0C\u8BF7\u68C0\u67E5\u8DEF\u5F84");
+  return sub === void 0 ? files : pack(files);
+}
 export {
+  compareVersions,
+  discover,
+  identify,
   inspect,
-  unpack
+  pack,
+  tree,
+  unpack,
+  validVersion
 };

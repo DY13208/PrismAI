@@ -6,7 +6,20 @@ export const token=()=>randomBytes(32).toString('base64url')
 export function check(ok,msg,status=400){if(!ok)throw Object.assign(Error(msg),{status,public:true})}
 const Bucket='prism-packages'
 const s3=new S3Client({region:'us-east-1',endpoint:'http://minio:9000',forcePathStyle:true,credentials:{accessKeyId:process.env.PRISM_KEY,secretAccessKey:process.env.PRISM_SECRET}})
-const bot='prism-bot'
+export const bot='prism-bot'
+/** Repository addresses are stored with this origin and shown with GIT_URL, so moving to a domain changes no data. */
+export const gitHome='http://127.0.0.1:13002'
+export const gitUrl=(()=>{
+ try{return new URL(process.env.PRISM_GIT_URL||gitHome).origin}
+ catch{console.error('GIT_URL is not a valid address, using '+gitHome);return gitHome}
+})()
+/** Any address of the platform's own Gitea, in the form it is stored. */
+export function stored(raw){
+ let u
+ try{u=new URL(String(raw).trim())}catch{check(false,'仓库地址无效')}
+ check([gitHome,'http://localhost:13002','http://gitea:3000',gitUrl].includes(u.origin)&&!u.username&&!u.password,'仅支持平台自带的 Gitea（'+gitUrl+'），请将私有仓库读取权限授予 prism-bot')
+ return gitHome+u.pathname
+}
 const gitAuth='Basic '+Buffer.from(bot+':'+process.env.PRISM_GIT_PASSWORD).toString('base64')
 async function git(path,body,optional=false,binary=false){
  const res=await fetch('http://gitea:3000/api/v1/'+path,{method:body?'POST':'GET',headers:{Authorization:gitAuth,'Content-Type':'application/json'},body:body&&JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(45000)})
@@ -16,6 +29,11 @@ async function git(path,body,optional=false,binary=false){
  const parts=[];let n=0
  for await(const b of res.body){check((n+=b.length)<=20971520,'仓库压缩包超过 20 MB');parts.push(b)}
  return Buffer.concat(parts)
+}
+/** For calls whose failures mean something to the user: the caller looks at the status. */
+export async function gitea(method,path,body){
+ const res=await fetch('http://gitea:3000/api/v1/'+path,{method,headers:{Authorization:gitAuth,'Content-Type':'application/json'},body:body&&JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(45000)})
+ return {ok:res.ok,status:res.status,data:await res.json().catch(()=>null)}
 }
 async function bucket(){
  try{await s3.send(new HeadBucketCommand({Bucket}))}
@@ -47,35 +65,41 @@ export async function scan(v,type){
  return result
  }catch(e){check(false,e.public?e.message:'ZIP 检查失败，请核对文件与入口配置')}
 }
-async function locate(r){
- let u
- try{u=new URL(r.url)}catch{check(false,'仓库地址无效')}
- check(['127.0.0.1:13002','localhost:13002','gitea:3000'].includes(u.host)&&!u.username&&!u.password,'仅支持本机 Gitea，请将私有仓库读取权限授予 prism-bot')
- const repo=u.pathname.slice(1).replace(/\.git$/,'')
+/** With `lenient`, a repository that has no commits yet is accepted. */
+export async function locate(r,lenient=false){
+ const repo=new URL(stored(r.url)).pathname.slice(1).replace(/\.git$/,'')
  check(/^[\w-]+\/[\w.-]+$/.test(repo)&&!repo.includes('..'),'仓库路径无效')
  const base='repos/'+repo
- const ref=r.ref||(await git(base)).default_branch
- const commit=(await git(base+'/git/commits/'+encodeURIComponent(r.commit||ref))).sha
- check(/^[a-f0-9]{40,64}$/.test(commit),'无法锁定提交')
- return {base,name:repo.split('/')[1],ref,commit}
+ const home=await git(base,null,true)
+ check(home,'找不到仓库，请核对地址，并把读取权限授予 prism-bot',404)
+ const managed=!!home.permissions?.admin
+ if(lenient&&home.empty)return {managed}
+ check(!home.empty,'仓库还是空的，推送后会自动读取')
+ const ref=r.ref||home.default_branch
+ const head=await git(base+'/git/commits/'+encodeURIComponent(r.commit||ref),null,true)
+ check(head,'找不到分支、标签或提交：'+(r.commit||ref),404)
+ check(/^[a-f0-9]{40,64}$/.test(head.sha),'无法锁定提交')
+ return {base,name:repo.split('/')[1],managed,ref,commit:head.sha,author:String(head.author?.login||head.commit?.author?.name||'').slice(0,80)}
 }
+export const archive=at=>git(at.base+'/archive/'+at.commit+'.zip',null,false,true)
+export const packed=(v,hash,size,info)=>({hash,file:v.identifier+'-'+v.version+'.zip',size,name:info.name,files:info.files,path:info.path,version:info.version||''})
 /**
  * Reads a repository without saving anything: what the product form needs to fill itself in. A skill may sit in a
  * subdirectory; the only one is used, and several come back as `choices` for the user to pick from.
  */
 export async function detect(r,type){
- const {base,name,ref,commit}=await locate(r)
- const archive=await git(base+'/archive/'+commit+'.zip',null,false,true)
+ const at=await locate(r),{name,ref,commit}=at
+ const bytes=await archive(at)
  let path=String(r.path||'').replace(/^\/+|\/+$/g,'')
  try{
- let zip=await unpack(archive,path)
+ let zip=await unpack(bytes,path)
  if(type===2){
  const skills=(await unpack(zip)).map(f=>f.path).filter(p=>/(^|\/)SKILL\.md$/.test(p)).map(p=>p.split('/').slice(0,-1).join('/'))
  if(!skills.includes('')&&skills.length){
  const dirs=skills.map(d=>path?path+'/'+d:d).sort()
  if(dirs.length>1)return {choices:dirs.slice(0,100),ref,commit}
  path=dirs[0]
- zip=await unpack(archive,path)
+ zip=await unpack(bytes,path)
  }
  }
  return {info:await inspect(new File([zip],name+'.zip'),type),ref,commit,path}
@@ -84,14 +108,15 @@ export async function detect(r,type){
 export async function source(v){
  const r=v.repo
  if(r){
- const {base,ref,commit}=await locate(r)
+ const at=await locate(r),{ref,commit}=at
  r.ref=ref
- const zip=await unpack(await git(base+'/archive/'+commit+'.zip',null,false,true),r.path||'')
+ r.url=stored(r.url)
+ const zip=await unpack(await archive(at),r.path||'')
  const hash=await put(zip)
  v.pack={hash,file:v.identifier+'-'+v.version+'.zip',size:zip.length}
  r.commit=commit
  }
- check(v.pack?.hash,'请上传 ZIP 或绑定本机 Gitea')
+ check(v.pack?.hash,'请上传 ZIP 或绑定代码仓库')
  const info=await scan(v,v.type)
  Object.assign(v.pack,{name:info.name,files:info.files,path:info.path,version:info.version||''})
  if(!r){
@@ -101,7 +126,7 @@ export async function source(v){
  const base='repos/'+bot+'/'+name
  if(!await git(base,null,true))await git('user/repos',{name,auto_init:true,default_branch:'main',private:true,description:'棱镜 AI · '+v.identifier})
  const dir='versions/'+v.pack.hash
- const url='http://127.0.0.1:13002/'+bot+'/'+name
+ const url=gitHome+'/'+bot+'/'+name
  let commit=(await git(base+'/commits?limit=1&path='+encodeURIComponent(dir),null,true))?.[0]?.sha
  if(!commit){
  const files=(await unpack(bytes)).map(f=>({operation:'create',path:dir+'/'+f.path,content:f.content.toString('base64')}))

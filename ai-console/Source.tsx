@@ -1,4 +1,4 @@
-import {live,share} from './live'
+import {live,share,gitOpen,gitShown,gitStored} from './live'
 import React,{useState} from 'react'
 import {FileArchive,GitBranch,LoaderCircle,ScanText,ArrowUpRight,Download,Link2,History,FolderOpen} from 'lucide-react'
 import {ZipReader,BlobReader,TextWriter} from '@zip.js/zip.js'
@@ -12,7 +12,7 @@ export function snapshot({name,identifier,version,owner,pack,repo,link,saved}:En
  return {name,identifier,version,owner,pack,repo,link,saved}
 }
 function safeUrl(raw:string){
- try{const url=new URL(raw);return (live?['127.0.0.1:13002','localhost:13002'].includes(url.host)&&url.protocol==='http:':url.protocol==='https:')&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname!=='/'}
+ try{const url=new URL(gitStored(raw));return (live?['127.0.0.1:13002','localhost:13002'].includes(url.host)&&url.protocol==='http:':url.protocol==='https:')&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname!=='/'}
  catch{return false}
 }
 export function bind(entry:Entry,r:Entry){
@@ -46,7 +46,7 @@ export function parseRepo(repo:Repo):Repo{
   const u=new URL(repo.url)
   const [owner,name,src,kind,ref,...path]=u.pathname.split('/').filter(Boolean).map(decodeURIComponent)
   if(!owner||!name)return repo
-  const url=u.origin+'/'+owner+'/'+name.replace(/\.git$/i,'')
+  const url=gitStored(u.origin+'/'+owner+'/'+name.replace(/\.git$/i,''))
   if(src!=='src'||!ref)return {...repo,url}
   return kind==='commit'?{url,ref:'',commit:ref,path:path.join('/')}:{url,ref,commit:'',path:path.join('/')}
  }catch{return repo}
@@ -58,14 +58,14 @@ export function LiveRepo({r,set,read,busy,error,choices}:{r:Entry;set:(repo:Repo
  const go=()=>{if(!busy&&repo.url)read(parseRepo(repo))}
  return <>
  <label htmlFor="repoUrl">仓库地址</label>
- <div className="repoRead"><input id="repoUrl" maxLength={512} placeholder="http://127.0.0.1:13002/owner/project" value={repo.url} disabled={busy} onChange={e=>set({url:e.target.value.trim(),ref:'',commit:'',path:''})} onKeyDown={enter}/>
+ <div className="repoRead"><input id="repoUrl" maxLength={512} placeholder={gitShown('http://127.0.0.1:13002/owner/project')} value={repo.commit?gitShown(repo.url):repo.url} disabled={busy} onChange={e=>set({url:e.target.value.trim(),ref:'',commit:'',path:''})} onKeyDown={enter}/>
  <button type="button" className="primary" disabled={busy||!repo.url} onClick={go}>{busy?<LoaderCircle size={15} className="spin"/>:<ScanText size={15}/>}{busy?'读取中':'读取'}</button></div>
  {error&&<p role="alert" className="dangerText">{error}</p>}
  {choices.length>0&&<div className="repoChoices"><b>仓库里有 {choices.length} 个技能，选择要导入的一个</b>{choices.map(path=><button type="button" key={path} disabled={busy} onClick={()=>read({...repo,path})}><FolderOpen size={15}/>{path}</button>)}</div>}
  <details className="repoMore"><summary>指定分支、子目录或提交</summary>
  <div className="pair">{field('ref','分支或标签','默认分支')}{field('path','子目录','自动查找')}</div>
  {field('commit','提交 SHA','默认取最新提交')}</details>
- <p>支持本机 Gitea，也可以直接粘贴某个文件夹页面的地址。私有仓库请先授予 prism-bot 读取权限。</p></>
+ <p>支持平台自带的 Gitea，也可以直接粘贴某个文件夹页面的地址。私有仓库请先授予 prism-bot 读取权限。</p></>
 }
 export function RepoFields({r,set}:{r:Entry;set:(next:Entry)=>void}){
  const repo=r.repo!
@@ -114,8 +114,8 @@ export function Version({v}:{v:Snapshot}){
  <div className="packButtons"><button onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file)}catch{say('文件不可用')}}}><Download size={14}/>下载 ZIP</button>
  {live&&<button onClick={async()=>{try{const url=await share(pack.hash);try{await navigator.clipboard.writeText(url);say('已复制，持链接者 24 小时内可下载')}catch{say(url)}}catch(e){say((e as Error).message)}}}><Link2 size={14}/>复制 24 小时下载链接</button>}
  {!live&&v.link&&<button onClick={async()=>{try{await navigator.clipboard.writeText(v.link!);say('已复制托管链接')}catch{say(v.link!)}}}><Link2 size={14}/>复制下载链接</button>}</div>{msg}</>}
- {live&&(v as any).mirror&&<p>Gitea 归档 · <a href={(v as any).mirror.url+'/src/commit/'+(v as any).mirror.commit+'/'+(v as any).mirror.path} target="_blank" rel="noopener noreferrer">{(v as any).mirror.commit.slice(0,12)} ↗</a></p>}
- {repo&&<><a href={repo.url} target="_blank" rel="noopener noreferrer">{repo.url}<ArrowUpRight size={13}/></a><div>{repo.ref||'未指定分支'} · {repo.path||'根目录'}</div><div>提交 SHA　{repo.commit||'未锁定'}</div><small>{live?'Gitea · 已锁定提交':'手动登记 · 未在线核验'}</small></>}
+ {live&&(v as any).mirror&&<p>Gitea 归档 · <a href={gitOpen((v as any).mirror.url+'/src/commit/'+(v as any).mirror.commit+'/'+(v as any).mirror.path)} target="_blank" rel="noopener noreferrer">{(v as any).mirror.commit.slice(0,12)} ↗</a></p>}
+ {repo&&<><a href={live?gitOpen(repo.url):repo.url} target="_blank" rel="noopener noreferrer">{gitShown(repo.url)}<ArrowUpRight size={13}/></a><div>{repo.ref||'未指定分支'} · {repo.path||'根目录'}</div><div>提交 SHA　{repo.commit||'未锁定'}</div><small>{live?'Gitea · 已锁定提交':'手动登记 · 未在线核验'}</small></>}
  </div>
 }
 export function Sources({r,edit}:{r:Entry;edit:()=>void}){

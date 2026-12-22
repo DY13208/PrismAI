@@ -1,8 +1,10 @@
-import {live,api,change as persist,cloud,load,dated} from './live'
+import {live,api,change as persist,cloud,load,reload,dated,gitShown} from './live'
 import {storageKey} from './scope'
 import {Development,logProduct,publication} from './Development'
-import {FolderGit2,Package,Shield,Settings,Tags} from 'lucide-react'
+import Shares from './Shares'
+import {FolderGit2,Package,Shield,Settings,Share2,Tags} from 'lucide-react'
 import {sourceLabel} from './Source'
+import {Connect} from './Access'
 import {CloudUpload} from 'lucide-react'
 import {Account} from './Account'
 import {Customers} from './customers'
@@ -18,8 +20,8 @@ import './style.css'
 import './efferd.css'
 import Overview from './overview'
 import {BookOpen,CircleHelp,ChevronsUpDown,Sparkles} from 'lucide-react'
-const pages=['运营概览','AI 专家','Skills 技能','MCP 服务','企业客户','授权管理','调用记录','使用分析','代码仓库','版本发布','合规检查','安装包管理','系统设置']
-const icons=[LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,FolderGit2,Tags,Shield,Package,Settings]
+const pages=['运营概览','AI 专家','Skills 技能','MCP 服务','企业客户','授权管理','调用记录','使用分析','代码仓库','版本发布','合规检查','安装包管理','系统设置','组合包','分享管理']
+const icons=[LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,FolderGit2,Tags,Shield,Package,Settings,Layers,Share2]
 const types=['','专家','Skill','MCP']
 const names=['订单数据分析','电商运营专家','抖音数据查询','商品定价分析','广告投放复盘','供应链专家','ERP 数据同步','财务分析专家','百度网盘','团队销售分析']
 const kind=[2,1,3,2,2,1,3,1,3,2], glyph=[FileSpreadsheet,Bot,Radio,ShoppingBag,ChartPie,Workflow,Database,Bot,Cloud,Users]
@@ -55,13 +57,18 @@ function App(){
  if(!live)return
  async function refresh(){
  if(document.hidden)return
- try{const list=await api('logs');now=Date.now();setLogs(dated(list))}catch{}
+ try{if(modalOpen.current){const list=await api('logs');now=Date.now();setLogs(dated(list))}else await reread()}catch{}
  }
  const timer=setInterval(refresh,30000)
  window.addEventListener('focus',refresh)
  return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
  },[])
-
+// A sync adds products on its own, so the lists are read again while no form is open.
+const modalOpen=React.useRef(false)
+async function reread(){
+ if(!await reload())return
+ now=Date.now();setLogs(dated(cloud.logs));setCatalog(cloud.catalog);K(cloud.keys)
+}
 const [route,visit]=state(locationInfo)
 useEffect(()=>{const onHash=()=>{const loc=locationInfo();visit(loc);if(loc)P(loc.page);M('');window.scrollTo(0,0)};window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[])
 function openProduct(r:Entry,tab=0,version=r.version){
@@ -111,7 +118,11 @@ async function commit(r:Entry){
  if(live){
  try{
  if(r.type===4)await persist('customers',{rows:[r]})
- else{const out=await persist('product',{id:r.id,row:r});r=out.product;rows[r.id]=r}
+ else{
+ const added=!tools[r.id],out=await persist('product',{id:added?null:r.id,row:r})
+ if(added&&out.product.id!==r.id){r=out.product;await load();rows.splice(0,rows.length,...cloud.catalog.tools)}
+ else{r=out.product;rows[r.id]=r}
+ }
  }catch(e){setStorageError((e as Error).message);return}
  }else try{localStorage.setItem(storageKey('prism-catalog'),JSON.stringify(next))}
  catch{setStorageError('保存失败，请检查浏览器本地存储空间。');return}
@@ -119,6 +130,7 @@ async function commit(r:Entry){
  setCatalog(next);M('')
  if(page>=1&&page<=4||page===7){J(0);revise(v=>v+1)}
 }
+modalOpen.current=!!modal
 const entryPage=page>=1&&page<=4
 const isPanel=modal===(mode==='详情'?labels[entry.type]+'详情':mode+labels[entry.type])
 const rowActions=(r:Entry)=><Actions customer={r.type===4} open={m=>edit(r,m)} history={()=>r.type===4?go(5,r.id):go(6,-1,r.id)}/>
@@ -177,9 +189,9 @@ const sidebar=<aside className="side" aria-label="主导航">
 <div className="logo"><button aria-label="首页" onClick={()=>go(0)}><svg viewBox="221 202 583 583" fill="currentColor" aria-hidden="true"><path d="M470 235H555L673 442L565 572L527 547L507 403H375zM496 416V544Q496 547 493 549L407 610L485 753H293Q286 753 282 747L235 665Q231 657 235 649L345 456zM695 482L575 578L637 628L633 633L528 577Q515 571 502 577L424 613L534 753H731Q738 753 742 747L790 665Q794 657 790 649z"/></svg><span className="txt">棱镜 AI</span></button>
 <button aria-label={mobile?'关闭导航':compact?'展开菜单':'折叠菜单'} onClick={toggle}><PanelLeft/></button></div>
 <button className="query" title="搜索" onClick={search}><Search/><span className="txt">搜索…</span><kbd>Ctrl K</kbd></button>
-<small>工作平台</small>{[0,4,1,2,3,7].map(item)}
+<small>工作平台</small>{[0,4,1,2,3,13,7].map(item)}
 <small>研发中心</small>{[8,9,10,11].map(item)}
-<small>管理</small>{[5,6,12].map(item)}
+<small>管理</small>{[5,14,6,12].map(item)}
 <div className="spacer"/>
 <div className="news"><div><Sparkles/>工作提醒</div><button onClick={()=>M('到期提醒')}>即将到期 · {due.length}</button><button onClick={()=>go(4)}>客户跟进</button><button onClick={()=>go(6)}>全部调用记录</button></div>
 <button title="帮助中心" onClick={()=>M('帮助中心')}><CircleHelp/><span className="txt">帮助中心</span></button>
@@ -191,13 +203,14 @@ return <div className={compact?'app small':'app'}>
 {mobile?<D.Root open={drawer} onOpenChange={setDrawer}><D.Portal><D.Overlay className="drawer-bg"/><D.Content aria-describedby={undefined} asChild><div><D.Title style={{position:'absolute',clipPath:'inset(100%)'}}>导航菜单</D.Title>{sidebar}</div></D.Content></D.Portal></D.Root>:sidebar}
 <main><nav><button className="mobileToggle" aria-label="打开导航" onClick={toggle}><PanelLeft size={18}/></button><h1>{route?'产品详情':pages[page]}</h1><div className="grow"/>{!route&&(analytics||page===6)&&<button className="primary" onClick={exportData}><Download size={16}/>导出记录</button>}{!route&&page===5&&<button className="primary" onClick={()=>(A(''),M('新增授权'))}><Plus size={16}/>新增授权</button>}<div className="actions"><button onClick={()=>M('AI 运营简报')}><Sparkles size={16}/>AI 简报</button><button aria-label="更多操作" onClick={()=>M('更多操作')}><ChevronDown size={14}/></button></div></nav>
 <article>
-{(route||page>=8)&&<Development addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
+{!route&&page>12&&<Shares key={page} page={page} keys={keys} clients={clients} go={go} refresh={()=>{reread().catch(()=>{})}}/>}
+{(route||page>=8&&page<=12)&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
 <div hidden={!!route}>{page===0?<Overview clients={clients} live={people.map(r=>!r.deleted)} logs={logs} go={go} detail={detail} open={M} people={people} licenses={keys}/>:null}
 {analytics&&<><div className="cards">{['调用总次数','业务任务数','活跃客户数','调用成功率'].map((name,i)=>{let I=[Activity,Workflow,Users,CheckCheck][i],diff=last[i]?(totals[i]/last[i]-1)*100:0,color=[palette[0],palette[1],palette[3],palette[2]][i];return <section key={name}><div className="metric"><span className="tile" style={{color,background:color+'14'}}><I size={18}/></span>{name}</div><h2>{i===3?totals[i].toFixed(2)+'%':fmt(totals[i])}</h2><div className="diff">较上期 <span style={{color:diff<0?'#de665e':'#099f74'}}>{diff<0?<ArrowDownRight size={14}/>:<ArrowUpRight size={14}/>}{Math.abs(diff).toFixed(1)}%</span></div><div className="spark"><Chart mini color={color} id={'s'+i} data={daily.map(x=>({v:x.m[i]-Math.min(...daily.map(y=>y.m[i]))+0.01}))}/></div></section>})}</div>{grid}</>}
 <div key={revision}>
 {(page===7||page>0&&page<4)&&<PagedTable {...shared} heads={page!==7?'产品名称 来源 版本 调用次数 活跃客户 成功率 状态 操作':'产品名称 类型 版本 调用次数 活跃客户 成功率 状态 操作'}
  data={page===7?products:products.sort((a,b)=>b.p-a.p)} identity={r=>String(r.p)} initial={{}}
- searchText={r=>[r.entry.pack?.name,r.entry.pack?.hash,r.entry.pack?.file,r.entry.repo?.url,r.entry.repo?.commit,r.entry.repo?.path,...(r.entry.history||[]).map(v=>[v.version,v.repo?.url,v.repo?.commit,v.pack?.hash,v.pack?.file].join(' '))].join(' ')+' '+r.entry.identifier+' '+r.entry.owner} facets={{...(page!==7?{'来源':(r:typeof products[number])=>sourceLabel(r.entry)}:{}),'状态':r=>publication(r.entry),'类型':r=>types[kind[r.p]],'成功率':r=>r.m[3]>=98?'98% 及以上':r.m[3]>=95?'95% 至 98% 以下':'低于 95%','版本':r=>'v'+r.entry.version}}
+ searchText={r=>[r.entry.pack?.name,r.entry.pack?.hash,r.entry.pack?.file,r.entry.repo&&gitShown(r.entry.repo.url),r.entry.repo?.commit,r.entry.repo?.path,...(r.entry.history||[]).map(v=>[v.version,v.repo?.url,v.repo?.commit,v.pack?.hash,v.pack?.file].join(' '))].join(' ')+' '+r.entry.identifier+' '+r.entry.owner} facets={{...(page!==7?{'来源':(r:typeof products[number])=>sourceLabel(r.entry)}:{}),'状态':r=>publication(r.entry),'类型':r=>types[kind[r.p]],'成功率':r=>r.m[3]>=98?'98% 及以上':r.m[3]>=95?'95% 至 98% 以下':'低于 95%','版本':r=>'v'+r.entry.version}}
  values={({p,name,count,m})=>[name,page!==7?sourceLabel(tools[p]):types[kind[p]],'v'+tools[p].version,count,m[2],+m[3].toFixed(1),publication(tools[p])]}
  cells={({p,count,m})=>[product(p),page!==7?sourceLabel(tools[p]):types[kind[p]],'v'+tools[p].version,fmt(count),m[2],count?m[3].toFixed(1)+'%':'—',badge(publication(tools[p])),page!==7?rowActions(tools[p]):<button className="blue" onClick={()=>go(6,-1,p)}>调用记录</button>]}/>}
 {page===4&&<PagedTable {...shared} heads="企业客户 授权数 调用次数 业务任务 最近调用 状态 操作"
@@ -241,7 +254,7 @@ return <div className={compact?'app small':'app'}>
 {isPanel&&storageError&&<p role="alert">{storageError}</p>}
 {modal==='新增授权'&&!people.some(r=>!r.deleted)&&<p>请先新增或恢复企业客户。</p>}
 {modal==='新增授权'&&people.some(r=>!r.deleted)&&<form onSubmit={e=>{e.preventDefault();let f=new FormData(e.currentTarget),k={id:live?'':'demo_'+crypto.randomUUID(),c:Number(f.get('c')),end:Date.now()+Number(f.get('days'))*day,paused:false,plan:String(f.get('plan'))};save(k);if(!live){J(0);keyDetail(k)}}}>企业客户<select name="c" required defaultValue={cust>=0&&!people[cust].deleted?cust:people.findIndex(r=>!r.deleted)}>{options(clients)}</select>套餐<select name="plan"><option>体验版</option><option>专业版</option><option>旗舰版</option></select>有效天数<input type="number" name="days" min="1" max="3650" defaultValue="30" required/><button className="primary">{live?'生成密钥':'生成演示密钥'}</button>{live&&notice&&<p>{notice}</p>}</form>}
-{modal==='授权详情'&&<><h3>{clients[selected.c]} · {selected.plan}</h3><button className="row" onClick={async()=>{try{await navigator.clipboard.writeText(secret||selected.id);A('已复制')}catch{A('请手动复制')}}} disabled={live&&!secret} style={{wordBreak:"break-all",whiteSpace:"normal"}}>{live?secret||masked(selected):selected.id}<Copy size={15}/></button><p>{notice}</p>到期时间　{new Date(selected.end).toLocaleString()}<p>{live?(secret?'密钥仅显示一次，请立即复制。再到产品详情 → 客户授权中关联。':'授权变更即时生效。完整密钥仅在创建时显示。'):'仅保存于本机浏览器，不影响真实服务。'}</p><footer><button onClick={()=>{save({...selected,paused:!selected.paused});A(selected.paused?'已恢复':'已暂停')}}>{selected.paused?'恢复授权':'暂停授权'}</button><button className="primary" onClick={()=>{save({...selected,end:Math.max(Date.now(),selected.end)+30*day});A('已续期 30 天')}}>续期 30 天</button></footer></>}
+{modal==='授权详情'&&<><h3>{clients[selected.c]} · {selected.plan}</h3><button className="row" onClick={async()=>{try{await navigator.clipboard.writeText(secret||selected.id);A('已复制')}catch{A('请手动复制')}}} disabled={live&&!secret} style={{wordBreak:"break-all",whiteSpace:"normal"}}>{live?secret||masked(selected):selected.id}<Copy size={15}/></button><p>{notice}</p>到期时间　{new Date(selected.end).toLocaleString()}<p>{live?(secret?'密钥仅显示一次，请立即复制。再到产品详情 → 客户授权中关联。':'授权变更即时生效。完整密钥仅在创建时显示。'):'仅保存于本机浏览器，不影响真实服务。'}</p>{live&&<Connect secret={secret}/>}<footer><button onClick={()=>{save({...selected,paused:!selected.paused});A(selected.paused?'已恢复':'已暂停')}}>{selected.paused?'恢复授权':'暂停授权'}</button><button className="primary" onClick={()=>{save({...selected,end:Math.max(Date.now(),selected.end)+30*day});A('已续期 30 天')}}>续期 30 天</button></footer></>}
 {modal==='调用详情'&&<>{[['企业客户',clients[event.c]],['产品',names[event.p]],['调用时间',stamp(event.t)],['执行结果',event.ok?'成功':'失败'],['耗时',event.ms+' ms'],['版本',event.version||'—'],['任务编号','T'+event.task]].map(([s,v])=><div className="row" key={s}>{s}<strong>{v}</strong></div>)}<h3>同一业务任务</h3>{current.filter(l=>l.c===event.c&&l.task===event.task).map(l=><button key={l.t} className="row" onClick={()=>E(l)}>{names[l.p]} {stamp(l.t)}{badge(l.ok?'成功':'失败')}</button>)}</>}
 </D.Content></D.Portal></D.Root></div>}
 const root=createRoot(document.getElementById('root')!)

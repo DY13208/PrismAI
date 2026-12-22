@@ -93,6 +93,7 @@ export function EntryPanel({entry,mode,all,change,commit,cancel,keys,days,stats,
  <h3>{r.name}</h3>
  <p className={r.description?'':'unread'}>{r.description||'没有读到功能说明，可点「修改」补充。'}</p>
  <dl>{([['产品标识',r.identifier||'需要填写',!r.identifier],['版本号',r.version,!found.version],[runtime[t],r.runtime,!found.runtime]] as [string,string,boolean][]).map(([k,v,guess])=><div key={k}><dt>{k}</dt><dd>{v}{guess&&!!r.identifier&&<em>默认</em>}</dd></div>)}</dl>
+ {!!found.notes?.length&&<ul className="foundNotes" aria-label="提醒">{found.notes.map(n=><li key={n}>{n}</li>)}</ul>}
  <footer>读取自 {found.from.join('、')}{r.repo?.commit&&' · 提交 '+r.repo.commit.slice(0,8)}</footer>
  </section>}
  {ready&&!card&&<fieldset disabled={busy}>

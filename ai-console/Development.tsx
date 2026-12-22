@@ -1,9 +1,11 @@
-import {live,api,readDev,change as persist,cloud} from './live'
+import {live,api,readDev,change as persist,cloud,gitShown} from './live'
 import {storageKey} from './scope'
 import {makeExample} from './sample'
 import React,{useState} from 'react'
 import {GitBranch,Package,ShieldCheck,CloudOff,Box,ArrowLeft,ArrowRight,FileArchive,Download,Pencil,Plus,Check,Clock3,KeyRound,Settings2,FolderGit2,ScrollText,Activity,History,FileCode2,Info} from 'lucide-react'
 import * as D from '@radix-ui/react-dialog'
+import Sync from './Sync'
+import {Connect,Service} from './Access'
 import PagedTable from './PagedTable'
 import {type Entry,labels} from './Catalog'
 import {sourceLabel,Version,type Snapshot} from './Source'
@@ -44,7 +46,7 @@ function testOf(d:RecordInfo,v:Snapshot){
  const t=d.tests[v.version]
  return t?.source===signature(v)?t:undefined
 }
-type Props={addSample:(r:Entry)=>void;page:number;tools:Entry[];clients:string[];keys:Key[];logs:Log[];days:number;edit:(r:Entry)=>void;go:(i:number,c?:number,p?:number)=>void;open:(r:Entry,tab?:number,v?:string)=>void;back:()=>void;route?:{id:number,tab:number,version:string}}
+type Props={refresh:()=>void;addSample:(r:Entry)=>void;page:number;tools:Entry[];clients:string[];keys:Key[];logs:Log[];days:number;edit:(r:Entry)=>void;go:(i:number,c?:number,p?:number)=>void;open:(r:Entry,tab?:number,v?:string)=>void;back:()=>void;route?:{id:number,tab:number,version:string}}
 export function Development(props:Props){
  const {page,tools,open,route,edit}=props
  const [,S]=useState(read),[msg,say]=useState(''),[busy,wait]=useState(false)
@@ -63,7 +65,7 @@ export function Development(props:Props){
   if(live){
    try{
     const out=await persist('dev',{id:r.id,text,action:before!==d.active?'release':'grants',version:d.active,grants:d.grants})
-    S(read());say(text)
+    S(read());say(text);props.refresh()
    }catch(e){say((e as Error).message)}
    return
   }
@@ -111,7 +113,7 @@ export function Development(props:Props){
  if(r&&route)return <Product {...props} route={route} r={r} d={data[identity(r)]||fresh()} change={change} check={check} busy={busy} notice={toast}/>
  if(page===12)return live?<Services/>:<Connections/>
  rows.sort((a,b)=>(b.v.saved||0)-(a.v.saved||0)||b.r.id-a.r.id)
- const totals=page===8?[['在册产品',rows.length],['代码仓库',rows.filter(x=>x.v.repo).length],['ZIP 来源',rows.filter(x=>x.v.pack).length],['待绑定',rows.filter(x=>x.source==='未绑定').length]]:
+ const totals=page===8?[['在册产品',rows.length],['代码仓库',rows.filter(x=>x.v.repo).length],['ZIP 来源',rows.filter(x=>x.v.pack&&!x.v.repo).length],['待绑定',rows.filter(x=>x.source==='未绑定').length]]:
  page===9?[['版本总数',rows.length],['已发布',rows.filter(x=>x.status==='已发布').length],['草稿',rows.filter(x=>x.status==='草稿').length],['历史版本',rows.filter(x=>x.v!==x.r).length]]:
  page===10?[['版本总数',rows.length],...['通过','待检查','未通过'].map(s=>[s,rows.filter(x=>x.result===s).length])]:
  [[live?'归档安装包':'本机安装包',rows.length],['占用空间',size(rows.reduce((n,x)=>n+(x.v.pack?.size||0),0))],[live?'已归档':'已填托管链接',rows.filter(x=>live?x.v.pack:x.v.link).length],['覆盖产品',new Set(rows.map(x=>x.r.id)).size]]
@@ -119,7 +121,7 @@ export function Development(props:Props){
  type Row=typeof rows[number]
  function values({r,v,status,result,test,source}:Row){
   return [r.name,labels[r.type],...[
-   [source,v.repo?.url||v.pack?.file||'—','v'+v.version,r.owner||'—'],
+   [source,v.repo?gitShown(v.repo.url):v.pack?.file||'—','v'+v.version,r.owner||'—'],
    ['v'+v.version,source,time(v.saved),status],
    ['v'+v.version,source,time(test?.date),result],
    ['v'+v.version,v.pack?.file||'',v.pack?.size||0,live?'MinIO':v.link?'已填写':'未填写']
@@ -130,10 +132,11 @@ export function Development(props:Props){
  <div className="devHint">{live?<><ShieldCheck size={15}/>{["ZIP 自动归档至 Gitea，仓库来源锁定到提交","发布后已授权客户可下载，支持回滚","静态检查文件、路径、入口和版本，不执行脚本","MinIO 私有存储 · 在产品来源中生成 24 小时下载链接"][page-8]}</>:<><CloudOff size={15}/>本地工作空间 · {['集中管理产品来源，仓库信息仅登记','发布与回滚仅更新本机版本状态','仅做静态检查，不执行脚本，也不代替安全审计','ZIP 保存在当前浏览器，MinIO 未连接'][page-8]}</>}</div>
  <div className="devNumbers">{totals.map(([n,v])=><div key={n}>{n}<b>{v}</b></div>)}</div>
  {toast}
+ {live&&page===8&&<Sync tools={tools} open={open} refresh={props.refresh}/>}
  <PagedTable id={page} days={7} setDays={()=>{}} range={[]} setRange={()=>{}} index={idx} jump={jump} size={count} resize={resize} data={rows} heads={sections[page-8]} initial={{}} identity={x=>x.r.id+'-'+x.v.version}
  toolActions={<>{!live&&!tools.some(r=>!r.deleted&&r.pack)&&<button onClick={sample} disabled={busy}>生成本地示例</button>}<button className="primary" onClick={()=>pick(true)}><Plus size={15}/>{page===8?'绑定来源':page===9?'新建版本':page===10?'选择产品检查':'导入安装包'}</button></>}
  facets={{'类型':x=>labels[x.r.type],[extra]:x=>page===8?x.source:String(values(x)[5])}}
- searchText={x=>[x.v.identifier,x.v.repo?.commit,x.v.repo?.url,x.v.pack?.hash].join(' ')} values={values}
+ searchText={x=>[x.v.identifier,x.v.repo?.commit,x.v.repo&&gitShown(x.v.repo.url),x.v.pack?.hash].join(' ')} values={values}
  cells={x=>{
  const {r,v}=x,fields:React.ReactNode[]=values(x)
  const visit=()=>open(r,[1,2,3,1][page-8],v.version)
@@ -181,11 +184,12 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  <div className="row">版本来源 {sourceLabel(v)} {mark(t?.result||'未检查')}</div>
  <p>{t?.reason||'点击下方按钮检查当前所选版本。'}</p>{t&&<p>{time(t.date)}</p>}
  <div className="devButtons">{!v.pack&&!v.repo?<button disabled={r.deleted} onClick={()=>edit(r)}>绑定来源</button>:<button disabled={busy} className="primary" onClick={()=>check(r,v)}>{busy?'检查中…':t?'重新检查':'开始检查'}</button>}<button onClick={()=>open(r,2,v.version)}>版本管理</button></div></section>}
- {tab===4&&<section><header>客户授权</header><p>{live?'关联后，处于有效期内的密钥可访问已发布版本。':'关联已有演示密钥。'}</p>
+ {tab===4&&<section><header>客户授权</header><p>{live?'关联后，客户可通过棱镜 MCP 使用已发布版本。暂停、到期或解除关联后，下一次使用就会被拒绝。':'关联已有演示密钥。'}</p>
  <div className="devButtons"><select aria-label="选择客户授权" value={keyId} onChange={e=>choose(e.target.value)}><option value="">选择客户授权</option>{keys.filter(k=>!d.grants.includes(k.id)&&!k.paused&&k.end>Date.now()).map(k=><option key={k.id} value={k.id}>{clients[k.c]} · {k.plan} · {k.id.slice(-4)}</option>)}</select>
  <button className="primary" disabled={!grant||r.deleted} onClick={()=>{if(grant){change(r,'关联授权 · '+clients[grant.c],x=>x.grants.push(grant.id));choose('')}}}>关联</button></div>
  {keys.filter(k=>d.grants.includes(k.id)).map(k=><div className="row" key={k.id}><button onClick={()=>go(5,k.c)}>{clients[k.c]} · {k.id.slice(-4)}</button>{mark(k.paused?'暂停':k.end<Date.now()?'到期':'正常')}<button onClick={()=>change(r,'解除关联 · '+clients[k.c],x=>x.grants=x.grants.filter(i=>i!==k.id))}>解除关联</button></div>)}
  {!d.grants.length&&<p>尚未关联客户授权。</p>}</section>}
+ {live&&tab===4&&r.type===3&&<Service id={r.id} disabled={!!r.deleted}/>}
  {tab===5&&<><div className="devNumbers">{counts.map(([n,value])=><div key={n}>{n}<b>{value}</b></div>)}</div>
  <section><header>近 {days} 天客户用量<button className="more" onClick={()=>go(6,-1,r.id)}>全部记录 <ArrowRight size={14}/></button></header>
  {clients.map((name,c)=>({name,c,n:ls.filter(l=>l.c===c).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,10).map(x=><button className="row" key={x.c} onClick={()=>go(6,x.c,r.id)}>{x.name}<span>{x.n} 次</span></button>)}
@@ -210,5 +214,5 @@ function Services(){
  React.useEffect(refresh,[])
  return <div className="dev"><div className="devButtons"><button onClick={refresh}>重新检测</button>{error}</div><div className="devSplit">
  {['PostgreSQL','Gitea','MinIO'].map((k,i)=><section key={k}><header>{k}{mark(health[k]===undefined?'检测中':health[k]?'正常':'未连接')}</header><p>{['Core 数据库 · prism','本机私有仓库 · prism-bot','私有桶 · prism-packages'][i]}</p></section>)}
- <section><header>客户端接入</header><p>POST {window.origin}/main/api/prism/verify</p><p>使用 Authorization Bearer 密钥，请求体传入产品标识 product。使用 report 上报调用，使用 package 下载当前版本。</p></section></div></div>
+ </div><Connect secret=""/></div>
 }

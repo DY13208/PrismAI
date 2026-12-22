@@ -68,6 +68,9 @@ services:
       APP_CONFIG_FILE: /app/config.yml
       APP_SERVER_PORT: 13001
       PRISM_GIT_PASSWORD: ${PRISM_GIT_PASSWORD:?missing PRISM_GIT_PASSWORD}
+      PRISM_GIT_ADMIN_PASSWORD: ${GIT_PASSWORD:?missing GIT_PASSWORD}
+      PRISM_GIT_URL: ${GIT_URL:-http://${PUBLIC_HOST:-127.0.0.1}:13002}
+      PRISM_SHARE_URL: ${SHARE_URL:-http://${PUBLIC_HOST:-127.0.0.1}:13004}
       PRISM_KEY: ${MINIO_ROOT_USER:-nbminio}
       PRISM_SECRET: ${MINIO_ROOT_PASSWORD:?missing MINIO_ROOT_PASSWORD}
       APP_SERVER_HOST: 0.0.0.0
@@ -101,8 +104,15 @@ services:
       GITEA__service__DISABLE_REGISTRATION: 'true'
       GITEA__service__REQUIRE_SIGNIN_VIEW: 'true'
       GITEA__webhook__ALLOWED_HOST_LIST: studio
+      # People sign in with their Core account: the gateway asks Core who they are and passes the name on in this
+      # header. Its name is a secret, because other containers reach Gitea without the gateway.
+      GITEA__service__ENABLE_REVERSE_PROXY_AUTHENTICATION: 'true'
+      GITEA__service__ENABLE_REVERSE_PROXY_AUTHENTICATION_API: 'true'
+      GITEA__security__REVERSE_PROXY_AUTHENTICATION_USER: X-Prism-${PRISM_GIT_PASSWORD:?missing PRISM_GIT_PASSWORD}
+      GITEA__security__DISABLE_QUERY_AUTH_TOKEN: 'true'
+      GITEA__admin__USER_DISABLED_FEATURES: deletion,manage_credentials,manage_mfa,change_username
+      GITEA____APP_NAME: 棱镜代码仓库
     volumes: [git:/data]
-    ports: ["127.0.0.1:13002:3000"]
     healthcheck:
       test: [CMD, wget, -qO-, "http://127.0.0.1:3000/api/healthz"]
       interval: 15s
@@ -122,7 +132,9 @@ services:
     restart: unless-stopped
     depends_on:
       studio: {condition: service_healthy}
-    ports: ["0.0.0.0:13000:13000","0.0.0.0:13001:13001"]
+    ports: ["0.0.0.0:13000:13000","0.0.0.0:13001:13001","0.0.0.0:13002:13002","0.0.0.0:13004:13004"]
+    environment:
+      GIT_AUTH_HEADER: X-Prism-${PRISM_GIT_PASSWORD:?missing PRISM_GIT_PASSWORD}
     volumes: ["./gateway/Caddyfile:/etc/caddy/Caddyfile:ro","./gateway/portal:/srv/portal:ro",caddy:/data]
     healthcheck:
       test: [CMD, wget, -qO-, "http://127.0.0.1:13000/main/api/healthz"]
