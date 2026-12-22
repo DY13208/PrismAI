@@ -1,0 +1,109 @@
+import {Sources,bind,type Snapshot,type Repo} from './Source'
+import {PackageInput,storePackage,type Pack,type Info} from './Packages'
+import React,{useState} from 'react'
+import * as Pop from '@radix-ui/react-popover'
+import {Check,ChevronDown,Ellipsis, Pencil, Trash2, Activity, KeyRound, ChevronRight, AlertTriangle, ArchiveRestore, CircleCheck} from 'lucide-react'
+import {live} from './live'
+import './catalog.css'
+
+export type Entry={
+ repo?:Repo;history?:Snapshot[];saved?:number;pack?:Pack;link?:string;id:number;type:number;name:string;version:string;status:string;owner:string;contact:string
+ email:string;description:string;runtime:string;identifier:string;deleted:boolean
+}
+export const labels=['','AI 专家','技能','MCP 服务','企业客户']
+const label=['','专家名称','技能名称','服务名称','企业名称']
+const runtime=['','运行平台','脚本环境','传输协议']
+const choices=[[],['WorkBuddy','Claude Code','Codex','其他'],['Python','Node.js','Python + Node.js','其他'],['stdio','Streamable HTTP','SSE']]
+export function empty(type:number,id:number):Entry{
+ return {type,id,name:'',owner:'',contact:'',email:'',version:'1.0.0',status:'草稿',description:'',identifier:'',runtime:choices[type]?.[0]||'',deleted:false}
+}
+export type Mode='新增'|'编辑'|'详情'|'删除'|'恢复'
+export function Actions({open,customer,history}:{open:(m:Mode)=>void,customer:boolean,history:()=>void}){
+ return <div className="entryActions"><button className="blue" onClick={()=>open('详情')}>详情</button>
+ <Pop.Root><Pop.Trigger aria-label="更多行操作"><Ellipsis size={17}/></Pop.Trigger>
+ <Pop.Portal><Pop.Content className="tableMenu" align="end" sideOffset={4} collisionPadding={10}>
+ <Pop.Close onClick={()=>open('编辑')}><Pencil size={15}/>编辑</Pop.Close>
+ <Pop.Close onClick={history}>{customer?<KeyRound size={15}/>:<Activity size={15}/>}{customer?'查看授权':'调用记录'}</Pop.Close>
+ <Pop.Close className="clear dangerText" onClick={()=>open('删除')}><Trash2 size={15}/>删除</Pop.Close>
+ </Pop.Content></Pop.Portal></Pop.Root></div>
+}
+type Props={entry:Entry,mode:Mode,all:Entry[],change:(m:Mode)=>void,commit:(r:Entry)=>void,cancel:()=>void,keys:number,days:number,stats:number[],links:{name:string,count:number,visit:()=>void}[],history:()=>void,licenses:()=>void}
+export function EntryPanel({entry,mode,all,change,commit,cancel,keys,days,stats,links,history,licenses}:Props){
+ const [r,set]=useState(entry)
+ const [invalid,block]=useState(false)
+ const [file,upload]=useState<File|null>(null),[busy,wait]=useState(false)
+ const [error,warn]=useState('')
+ const t=r.type,customer=t===4
+ // A new product shows its source first; the rest appears once something has been read from it.
+ const [found,see]=useState<Info|null>(null),[manual,open]=useState(false)
+ const fresh=mode==='新增'&&!customer
+ const ready=!fresh||!!found||(!live&&!!r.repo)
+ const card=fresh&&!!found&&!manual
+ const refuse=(text:string)=>{warn(text);open(true)}
+ const idLabel=customer?'客户编号':'产品标识'
+ const fields:[keyof Entry,string][] =customer?[['contact','联系人'],['email','联系邮箱'],['owner','客户负责人']]:[['identifier',idLabel],['version','版本号'],['runtime',runtime[t]],['owner','产品负责人']]
+ async function submit(e:React.FormEvent){
+  e.preventDefault()
+  if(!ready)return
+  const next={...r,name:r.name.trim(),identifier:r.identifier.trim(),version:r.version.trim().replace(/^v/i,''),deleted:false}
+  const others=all.filter(a=>a.id!==r.id)
+  if(!next.name)return refuse('请输入'+label[t])
+  if(others.some(a=>a.name.toLowerCase()===next.name.toLowerCase()))return refuse('名称已被使用，请检查列表或已删除记录。')
+  if(!customer){
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(next.identifier))return refuse('产品标识请使用英文、数字、点、下划线或短横线，以英文或数字开头。')
+    if(others.some(a=>a.identifier.toLowerCase()===next.identifier.toLowerCase()))return refuse('产品标识已存在，请更换。')
+    if(!/^\d+(\.\d+){1,3}([-+][\w.-]+)?$/.test(next.version))return refuse('请填写有效版本号，例如 1.0.0。')
+  }
+  if(busy||invalid)return
+  if(!customer){const issue=bind(entry,next);if(issue)return refuse(issue)}
+  if(next.pack){
+   if(t===2&&all.some(x=>x.type===2&&x.id!==r.id&&x.pack?.name===next.pack?.name))return refuse('该技能已绑定其他记录，请编辑原技能。')
+   if(next.pack.version&&next.pack.version!==next.version)return refuse('版本号应与包内声明一致：'+next.pack.version)
+   if(entry.pack&&entry.pack.hash!==next.pack.hash&&entry.version===next.version)return refuse('更换文件时请更新版本号。')
+   if(entry.pack&&entry.pack.hash===next.pack.hash&&entry.version!==next.version)return refuse('新版本需要上传对应的 ZIP。')
+   if(next.link&&!/^https:\/\//i.test(next.link))return refuse('托管地址须使用 HTTPS。')
+   if(file){wait(true);try{await storePackage(next.pack.hash,file)}catch(e){return refuse((e as Error).message)}finally{wait(false)}}
+  }
+  wait(true);try{await commit(next)}finally{wait(false)}
+ }
+ if(mode==='删除'||mode==='恢复')return <div className="entry">
+ <div className="confirmName">{mode==='删除'?<AlertTriangle size={19}/>:<ArchiveRestore size={19}/>}{r.name}</div>
+ <p>{mode==='删除'?'将从当前列表和全局搜索中移除，历史调用记录保留。可在本页的「已删除」中恢复。':'恢复后可在列表中查看和编辑，历史数据仍关联原记录。'}</p>
+ {customer&&keys>0&&<p>关联的 {keys} 份授权将保留原状态，仍可在授权管理中操作。</p>}
+ <footer><button onClick={cancel}>取消</button><button className={mode==='删除'?'primary destructive':'primary'} onClick={()=>commit({...entry,deleted:mode==='删除'})}>确认{mode}</button></footer></div>
+ if(mode==='详情')return <div className="entry">
+ <div className="entryName">{r.name}<span>{r.deleted?'已删除':customer?'C'+String(r.id+1).padStart(4,'0'):r.status}</span></div>
+ {!customer&&<Sources r={r} edit={()=>change('编辑')}/>}
+ <dl>{fields.map(([key,text])=><div key={key}><dt>{text}</dt><dd>{String(r[key]||'—')}</dd></div>)}</dl>
+ {r.description&&<p className="memo">{r.description}</p>}
+ <h4>近 {days} 天使用情况</h4>
+ <div className="quick">{['调用次数',customer?'业务任务':'活跃客户',customer?'授权数量':'成功率'].map((n,i)=><div key={n}>{n}<strong>{i===0?stats[0]:i===1?stats[customer?1:2]:customer?keys:stats[0]?stats[3].toFixed(1)+'%':'—'}</strong></div>)}</div>
+ <div className="related">{links.map(l=><button className="row" key={l.name} onClick={l.visit}>{l.name}<span>{l.count} 次 <ChevronRight size={14}/></span></button>)}</div>
+ <footer>{r.deleted?<button onClick={()=>change('恢复')}>恢复</button>:<button onClick={()=>change('编辑')}><Pencil size={14}/>编辑</button>}{customer&&<button onClick={licenses}>查看授权</button>}<button className="primary" onClick={history}>全部记录</button></footer></div>
+ const field=(key:keyof Entry,name:string,placeholder='',required=false)=><label key={key}>{name}{required&&<b> *</b>}<input type={key==='email'?'email':'text'} maxLength={80} readOnly={key==='identifier'&&!!(entry.pack||entry.repo)} required={required} placeholder={placeholder} value={String(r[key])} onChange={e=>{set({...r,[key]:e.target.value});warn('')}}/></label>
+ const select=(key:'status'|'runtime',name:string,list:string[])=><div className="entrySelect">{name}
+ <Pop.Root><Pop.Trigger type="button" aria-label={name}>{r[key]}<ChevronDown size={15}/></Pop.Trigger>
+ <Pop.Portal><Pop.Content className="tableMenu entryMenu" align="start" sideOffset={4} collisionPadding={10}>
+ {list.map(v=><Pop.Close type="button" key={v} onClick={()=>set({...r,[key]:v})}><Check size={14} style={{opacity:v===r[key]?1:0}}/>{v}</Pop.Close>)}
+ </Pop.Content></Pop.Portal></Pop.Root></div>
+ return <form className="entry" onSubmit={submit}>
+ {!customer&&<PackageInput r={r} set={set} busy={busy} report={!fresh} found={i=>{see(i);if(!i)open(false)}} update={(f,b,bad)=>{upload(f);wait(b);block(!!bad);warn('')}}/>}
+ {card&&<section className="found" aria-label="识别结果">
+ <header><CircleCheck size={16}/><span>基础检查通过 · {found.files} 个文件</span><button type="button" disabled={busy} onClick={()=>open(true)}><Pencil size={13}/>修改</button></header>
+ <h3>{r.name}</h3>
+ <p className={r.description?'':'unread'}>{r.description||'没有读到功能说明，可点「修改」补充。'}</p>
+ <dl>{([['产品标识',r.identifier||'需要填写',!r.identifier],['版本号',r.version,!found.version],[runtime[t],r.runtime,!found.runtime]] as [string,string,boolean][]).map(([k,v,guess])=><div key={k}><dt>{k}</dt><dd>{v}{guess&&!!r.identifier&&<em>默认</em>}</dd></div>)}</dl>
+ <footer>读取自 {found.from.join('、')}{r.repo?.commit&&' · 提交 '+r.repo.commit.slice(0,8)}</footer>
+ </section>}
+ {ready&&!card&&<fieldset disabled={busy}>
+ {field('name',label[t],customer?'输入企业全称':'输入'+label[t],true)}
+ {customer?<><div className="pair">{field('contact','联系人')}{field('owner','客户负责人')}</div>{field('email','联系邮箱','name@example.com')}</>:<>
+ {field('identifier',entry.pack||entry.repo?'产品标识（已锁定）':idLabel,['','expert.sales','skill.pricing','mcp.orders'][t],true)}
+ <div className="pair">{field('version','版本号','1.0.0',true)}{select('runtime',runtime[t],choices[t])}</div>
+ <div className="pair">{field('owner','产品负责人')}{select('status','发布状态',['草稿','已发布','已停用'])}</div></>}
+ <label>{customer?'客户备注':'功能说明'}<textarea maxLength={t===2?1024:500} placeholder={customer?'可填写业务需求或跟进信息':'简述用途和适用场景'} value={r.description} onChange={e=>set({...r,description:e.target.value})}/></label>
+ </fieldset>}
+ {error&&<p role="alert" className="dangerText">{error}</p>}
+ <footer><button type="button" onClick={cancel}>取消</button><button className="primary" disabled={busy||invalid||!ready} type="submit">{mode==='新增'?'确认新增':'保存修改'}</button></footer>
+ </form>
+}

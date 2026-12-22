@@ -1,0 +1,31 @@
+.accountMenu{background:white;border:1px solid #dedede;border-radius:12px;box-shadow:0 4px 14px #0001,0 1px 3px #0001;width:244px;z-index:40;padding:5px;max-height:var(--radix-popover-content-available-height);overflow:auto}
+.accountMenu>div{display:flex;align-items:center;gap:10px;border-bottom:1px solid #eee;padding:6px 7px 12px;margin-bottom:5px;font-weight:550;overflow-wrap:anywhere}
+.accountMenu .portrait{width:32px;height:32px;flex:none;font-size:14px}
+.accountMenu small{display:block;margin:3px 0 0;color:#777;font-weight:400}
+.accountMenu button{width:100%;padding:9px 10px;border-radius:7px}
+.accountMenu button:hover,.accountMenu button:focus-visible{background:#f5f5f5;color:#111;outline:none}
+.accountMenu button:nth-child(n+4){border-top:1px solid #eee;border-radius:0;margin-top:4px;padding-block:12px}
+.accountMenu button:last-child{color:#dd2323}
+.exitScreen{position:fixed;inset:0;background:white;display:grid;place-content:center;z-index:90}
+.exitScreen button{background:#111;color:white;justify-content:center}
+.tools .tableActions,.packButtons{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.tableActions>button,.packButtons button,.drop{padding:0 11px;height:32px;border:1px solid #dce3ed;border-radius:8px;background:white;font-size:13px;color:#151d2c;gap:6px;white-space:nowrap}
+.tableActions>button:hover,.packButtons button:hover,.drop:hover{background:#f5f6f8}
+.tools .tableActions .view,.tools .tableActions .dateRange{margin:0}
+.tableActions button.primary{color:white;background:#161616}
+.tableActions button.primary:hover{background:#303030}
+.entry fieldset{padding:0;border:0;margin:0;min-width:0}
+.dialog input[hidden]{display:none}
+.dialog input[type=file]{height:auto;padding:10px}
+.drop{width:100%;padding:13px;justify-content:center;height:auto;border-style:dashed;margin:12px 0;flex-wrap:wrap}
+.drop small{margin:0;color:#798290}
+.report{padding:12px;background:#f5f7f9;overflow-wrap:anywhere;border-radius:9px;font-size:12px;color:#485366;line-height:1.7;margin:12px 0}
+.report summary{cursor:pointer}
+.report b{color:#17362c}
+.packButtons{margin-top:10px}
+.dialog .packZone p{font-size:12px;margin:0 0 12px}
+@container(max-width:600px){.tableActions{width:100%;justify-content:end}.tableActions>button{padding:0 7px}}
+.accountMenu.coreMenu button:last-child{color:#171717}
+.side .account[title]{position:sticky;bottom:0;background:#fafafa;box-shadow:0 12px 0 #fafafa,0 -5px 8px #fafafa}
+.side .account[title]:hover,.side .account[data-state=open]{background:#ececec}
+.side .account .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

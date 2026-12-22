@@ -1,0 +1,1 @@
+Register projects, releases, agent sessions, and knowledge indexing for the platform Core app.

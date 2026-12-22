@@ -1,0 +1,300 @@
+import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
+import {
+  Fragment,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
+import { Outlet, useLocation } from 'react-router';
+
+import { BrandWatermark } from '#components/brand-watermark';
+import { Breadcrumbs } from '#components/breadcrumbs';
+import { NetworkStatusBar } from '#components/network-status-bar';
+
+import { PersonalSettingsDialog } from '../routing/personal-settings-dialog.js';
+import { ThemeAccountSync } from '../theme/theme-account.js';
+import { RouteTreeProvider } from '../routing/route-context.js';
+import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
+
+import {
+  AppAsideOutlet,
+  AppLayoutProviders,
+  PageBreadcrumbProvider,
+  PersonalSettingsBackground,
+} from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { LayoutHeader } from './components/layout-header.js';
+import {
+  AppSidebar,
+  AppSidebarProvider,
+  AppSidebarToggle,
+} from './components/app-sidebar.js';
+import { NavigationMenu } from './components/navigation-menu.js';
+import { HeaderActions } from './components/header-actions.js';
+import { AppSidebarFooter } from './components/sidebar-footer.js';
+import { SettingsBack } from './components/settings-back.js';
+import {
+  SettingsNavigation,
+  SettingsSearch,
+} from './components/settings-navigation.js';
+import { useSettingsFolds } from './components/settings-folds.js';
+import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
+import {
+  personalSettingsMenu,
+  resolveSettingsMenu,
+  systemSettingsMenu,
+} from '../config/settings-menu.js';
+import {
+  buildPersonalSettingsNavigation,
+  buildSettingsNavigation,
+  matchRouteTree,
+  useRouteNavigation,
+  selectedNavigationId,
+} from '../routing/route-navigation.js';
+import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { useShellConfig } from '#lib/shell-config';
+import {
+  isPersonalSettingsPath,
+  isSettingsPath,
+  useRememberSettingsReturn,
+  withSettingsShell,
+} from '../routing/settings-shell.js';
+
+// The width the shell gives its pages, published to them so a child page layer keeps the same width. Outside the
+// shell the variable is unset, so a layer in a standalone page (`layout: 'none'`) spans the width that page gives it.
+const CONTENT_WIDTH = {
+  '--app-layout-content-width': 'var(--app-content-max-width)',
+} as CSSProperties;
+const FULL_WIDTH = { '--app-layout-content-width': 'none' } as CSSProperties;
+
+export interface AppLayoutProps {
+  readonly routes: readonly AppClientRegisteredRoute[];
+}
+
+export function AppLayout({
+  routes: registered,
+}: AppLayoutProps): ReactElement {
+  // The browser decides what it renders; this tells the server the same language so its messages match.
+  useSyncServerLocale();
+
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  // `client.systemSettings.entry` and `client.app.watermark` from config.yml, rendered into the page.
+  const { systemSettings, brand } = useShellConfig();
+  // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
+  const routes = useMemo(() => withSettingsShell(registered), [registered]);
+  const { items, denied, loading } = useRouteNavigation(routes);
+  const access = useMemo(() => ({ denied, loading }), [denied, loading]);
+  // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
+  // the single System settings entry stands apart at the bottom of the menu or in the header, as the configuration
+  // places it, and personal settings open from the account menu.
+  const hasPersonalSettings = routes.some(
+    (route) => route.surface === 'personalSettings',
+  );
+  const Background = hasPersonalSettings
+    ? PersonalSettingsBackground
+    : Fragment;
+  const inPersonalSettings =
+    hasPersonalSettings && isPersonalSettingsPath(pathname);
+  const inSettings =
+    (routes.some((route) => route.surface === 'systemSettings') &&
+      isSettingsPath(pathname)) ||
+    inPersonalSettings;
+  const settingsItems = useMemo(
+    () =>
+      !inSettings || loading
+        ? []
+        : inPersonalSettings
+          ? buildPersonalSettingsNavigation(routes, denied)
+          : buildSettingsNavigation(routes, denied),
+    [inSettings, inPersonalSettings, loading, routes, denied],
+  );
+  const settingsMenuNodes = useMemo(
+    () =>
+      inSettings
+        ? resolveSettingsMenu(
+            settingsItems,
+            inPersonalSettings ? personalSettingsMenu : systemSettingsMenu,
+          )
+        : [],
+    [inSettings, inPersonalSettings, settingsItems],
+  );
+  const settingsEntry = items.filter(
+    (item) => item.route.name === SETTINGS_HOME,
+  );
+  const menuItems = inSettings
+    ? settingsItems
+    : items.filter((item) => item.route.name !== SETTINGS_HOME);
+  const selectedKey = selectedNavigationId(
+    routes,
+    pathname,
+    denied,
+    inSettings ? settingsItems : undefined,
+  );
+  // A page within the theme's maximum content width unless its route spans the whole column (`layout: 'fullWidth'`).
+  const fullWidth = useMemo(
+    () =>
+      matchRouteTree(routes, pathname)?.some(
+        ({ route }) => route.layout === 'fullWidth',
+      ) ?? false,
+    [routes, pathname],
+  );
+  // The System settings search lives above the menu, outside its scrolling; leaving System settings clears it.
+  const [settingsQuery, setSettingsQuery] = useState('');
+  const inSystemSettings = inSettings && !inPersonalSettings;
+  if (!inSystemSettings && settingsQuery) setSettingsQuery('');
+  // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each settings
+  // area keeps its own.
+  const systemFolds = useSettingsFolds(
+    inSystemSettings ? settingsMenuNodes : [],
+    inSystemSettings ? selectedKey : undefined,
+  );
+  const personalFolds = useSettingsFolds(
+    inPersonalSettings ? settingsMenuNodes : [],
+    inPersonalSettings ? selectedKey : undefined,
+  );
+  const navigationLabel = inPersonalSettings
+    ? t('settings.personal.navigation')
+    : inSettings
+      ? t('settings.navigation', { defaultValue: 'Settings navigation' })
+      : t('navigation.label', { defaultValue: 'Application navigation' });
+
+  return (
+    // The shell owns the business route tree used by its pages and navigation; the plugins' layout providers (such as
+    // the Agent panel's) wrap all of it, so the header, the pages and the asides share them.
+    <AppLayoutProviders>
+      {/* The signed-in person's saved color mode and preset; choices made in the shell are saved to their account. */}
+      <ThemeAccountSync />
+      <RouteTreeProvider routes={routes} access={access}>
+        <PageBreadcrumbProvider>
+          <AppSidebarProvider>
+            <AppSidebar
+              label={navigationLabel}
+              // Settings keep the way back and the search or the person's identity in view above their menu.
+              top={
+                inSettings ? (
+                  <>
+                    <SettingsBack />
+                    {inPersonalSettings ? (
+                      <PersonalSettingsIdentity />
+                    ) : (
+                      <SettingsSearch
+                        value={settingsQuery}
+                        onChange={setSettingsQuery}
+                      />
+                    )}
+                  </>
+                ) : undefined
+              }
+              footer={
+                <>
+                  {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu, keeping the business menu's row size and alignment. */}
+                  {!inSettings &&
+                  systemSettings.entry === 'sidebar' &&
+                  settingsEntry.length ? (
+                    <div className='app-navigation shrink-0 border-t border-sidebar-border'>
+                      <NavigationMenu
+                        items={settingsEntry}
+                        label={t('settings.title')}
+                        selectedKey={undefined}
+                      />
+                    </div>
+                  ) : null}
+                  <AppSidebarFooter />
+                </>
+              }
+            >
+              {inSettings ? (
+                <SettingsNavigation
+                  // Each settings area starts with its own folded containers.
+                  key={inPersonalSettings ? 'personal' : 'system'}
+                  nodes={settingsMenuNodes}
+                  label={navigationLabel}
+                  selectedKey={selectedKey}
+                  query={inSystemSettings ? settingsQuery : ''}
+                  folds={inPersonalSettings ? personalFolds : systemFolds}
+                />
+              ) : (
+                <NavigationMenu
+                  items={menuItems}
+                  label={navigationLabel}
+                  selectedKey={selectedKey}
+                />
+              )}
+            </AppSidebar>
+            {/* shadcn's SidebarInset with its classes on a div, so the page region below stays the only main landmark:
+              beside an `inset` sidebar it is a rounded card raised over the sidebar's ground, clipping the sticky
+              header and the asides to its corners; beside the other variants it is the plain column. The card takes
+              the theme's card color and gives it to everything inside as the background, so the header and the page
+              are as light as the card while the ground around it (AppSidebarProvider) takes the page background. */}
+            <div
+              data-slot='sidebar-inset'
+              className='relative flex min-h-0 min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ml-0 md:peer-data-[variant=inset]:overflow-hidden md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:bg-card md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:ring-1 md:peer-data-[variant=inset]:ring-border md:peer-data-[variant=inset]:[--background:var(--card)] md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-2'
+            >
+              <LayoutHeader className='sticky top-0 z-40 justify-between'>
+                <div className='flex min-w-0 items-center gap-3'>
+                  <AppSidebarToggle />
+                  <div className='h-5 w-px shrink-0 bg-border' />
+                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
+                  <Breadcrumbs denied={denied} />
+                </div>
+                <HeaderActions
+                  systemSettings={
+                    systemSettings.entry === 'header' &&
+                    settingsEntry.length > 0
+                  }
+                />
+              </LayoutHeader>
+              {/* A lasting network problem, in the column's flow below the header: the content row below gives up its
+                height, so the notice never covers the navigation, the page or its sticky action bars. */}
+              <NetworkStatusBar />
+              {/* The content row: the page, and beside it the asides plugins register (such as the Agent panel),
+            which take the width they need while the page narrows. */}
+              <div className='relative flex min-h-0 flex-1'>
+                <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
+                  {brand.watermark ? (
+                    <BrandWatermark className='-z-10' />
+                  ) : null}
+                  {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+            moved by the page's scrolling nor stretched by its height. */}
+                  <div className='h-full overflow-y-auto'>
+                    <Background>
+                      <RememberSettingsReturn inSettings={inSettings} />
+                      {/* Every page, a plugin's included, renders here: this is where it takes the theme's maximum
+                    content width (`--app-content-max-width`), or the whole column on a full-width route. The child
+                    page layers inside it re-apply the same width. It stays unpositioned, so those layers keep
+                    anchoring to main, and full height, so a page can fill it. */}
+                      <div
+                        className='mx-auto h-full w-full max-w-(--app-layout-content-width)'
+                        data-slot='app-content'
+                        style={fullWidth ? FULL_WIDTH : CONTENT_WIDTH}
+                      >
+                        <RouteLeaveBoundary hidden={loading}>
+                          <Outlet />
+                        </RouteLeaveBoundary>
+                      </div>
+                    </Background>
+                  </div>
+                </main>
+                <AppAsideOutlet />
+              </div>
+            </div>
+            {hasPersonalSettings && <PersonalSettingsDialog />}
+          </AppSidebarProvider>
+        </PageBreadcrumbProvider>
+      </RouteTreeProvider>
+    </AppLayoutProviders>
+  );
+}
+
+function RememberSettingsReturn({
+  inSettings,
+}: {
+  readonly inSettings: boolean;
+}): null {
+  // The layout's own answer for this location, so a page the application owns under a disabled surface is remembered.
+  useRememberSettingsReturn(() => inSettings);
+  return null;
+}

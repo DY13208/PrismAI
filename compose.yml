@@ -1,0 +1,192 @@
+name: nocobase-platform
+services:
+  postgres:
+    image: postgres@sha256:fe03a7605299a34ddf5e4f285dff78c3d7190a576b3c6b46f2fcff69f4bffd54
+    restart: unless-stopped
+    command: [postgres, -c, jit=off]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, nocobase]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+  studio:
+    image: registry.cn-shanghai.aliyuncs.com/nocobase/studio-ce@sha256:c78ec6625972d073b0d5eca91ab8b5db3f18debad5a87ad7312e178e1996580f
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+    command:
+      - sh
+      - -c
+      - |
+        grep -q prism-brand dist/client/index.html || sed -i 's|</head>|<style id="prism-brand">[data-slot=sidebar-footer]:has(>.lucide-shield-check),.app-brand-surface>svg[aria-hidden=true].pointer-events-none{display:none}</style></head>|' dist/client/index.html
+        exec node dist/server/standalone.js
+    environment:
+      APP_CONFIG_FILE: /app/config/config.yml
+      APP_SERVER_PORT: 13000
+      APP_PUBLIC_ORIGIN: http://127.0.0.1:13000
+    volumes:
+      - studio:/app/storage
+      - ./config/studio.yml:/app/config/config.yml:ro
+      # Studio has no logo setting, so its static images are replaced one by one. The command below hides its footer
+      # and background artwork for the same reason.
+      - ./config/studio-brand/logo.png:/app/dist/client/assets/logo.png:ro
+      - ./config/studio-brand/logo-dark.png:/app/dist/client/assets/logo-dark.png:ro
+      - ./config/studio-brand/logo-mark.png:/app/dist/client/assets/logo-mark.png:ro
+      - ./config/studio-brand/logo-mark-dark.png:/app/dist/client/assets/logo-mark-dark.png:ro
+      - ./config/studio-brand/favicon.ico:/app/dist/client/assets/favicon.ico:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:13000/main/api/healthz').then(r=>process.exit(+!r.ok))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  core:
+    image: nocobase-platform-core:3.0.0-beta.9-prism-detect
+    build:
+      context: ./apps/core-app
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_healthy}
+    environment:
+      APP_CONFIG_FILE: /app/config.yml
+      APP_SERVER_PORT: 13001
+      PRISM_GIT_PASSWORD: ${PRISM_GIT_PASSWORD:?missing PRISM_GIT_PASSWORD}
+      PRISM_KEY: ${MINIO_ROOT_USER:-nbminio}
+      PRISM_SECRET: ${MINIO_ROOT_PASSWORD:?missing MINIO_ROOT_PASSWORD}
+      APP_SERVER_HOST: 0.0.0.0
+      APP_BASE_PATH: /main
+      APP_PUBLIC_ORIGIN: http://127.0.0.1:13001
+    volumes:
+      - ./config/core.yml:/app/config.yml:ro
+      - core:/app/storage
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:13001/main/api/healthz').then(r=>process.exit(+!r.ok))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+  gitea:
+    image: registry.cn-shanghai.aliyuncs.com/nocobase/gitea@sha256:918955f16b1e91732af6c449bb2db3a34271748dbed1ccfbae48f8a2fb5480b8
+    restart: unless-stopped
+    environment:
+      GITEA__server__ROOT_URL: http://gitea:3000/
+      GITEA__server__DISABLE_SSH: 'true'
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__security__INSTALL_LOCK: 'true'
+      GITEA__service__DISABLE_REGISTRATION: 'true'
+      GITEA__service__REQUIRE_SIGNIN_VIEW: 'true'
+      GITEA__webhook__ALLOWED_HOST_LIST: studio
+    volumes: [git:/data]
+    ports: ["127.0.0.1:13002:3000"]
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:3000/api/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  gateway:
+    image: caddy@sha256:834468128c7696cec0ceea6172f7d692daf645ae51983ca76e39da54a97c570d
+    restart: unless-stopped
+    depends_on:
+      studio: {condition: service_healthy}
+    ports: ["0.0.0.0:13000:13000","0.0.0.0:13001:13001"]
+    volumes: ["./gateway/Caddyfile:/etc/caddy/Caddyfile:ro","./gateway/portal:/srv/portal:ro",caddy:/data]
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:13000/main/api/healthz"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:d55f7d1f66811a6c43e045dcbda56809e1d7517af3e873db801970799a4a30b1
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-nbminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?missing MINIO_ROOT_PASSWORD}
+    volumes: [minio:/data]
+    healthcheck:
+      test: [CMD, /usr/bin/minio, --version]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+  runner:
+    image: nocobase-platform-runner:24
+    build:
+      context: ./runners
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      gateway: {condition: service_healthy}
+    volumes:
+      - runner:/root
+      - ./apps:/workspace
+      - ./runners/start.sh:/usr/local/bin/runner-start.sh:ro
+    command: ["sh", "/usr/local/bin/runner-start.sh"]
+  grist:
+    image: gristlabs/grist@sha256:b2e78d472f5fee27a95b0bb96c849af537069c8e8941491fc323bc11423dc7ad
+    restart: unless-stopped
+    networks: [sheets]
+    volumes: [grist:/persist]
+    environment:
+      GRIST_SINGLE_ORG: workspace
+      GRIST_DEFAULT_EMAIL: designer@platform.local
+      GRIST_FORWARD_AUTH_HEADER: X-Forwarded-User
+      GRIST_IGNORE_SESSION: "true"
+      GRIST_SESSION_SECRET: ${GRIST_SESSION_SECRET:?missing}
+      GRIST_TELEMETRY_LEVEL: "off"
+      GRIST_SANDBOX_FLAVOR: gvisor
+      GRIST_HIDE_UI_ELEMENTS: billing,multiSite,createSite,sendToDrive
+      GRIST_WIDGET_LIST_URL: ""
+      APP_HOME_URL: http://127.0.0.1:13003
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8484/status').then(r=>process.exit(+!r.ok))"]
+      interval: 15s
+      start_period: 45s
+  sheets-gateway:
+    image: caddy@sha256:834468128c7696cec0ceea6172f7d692daf645ae51983ca76e39da54a97c570d
+    networks: [sheets, default]
+    restart: unless-stopped
+    ports: ["127.0.0.1:13003:13003"]
+    volumes: ["./config/grist/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on:
+      grist: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:2019/config/apps/http/servers/srv0/listen"]
+      interval: 20s
+  login:
+    image: node@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5
+    user: node
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: [node, /login.mjs]
+    environment:
+      CORE_ID: 58ca59bb-1569-4ae9-9565-8a026dc07dfa
+      STUDIO_ID: 94382f7e-c90a-4220-b1c6-667f548d4400
+    volumes: ["./gateway/login.mjs:/login.mjs:ro"]
+    secrets: [studio_password]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(+!r.ok))"]
+      interval: 15s
+secrets:
+  studio_password:
+    environment: STUDIO_PASSWORD
+networks:
+  sheets: {internal: true}
+
+volumes:
+  grist:
+    name: ${GRIST_VOLUME:-nocobase-platform_grist}
+  pgdata: {external: true, name: nocobase-local_pgdata}
+  studio:
+  core:
+  git:
+  caddy:
+  minio:
+  runner:
+    external: true
+    name: nocobase-platform_runner
+
+
+

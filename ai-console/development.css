@@ -1,0 +1,38 @@
+.dev{font-size:13px;color:#1e2736}
+.devHint,.devButtons,.back,.productTitle,.devTabs,.dev h4{display:flex;align-items:center;gap:9px}
+.devHint,.dev p,.back{color:#687385;line-height:1.65}
+.devHint{margin:6px 0 18px}
+.devNumbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:24px}
+.devNumbers>div{background:#f6f6f6;padding:16px;border-radius:13px;color:#687180}
+.devNumbers b{display:block;color:#141821;font:600 22px/1.25 Arial;margin-top:10px}
+.dev .ellipsis{display:block;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+.dev .entryActions button{white-space:nowrap}
+.dev .entryActions button:last-child{color:#202834}
+.devNote{justify-content:space-between;border:1px solid #e4e7ed;background:#fafbfc;border-radius:9px;padding:12px 16px;width:100%;margin-bottom:14px;text-align:left}
+.productTitle{margin:18px 0;gap:14px;flex-wrap:wrap}
+.productTitle h2{font-size:22px;margin:0;overflow-wrap:anywhere}
+.productTitle small{margin:6px 0 0;color:#758094;overflow-wrap:anywhere}
+.productMark{height:48px;width:48px;display:grid;place-items:center;border:1px solid #e4e8ed;border-radius:13px;background:#f8f9fa}
+.editProduct,.devButtons button{border:1px solid #e3e6eb;border-radius:8px;height:34px;padding:0 13px}
+.devTabs{border-bottom:1px solid #e1e5eb;gap:22px;margin:0 0 22px;overflow:auto}
+.devTabs button{height:45px;border-bottom:2px solid transparent;white-space:nowrap;color:#687385}
+.devTabs button[aria-current=page]{color:#131722;border-color:#131722;font-weight:600}
+.devSplit{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+.app .dev section{padding:0 20px 20px;background:white;border-color:#e4e8ee}
+.dev header{padding:0;font-size:15px}
+.dev .row{min-height:47px;text-align:left;overflow-wrap:anywhere;gap:10px;align-items:center}
+.dev .row span{color:#747e90}
+.dev dl{margin:0}
+.dev dl>div{display:flex;gap:24px;padding:13px 0;border-top:1px solid #eef0f4}
+.dev dt{min-width:80px;color:#707b8a}
+.dev dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.devButtons{margin:14px 0;flex-wrap:wrap}
+.devButtons select{max-width:100%}
+.dev .versionInfo{padding:18px}
+.dev .versionInfo pre{max-height:380px}
+.devSplit input{width:100%;margin:9px 0 16px}
+.devHint svg{flex:none}
+.side .txt{overflow:hidden;text-overflow:ellipsis}
+@media(max-height:950px){.side .news{display:none}.side small{margin-top:14px}}
+@media(max-height:750px){.side button{min-height:29px;height:29px}.side .logo{min-height:46px}.side small{margin:11px 8px 4px}.side .spacer{min-height:10px}}
+@media(max-width:800px){.devSplit{grid-template-columns:1fr}.devNumbers{grid-template-columns:1fr 1fr}.devTabs{gap:15px}.productTitle h2{font-size:18px}.app .dev section{padding:0 12px 14px}.dev .row{flex-wrap:wrap}}

@@ -1,0 +1,110 @@
+body{background:#fafafa;color:#111;font-family:Arial,"Microsoft YaHei",sans-serif}
+.app{--width:256px}
+.app.small{--width:64px}
+.app main{margin:8px 8px 8px var(--width);background:white;border-radius:15px;box-shadow:0 1px 3px #0001;min-height:calc(100vh - 16px);transition:margin .18s}
+.app article{max-width:none;padding:0 16px 16px}
+nav{border:0;border-radius:15px;height:64px;padding:0 16px;gap:10px}
+nav b{font-size:17px;font-weight:600}
+nav .actions{display:flex;gap:1px;border:1px solid white;border-radius:10px;overflow:hidden}
+.actions button{height:31px;padding:0 10px;gap:6px;background:#f5f5f5;color:#111}
+.actions button:hover,.side button:hover{background:#ececec;color:#111}
+.side{width:var(--width);position:fixed;inset:0 auto 0 0;background:#fafafa;border:0;display:flex;flex-direction:column;padding:0 16px 16px;overflow-y:auto;scrollbar-width:none;z-index:4;transition:width .18s}
+.side::-webkit-scrollbar{display:none}
+.side button{color:#707070;margin:0;padding:0 8px;gap:8px;font-size:13px;min-height:32px;height:32px;border-radius:8px;white-space:nowrap;width:100%}
+.side svg{width:16px;height:16px;stroke-width:1.8}
+.side .logo{display:flex;align-items:center;justify-content:space-between;min-height:64px}
+.side .logo button{width:32px}
+.side .logo button:first-child{color:#090909}
+.side .logo button:first-child svg{width:24px;height:24px}
+.side .logo button:last-child svg{width:19px;height:19px}
+.side .query{background:white;box-shadow:0 1px 3px #0001,0 0 0 1px #00000005;padding-right:8px}
+.side kbd{background:#f5f5f5;border:0;padding:4px 6px;border-radius:5px}
+.side .on{background:#ebebeb;font-weight:500;color:#151515}
+.side small{font-size:12px;margin:24px 8px 8px;line-height:16px;color:#777}
+.side .spacer{flex:auto;min-height:32px}
+.side .news{background:white;border-radius:11px;box-shadow:0 1px 3px #0001,0 0 0 1px #00000005;padding:8px;margin-bottom:6px}
+.news div{font-size:12px;padding:4px 10px 8px;color:#888;display:flex;gap:6px}
+.news div svg{width:13px}
+.news button:before{content:"";width:4px;height:4px;background:#777;border-radius:50%;margin:0 3px}
+.news button{position:relative}
+.news button:not(:last-child):after{content:"";height:20px;position:absolute;border-left:1px dashed #ddd;left:13px;top:22px}
+.side .account{margin-top:6px;font-size:12px}
+.account svg{margin-left:auto}
+.small .side .txt,.small .side small,.small .side .news,.small .side kbd,.small .side .account svg,.small .logo button:first-child{display:none}
+.small .side .query{margin-bottom:20px}
+.small .side .account{padding:0 5px}
+.mobileToggle{display:none}
+.overview{font-size:12px;line-height:16px;color:#717171}
+.upper,.lower{display:grid;gap:16px;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(290px,1.535fr);grid-template-rows:97px 340px}
+.block{background:#f5f5f5;padding:16px;border-radius:14px;min-width:0}
+.stat{display:block;color:#737373;text-align:left}
+.stat:hover{background:#efefef;color:#555}
+.line,.value{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.line>svg{width:12px;height:12px}
+.line button,.delta{margin-left:auto;display:flex;align-items:center;gap:4px}
+.delta,.positive{color:#00af75}
+.delta svg{color:white;background:#00b67b;border-radius:50%;padding:1px}
+.negative{color:#ff2348}
+.negative svg{background:#ff2348}
+.value{gap:4px;align-items:baseline;margin-top:4px}
+.value b{font-size:24px;font-weight:600;letter-spacing:-.7px;line-height:32px;color:#101010;margin-right:4px}
+.stat .value{margin-top:17px}
+.graph{grid-column:1/4}
+.graph .delta{align-self:center}
+.plot{height:228px;margin-top:26px}
+.schedule{grid-column:4;grid-row:1/3;position:relative;overflow:hidden}
+.week{display:flex;gap:5px;border-bottom:1px solid #e4e4e4;height:56px}
+.week button{flex:1;justify-content:center;flex-direction:column;gap:6px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.week b{font-size:14px}
+.week .chosen{color:#111;border-color:black}
+.slots{margin-top:16px;position:relative}
+.slots>div:not(.meeting){height:34.8px;border-bottom:1px solid #e5e5e5;padding:12px 2px}
+.meeting{position:absolute;top:4px;right:0;left:44px;border-radius:8px;border:1px solid #e2e2e2;box-shadow:0 1px 3px #0001,0 0 0 6px #f5f5f5;background:white;height:132px;padding:10px}
+.meeting b{color:#161616;font-weight:500}
+.meeting p{margin:2px 0}
+.meeting .line{position:absolute;bottom:10px;left:10px;right:10px;gap:0}
+.meeting button{font-size:12px;color:#171717;border:1px solid #e4e4e4;border-radius:7px;padding:3px 8px}
+.meet1{top:213px;height:97px}
+.portrait{display:inline-grid;place-items:center;width:22px;height:22px;vertical-align:middle;border-radius:50%;background:#eee;font:10px Arial;color:#555;border:1px solid white}
+.portrait+.portrait{margin-left:-8px}
+.a0{background:linear-gradient(130deg,#fa7c6a,#603fc3 50%,#102761);color:white}
+.a1{background:#1c1c1c;color:white}
+.a2{background:#ddd;color:#333}
+.moreDays{position:absolute;bottom:0;left:0;width:100%;height:98px;background:linear-gradient(transparent,#f5f5f5 83%);padding-top:43px;justify-content:center;gap:4px}
+.lower{grid-template-columns:minmax(0,9fr) minmax(0,11fr);grid-template-rows:328px;margin:16px 0}
+.lower .line{height:24px}
+.labels{display:flex;gap:16px;color:#1a1a1a;margin-top:16px}
+.labels i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.g0{background:#525252}.g1{background:#737373}.g2{background:#d4d4d4}
+.groups{display:flex;height:204px;justify-content:space-around}
+.groups div{position:relative;display:flex;gap:3px;align-items:end;padding-bottom:31px}
+.groups i{width:8px;border-radius:4px}
+.groups span{position:absolute;bottom:0;width:100%;text-align:center}
+.flow{display:flex;position:relative;background:white;height:256px;border-radius:10px;overflow:hidden;margin-top:16px}
+.flow svg{position:absolute;inset:0;width:100%;height:100%}
+.flow div{flex:1;position:relative;display:flex;align-items:center;justify-content:space-between;flex-direction:column;padding:20px 0}
+.flow div+div{border-left:2px solid #eaeaea}
+.flow b{font-size:14px;color:#121212}
+.flow strong{border-radius:18px;padding:4px 12px;color:white;background:#0a0a0a;box-shadow:0 2px 5px #0001}
+.risks{padding:8px 8px 16px}
+.risks .line{height:48px;padding:0 12px}
+.risks th{background:white;height:32px;color:#747474;font-size:12px;border:none}
+.risks th:first-child{border-radius:10px 0 0 10px}.risks th:last-child{border-radius:0 10px 10px 0}
+.risks td,.risks th{padding:0 12px}
+.risks td{height:71px;color:#181818;font-size:13px;border-color:#e5e5e5}
+.risks td small{display:block;margin:4px 0 0;color:#777}
+.risks td:last-child button{margin-left:auto;font-size:12px}
+.meter{height:4px;background:#e5e5e5;width:126px;margin-top:6px}
+.meter span{display:block;background:#ffa000;height:100%}
+.tag{padding:3px 9px;border-radius:20px;font:12px Arial;background:#ffebed;color:#fa2949}
+.t1{background:#fff1df;color:#b16c00}.t2{background:#ddf5ed;color:#00865b}
+.app .primary{background:#161616;border-color:#161616}
+.app .blue,.app .more{color:#333}
+.app section{background:#f7f7f7;border-color:#f0f0f0}.app th{background:white}
+.app .title h1{display:none}
+@media(max-width:1180px){.upper{gap:12px;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(260px,1.5fr)}.stat{padding:10px}.value b{font-size:20px}.stat .value{font-size:11px}.labels{gap:9px}.groups i{width:6px}}
+@media(max-width:950px){.app main{margin:6px}.side{width:256px;z-index:8;box-shadow:none}.drawer-bg{position:fixed;inset:0;background:#0004;z-index:7}.mobileToggle{display:flex}.app:not(.small) nav button:first-child{position:static;padding:0}.side .logo{display:flex}}
+@media(max-width:800px),(min-width:951px) and (max-width:1040px){.upper{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:97px 340px 453px}.schedule{grid-column:1/-1;grid-row:3}.lower{grid-template-columns:100%;grid-template-rows:328px 328px}}
+@media(max-width:580px){.app article{padding:0 9px 10px}.upper{grid-template-columns:1fr;grid-template-rows:repeat(3,79px) 340px 453px;gap:10px}.graph{grid-column:1}.schedule{grid-row:5}.stat{padding:12px 16px}.stat .value{margin-top:6px}.groups i{width:5px}.flow strong{padding:4px 7px}.block{border-radius:12px}.overview .line button{width:auto}}
+.app.small aside.side{display:flex}
+.side .logo button:first-child{width:auto;font-size:17px;font-weight:650;gap:8px;letter-spacing:-.3px}

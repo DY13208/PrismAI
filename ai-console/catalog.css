@@ -1,0 +1,31 @@
+.entryActions,.entryName,.confirmName,.related span,.binTitle{display:flex;align-items:center;gap:8px}
+.entryActions>button:last-child{padding:5px;border-radius:6px;color:#465367}
+.entryActions>button:hover{background:#f2f4f8}
+.dialog.catalog{width:min(490px,94vw);padding:24px;max-height:92dvh;color:#141c2e}
+.dialog.catalog h2{font-size:18px;letter-spacing:0}
+.entry label,.entry dt,.quick{font-size:13px;color:#475569;display:block;min-width:0}
+.entry label b{color:#c23636}
+.entry .pair,.entry dl,.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.dialog .entry input,.entry select,.entry textarea{display:block;margin:7px 0 16px;background:white;color:#151d2c;border:1px solid #dce2eb;border-radius:8px;width:100%;padding:0 10px;box-shadow:0 1px 2px #00000008;font-size:14px}
+.entry textarea{font:inherit;height:80px;padding:10px;resize:vertical}
+.entry :is(input,textarea,select):focus{outline:2px solid #ccd5e3;outline-offset:1px}
+.dialog .entry footer{border-top:1px solid #edf0f4;margin-top:20px;padding-top:16px;flex-wrap:wrap}
+.catalog .primary{background:#101727;border-color:#101727}
+.catalog .destructive{background:#ce3232;border-color:#ce3232}
+.tableMenu .dangerText,.catalog .dangerText,.confirmName svg{color:#cb3535}
+.entryName,.confirmName{font-size:16px;font-weight:600;overflow-wrap:anywhere;justify-content:space-between}
+.confirmName{justify-content:start}
+.entryName span{font-size:12px;background:#eff2f7;color:#485366;border-radius:6px;padding:4px 9px;white-space:nowrap}
+.entry dl{margin:20px 0}
+.entry dd{margin:6px 0 0;overflow-wrap:anywhere}
+.entry p{line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.entry h4{margin:20px 0 10px}
+.quick{grid-template-columns:repeat(3,1fr);gap:8px}
+.quick div{padding:12px;background:#f6f7f9;border-radius:9px}
+.quick strong{display:block;font-size:18px;color:#151e30;margin-top:7px}
+.related{max-height:185px;overflow:auto;margin-top:8px}
+.related span{color:#677589;white-space:nowrap}
+.related .row,.catalog .row{text-align:left;overflow-wrap:anywhere}
+.tools .bin{color:#536177}
+@media(max-width:520px){.catalog .entry footer button{padding:0 9px}.quick div{padding:8px}.app main nav:has(.addEntry) .actions button:first-child{display:none}.app main nav:has(.addEntry) .actions button:last-child{border-radius:8px}}
+.entrySelect{font-size:13px;color:#475569;min-width:0}.entrySelect>button{justify-content:space-between;color:#151d2c;border:1px solid #dce2eb;border-radius:8px;height:36px;font-size:14px;width:100%;margin:7px 0 16px;padding:0 10px;box-shadow:0 1px 2px #00000008}.entryMenu{min-width:var(--radix-popover-trigger-width)}

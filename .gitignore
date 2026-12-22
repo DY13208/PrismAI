@@ -1,0 +1,31 @@
+.env
+backups/
+apps/.pnpm-store/
+apps/core-app/node_modules/
+apps/core-app/.pnpm-store/
+apps/core-app/dist/
+apps/core-app/storage/
+apps/core-app/config.yml
+runners/token
+*.log
+config/grist/Caddyfile
+
+# Real passwords; only the *.example.yml files belong in Git.
+config/core.yml
+config/studio.yml
+**/.env
+**/.env.local
+
+# Local tooling and generated files.
+**/node_modules/
+.idea/
+__pycache__/
+
+# Test screenshots, which may show live data, and the standalone build.
+ai-console/*.png
+ai-console/preview.html
+
+# Third-party downloads.
+workflow/*.zip
+apps/*.tgz
+apps/package/

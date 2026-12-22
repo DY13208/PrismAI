@@ -1,0 +1,15 @@
+import {chromium} from 'playwright'
+import {pathToFileURL} from 'node:url'
+let b=await chromium.launch({channel:'chrome'}),p=await b.newPage({viewport:{width:1440,height:960}})
+p.on('pageerror',console.log)
+await p.goto(pathToFileURL('preview.html').href)
+p.setDefaultTimeout(3500)
+const click=t=>p.getByText(t,{exact:true}).first().click()
+await p.waitForTimeout(500)
+await p.screenshot({path:'dashboard.png'})
+await click('授权管理');await click('新增授权');await click('生成演示密钥');await click('暂停授权');await click('恢复授权');await click('续期 30 天');await p.keyboard.press('Escape')
+await click('企业客户');await click('详情');await click('全部记录');await click('详情');await p.keyboard.press('Escape')
+await Promise.all([p.waitForEvent('download'),click('导出记录')])
+for(let t of ['AI 专家','Skills 技能','MCP 服务','使用分析','运营概览'])await click(t)
+await p.setViewportSize({width:390,height:810});await p.reload();await p.waitForTimeout(400);console.log(await p.evaluate(()=>document.body.scrollWidth))
+await b.close()

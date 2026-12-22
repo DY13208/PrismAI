@@ -1,0 +1,147 @@
+.vp-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: var(--background, #fff);
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+.vp-editor {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  container-type: size;
+}
+.vp-editor [class*='_PuckLayout_'] {
+  height: 100cqh;
+}
+.vp-bar,
+.vp-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.vp-bar {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+.vp-shell small,
+.vp-card small,
+.vp-empty p {
+  font-size: 13px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+.vp-library {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr));
+  gap: 18px;
+}
+.vp-card,
+.vp-empty {
+  margin: 10px;
+  padding: 20px;
+  background: white;
+  color: #17223c;
+  border: 1px solid #dce3eb;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 4px #10275305;
+}
+.vp-library .vp-card {
+  margin: 0;
+}
+.vp-library svg,
+.vp-empty > svg {
+  color: #385cdb;
+}
+.vp-library button svg {
+  color: inherit;
+}
+.vp-empty {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 72px 16px;
+  text-align: center;
+  margin: 0;
+}
+.vp-card h2,
+.vp-empty h2 {
+  font-weight: 600;
+  font-size: 19px;
+  margin: 12px 0 3px;
+  overflow-wrap: anywhere;
+}
+.vp-card p {
+  margin: 14px 0 0;
+  color: #64748b;
+  font-size: 14px;
+}
+.vp-view {
+  overflow: auto;
+  flex: 1;
+  padding: clamp(12px, 3vw, 48px);
+  background: #f5f7fa;
+}
+.vp-heading {
+  font-size: 27px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #17223c;
+  padding: 18px 12px 6px;
+  overflow-wrap: anywhere;
+}
+.vp-heading.small {
+  font-size: 20px;
+}
+.vp-note {
+  padding: 6px 12px 12px;
+  color: #54627a;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.vp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+}
+.vp-scroll {
+  overflow: auto;
+  margin-top: 16px;
+  max-height: 460px;
+}
+.vp-number {
+  display: block;
+  font-size: 30px;
+  color: #2551c5;
+  margin: 10px 0;
+}
+.vp-card table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.vp-card th,
+.vp-card td {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid #edf0f5;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vp-card th {
+  background: #f4f6fa;
+  position: sticky;
+  top: 0;
+  color: #4a556b;
+}
+.vp-card tr:hover td {
+  background: #f7faff;
+}

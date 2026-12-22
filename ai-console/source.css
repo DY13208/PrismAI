@@ -1,0 +1,47 @@
+.sourceTabs{display:flex;gap:4px;border-radius:10px;padding:4px;background:#f1f3f6;margin:0 0 16px}
+.sourceTabs button{flex:1;justify-content:center;color:#596475;font-size:13px;height:32px;border-radius:7px}
+.sourceTabs button[aria-pressed=true]{background:white;color:#101727;box-shadow:0 1px 4px #10172716}
+.sources h4{display:flex;align-items:center;gap:7px}
+.sources details{margin:8px 0;font-size:13px}
+.sources summary{cursor:pointer;color:#33445d}
+.versionInfo{padding:13px;background:#f6f7fa;font-size:13px;line-height:1.65;border-radius:10px;overflow-wrap:anywhere}
+.versionInfo small{margin:2px 0 8px;color:#67758a}
+.versionInfo a{color:#274e90}
+.fileTree{max-height:115px;overflow:auto;margin:8px 0}
+.fileTree button{padding:4px;font-size:12px;text-align:left;overflow-wrap:anywhere}
+.fileTree button:hover{text-decoration:underline}
+.versionInfo pre{font:12px/1.6 Consolas,monospace;max-height:230px;white-space:pre-wrap;overflow:auto;background:white;border:1px solid #e6e9ee;padding:10px;border-radius:8px}
+.entry input[readonly]{background:#f6f7f9;color:#5b6676;cursor:default}
+
+.entry .found{border:1px solid #e3e6eb;background:white;border-radius:12px;padding:0;margin:14px 0 0;overflow:hidden;animation:foundIn .24s cubic-bezier(.2,.8,.3,1)}
+.found header{display:flex;align-items:center;gap:7px;padding:9px 10px 9px 14px;background:#f5f7f9;font-size:12px;color:#485366}
+.found header svg{color:#0ba26c;flex:none}
+.found header button{margin-left:auto;gap:5px;font-size:12px;height:26px;padding:0 9px;border-radius:7px;color:#101727}
+.found header button svg{color:inherit}
+.found header button:hover{background:#e8ebf0}
+.found h3{font-size:16px;font-weight:600;margin:14px 14px 0;color:#101727;overflow-wrap:anywhere}
+.dialog .entry .found p{margin:5px 14px 0;font-size:13px;line-height:1.6;color:#485366;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.dialog .entry .found p.unread{color:#8b95a5}
+.entry .found dl{display:block;margin:12px 14px 0;border-top:1px solid #edf0f4}
+.entry .found dl div{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid #edf0f4;font-size:13px}
+.entry .found dt{width:76px;flex:none}
+.entry .found dd{margin:0;min-width:0;color:#151d2c}
+.found em{font-style:normal;font-size:11px;color:#6b7688;background:#f0f2f5;border-radius:5px;padding:2px 6px;margin-left:8px}
+.dialog .entry .found footer{border:0;margin:0;padding:9px 14px 11px;font-size:12px;color:#7a8595;display:block;overflow-wrap:anywhere}
+.repoRead{display:flex;gap:8px;margin:7px 0 10px}
+.dialog .entry .repoRead input{margin:0;flex:1;min-width:0}
+.repoRead button{flex:none;height:36px;padding:0 13px;gap:6px;border-radius:8px;color:white;font-size:13px}
+.repoRead button:disabled{opacity:.45}
+.spin{animation:spin .9s linear infinite}
+.repoChoices{border:1px solid #e3e6eb;border-radius:10px;padding:10px;margin:0 0 12px;font-size:13px;max-height:190px;overflow:auto;scrollbar-width:thin}
+.repoChoices b{display:block;font-weight:500;color:#485366;margin:2px 4px 6px}
+.repoChoices button{width:100%;padding:8px;gap:8px;border-radius:7px;text-align:left;overflow-wrap:anywhere;color:#101727}
+.repoChoices button:hover{background:#f3f5f8}
+.repoMore{margin:0 0 10px;font-size:13px}
+.repoMore summary{cursor:pointer;color:#485366;margin-bottom:10px}
+.dialog.catalog{scrollbar-width:thin;scrollbar-color:#d5dae2 transparent}
+@keyframes spin{to{transform:rotate(1turn)}}
+@keyframes foundIn{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){.entry .found,.spin{animation:none}}
+.dialog .packZone .uploadCard+p{margin-top:10px}
+.entry .found header{height:auto;min-height:0;padding:6px 8px 6px 14px;border:0}

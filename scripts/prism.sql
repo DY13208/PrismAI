@@ -1,0 +1,15 @@
+BEGIN;
+SET LOCAL ROLE core;
+CREATE SCHEMA IF NOT EXISTS prism;
+SET LOCAL search_path=prism;
+CREATE TABLE IF NOT EXISTS revision(id boolean primary key default true check(id), value integer not null default 0);
+INSERT INTO revision DEFAULT VALUES ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS customers(id integer primary key, data jsonb not null);
+CREATE TABLE IF NOT EXISTS products(id integer primary key, data jsonb not null, dev jsonb not null);
+CREATE UNIQUE INDEX IF NOT EXISTS prism_identifier ON products(lower(data->>'identifier'));
+CREATE TABLE IF NOT EXISTS licenses(id text primary key, customer integer not null references customers, digest text unique not null, data jsonb not null);
+CREATE TABLE IF NOT EXISTS calls(id bigint generated always as identity primary key, license text references licenses, customer integer references customers, product integer references products, version text not null, task text not null, ms integer not null, ok boolean not null, ts timestamptz not null default now());
+CREATE INDEX IF NOT EXISTS prism_ts ON calls(ts DESC);
+CREATE TABLE IF NOT EXISTS shares(digest text primary key, hash text not null, expires timestamptz not null);
+CREATE TABLE IF NOT EXISTS audit(id bigint generated always as identity primary key, actor text not null, event text not null, ts timestamptz not null default now());
+COMMIT;

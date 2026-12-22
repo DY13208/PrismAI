@@ -1,0 +1,19 @@
+{
+  "sources": {
+    "core":{"base":":13001/main"},
+    "studio":{"base":"/main"},
+    "grist":{"base":":13003/","localOnly":true},
+    "nocobaseLowCode":{"base":"","sandbox":true}
+  },
+  "apps":[
+    {"id":"biz","title":"业务","source":"core","icon":"grid"},
+    {"id":"knowledge","title":"知识库","source":"core","route":"knowledge","parent":"biz"},
+    {"id":"projects","title":"项目","source":"core","route":"projects","parent":"biz"},
+    {"id":"prism","title":"棱镜 AI","source":"core","route":"prism","icon":"layers"},
+    {"id":"data","title":"数据与页面","source":"core","route":"designer","icon":"table"},
+    {"id":"dev","title":"开发","source":"studio","icon":"code"},
+    {"id":"erp","title":"ERP","source":"core","route":"erp","enabled":false},
+    {"id":"wms","title":"WMS","source":"nocobaseLowCode","route":"","enabled":false},
+    {"id":"mes","title":"MES","url":"","enabled":false}
+  ]
+}

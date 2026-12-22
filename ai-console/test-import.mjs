@@ -1,0 +1,46 @@
+import {chromium} from 'playwright'
+import {pathToFileURL} from 'node:url'
+import Excel from 'exceljs'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {ZipWriter,TextReader,Uint8ArrayWriter} from '@zip.js/zip.js'
+const b=await chromium.launch({channel:'chrome'})
+try{
+const p=await b.newPage({viewport:{width:1440,height:920}})
+p.on('pageerror',err=>console.log('ERROR',err.message.slice(0,200)))
+p.setDefaultTimeout(4500)
+const tap=(s,root=p)=>root.getByRole('button',{name:s,exact:true}).first().click()
+await p.goto(pathToFileURL('preview.html').href)
+await tap('账户菜单')
+await p.getByText('个人账户',{exact:true}).waitFor()
+await p.screenshot({path:'account-menu.png',clip:{x:0,y:550,width:550,height:370}})
+await p.keyboard.press('Escape')
+await tap('企业客户',p.locator('aside'))
+await p.screenshot({path:'customers-bar.png',clip:{x:250,y:0,width:1190,height:230}})
+await tap('导入表格')
+const [d]=await Promise.all([p.waitForEvent('download'),tap('下载 Excel 模板')])
+const book=new Excel.Workbook()
+await book.xlsx.readFile(await d.path())
+book.worksheets[0].addRows([['橙子演示公司','李','demo@example.com'],['橙子演示公司'],['问题行','','bad']])
+await p.locator('input[type=file]').setInputFiles({name:'customers.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from(await book.xlsx.writeBuffer())})
+await tap('确认导入 1 家')
+await p.getByText('橙子演示公司').first().waitFor()
+console.log('excel passed')
+await tap('Skills 技能',p.locator('aside'));await tap('新增技能')
+const zip=new ZipWriter(new Uint8ArrayWriter())
+await zip.add('order-demo/SKILL.md',new TextReader('---\nname: order-demo\ndescription: 订单汇总演示\nmetadata:\n  version: "1.2.0"\n---\n# 生成订单汇总'))
+await zip.add('order-demo/scripts/main.py',new TextReader('# demo'))
+const buffer=Buffer.from(await zip.close())
+const input=p.locator('input[type=file]')
+await input.setInputFiles({name:'demo.zip',mimeType:'application/zip',buffer:Buffer.from('broken')})
+await p.getByRole('alert').waitFor()
+await input.setInputFiles({name:'order-demo.zip',mimeType:'application/zip',buffer})
+await p.waitForTimeout(650)
+console.log((await p.locator('.packZone').innerText()).slice(-200))
+await p.screenshot({path:'zip-import.png',clip:{x:450,y:0,width:540,height:920}})
+await tap('确认新增')
+await p.reload();await tap('Skills 技能',p.locator('aside'));await tap('order-demo');await tap('源代码')
+const [original]=await Promise.all([p.waitForEvent('download'),tap('下载 ZIP')])
+assert(buffer.equals(fs.readFileSync(await original.path())))
+console.log('zip passed')
+}finally{await b.close()}

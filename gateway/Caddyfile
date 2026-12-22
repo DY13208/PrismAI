@@ -1,0 +1,54 @@
+:13000 {
+    handle /apps.json {
+        root * /srv/portal
+        header Cache-Control no-store
+        file_server
+    }
+    handle / {
+        root * /srv/portal
+        header Cache-Control no-store
+        header X-Frame-Options DENY
+        rewrite * /index.html
+        file_server
+    }
+    @login path /main/_sso /main/_sso/logout
+    handle @login {
+        reverse_proxy login:8080
+    }
+    @linkedLogout {
+        path /main/api/auth/sign-out
+        header_regexp Cookie (^|;\s*)nb_link=[a-f0-9]{64}
+    }
+    handle @linkedLogout {
+        reverse_proxy login:8080
+    }
+    @linked {
+        path /main/api/* /main/ws* /main/socket*
+        header_regexp Cookie (^|;\s*)nb_link=[a-f0-9]{64}
+        not header Authorization *
+        not header X-Api-Key *
+        not path /main/api/healthz
+    }
+    handle @linked {
+        route {
+            request_header -X-Portal-Session
+            forward_auth login:8080 {
+                uri /studio
+                copy_headers X-Portal-Session
+            }
+            reverse_proxy studio:13000 {
+                header_up Cookie {http.request.header.X-Portal-Session}
+                header_up -X-Portal-Session
+                header_down -Set-Cookie
+                header_down -set-auth-token
+            }
+        }
+    }
+    handle {
+        reverse_proxy studio:13000
+    }
+}
+:13001 {
+    redir / /main 302
+    reverse_proxy core:13001
+}
