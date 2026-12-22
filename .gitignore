@@ -8,9 +8,8 @@ apps/core-app/storage/
 apps/core-app/config.yml
 runners/token
 *.log
-config/grist/Caddyfile
 
-# Real passwords; only the *.example.yml files belong in Git.
+# Written by earlier versions with real passwords; the *.base.yml files replace them and contain none.
 config/core.yml
 config/studio.yml
 **/.env

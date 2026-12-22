@@ -1,0 +1,16 @@
+http://127.0.0.1:13003, http://localhost:13003 {
+    header Content-Security-Policy "frame-ancestors http://127.0.0.1:13000 http://localhost:13000"
+    @cross header Sec-Fetch-Site cross-site
+    respond @cross 403
+    route {
+        request_header -X-Forwarded-User
+        forward_auth login:8080 {
+            uri /sheets
+            copy_headers X-Forwarded-User
+        }
+        reverse_proxy grist:8484 {
+            header_up -Authorization
+            header_up -Cookie
+        }
+    }
+}

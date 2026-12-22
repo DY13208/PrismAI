@@ -2,29 +2,32 @@ import http from "node:http";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 const password=readFileSync('/run/secrets/studio_password','utf8').trim();
-const coreId=process.env.CORE_ID, studioId=process.env.STUDIO_ID;
-if(!password||!coreId||!studioId)throw Error('Missing account mapping');
+// The two administrators the portal links, by the addresses compose.yml creates them with.
+const coreAdmin='admin@core.local', studioAdmin='admin@studio.local';
+if(!password)throw Error('Missing STUDIO_PASSWORD');
 const sessions=new Map();
-const origins=new Set(['http://127.0.0.1:13000','http://localhost:13000']);
+// Core and Studio only accept writes whose Origin is their own APP_PUBLIC_ORIGIN, which uses this host.
+const publicHost=process.env.PUBLIC_HOST||'127.0.0.1';
+const origins=new Set(['127.0.0.1','localhost',publicHost].map(h=>'http://'+h+':13000'));
 const coreName='main-13001__%2Fmain.session_token',studioName='main-13000__%2Fmain.session_token';
 const cookie=(req,name)=>(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))||'';
 const ticket=(value)=>'nb_link='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?28800:0);
 async function auth(app,path,c='',data){
  const base=app==='core'?'http://core:13001':'http://studio:13000';
- const r=await fetch(base+'/main/api/auth/'+path,{method:data?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{cookie:c,'content-type':'application/json',...(data?{origin:base.replace('studio','127.0.0.1').replace('core','127.0.0.1')}:{})},body:data?JSON.stringify(data):undefined});
+ const r=await fetch(base+'/main/api/auth/'+path,{method:data?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{cookie:c,'content-type':'application/json',...(data?{origin:'http://'+publicHost+(app==='core'?':13001':':13000')}:{})},body:data?JSON.stringify(data):undefined});
  return r;
 }
-async function valid(app,c,id){
+async function valid(app,c,email){
  if(!c)return false;
  const r=await auth(app,'get-session',c);
  if(!r.ok)return false;
  const info=await r.json(), u=info?.user;
- return !!u&&u.id===id&&info.session?.userId===id&&u.emailVerified===true&&!u.disabledAt&&!u.deletedAt&&Date.parse(info.session.expiresAt)>Date.now();
+ return !!u&&u.email===email&&info.session?.userId===u.id&&u.emailVerified===true&&!u.disabledAt&&!u.deletedAt&&Date.parse(info.session.expiresAt)>Date.now();
 }
 async function studioLogin(){
- const r=await auth('studio','sign-in/email','',{email:'admin@studio.local',password});
+ const r=await auth('studio','sign-in/email','',{email:studioAdmin,password});
  const c=r.headers.getSetCookie().find(v=>v.startsWith(studioName+'='))?.split(';')[0];
- if(!r.ok||!await valid('studio',c,studioId))throw Error('Studio sign in unavailable');
+ if(!r.ok||!await valid('studio',c,studioAdmin))throw Error('Studio sign in unavailable');
  return c;
 }
 function revoke(k){
@@ -47,7 +50,7 @@ async function handle(req,res){
      res.setHeader('Set-Cookie',[ticket(''),...[coreName,studioName].map(n=>n+'=; HttpOnly; Path=/main; Max-Age=0; SameSite=Lax')]);
      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end('{"success":true}');
    }
-   if(!await valid('core',c,coreId)){
+   if(!await valid('core',c,coreAdmin)){
      if(entry)revoke(key);
      res.setHeader('Set-Cookie',ticket(''));return send(401);
    }
@@ -62,9 +65,9 @@ async function handle(req,res){
  }
  if(req.method!=='GET'||!['/studio','/sheets'].includes(path))return send(404);
  if(!entry||(path==='/studio'&&c!==entry.core))return send(401,'请先登录工作台的业务账号');
- if(!await valid('core',entry.core,coreId)){revoke(key);return send(401,'业务会话已过期')}
+ if(!await valid('core',entry.core,coreAdmin)){revoke(key);return send(401,'业务会话已过期')}
  if(path==='/studio'){
-   if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,studioId))entry.studio=null;
+   if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,studioAdmin))entry.studio=null;
    entry.studio??=studioLogin().catch(err=>{entry.studio=null;throw err});
    const sc=await entry.studio;
    if(!sessions.has(key))return send(401);

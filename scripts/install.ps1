@@ -1,5 +1,3 @@
-$ErrorActionPreference = 'Stop'
-Set-Location (Split-Path $PSScriptRoot -Parent)
-if (-not (Test-Path .env)) { throw '.env is missing. Restore it from backup before starting.' }
-docker compose up -d --build
-& "$PSScriptRoot\health-check.ps1"
+﻿# 与 start.ps1 相同，保留给原有的使用方式。
+& "$PSScriptRoot\start.ps1" @args
+exit $LASTEXITCODE

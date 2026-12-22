@@ -12,8 +12,6 @@ docker run --rm -v nocobase-platform_studio:/data -v "$dest:/backup" alpine tar 
 docker run --rm -v nocobase-platform_core:/data -v "$dest:/backup" alpine tar czf /backup/core-storage.tgz -C /data .
 docker run --rm -v nocobase-platform_git:/data -v "$dest:/backup" alpine tar czf /backup/gitea.tgz -C /data .
 docker run --rm -v nocobase-platform_minio:/data -v "$dest:/backup" alpine tar czf /backup/minio.tgz -C /data .
-cp "$root/config/studio.yml" "$dest/studio.yml"
-cp "$root/config/core.yml" "$dest/core.yml"
 cp "$root/.env" "$dest/env.txt"
 cd "$root"
 cp -R gateway/portal "$dest/portal"

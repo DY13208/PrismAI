@@ -1,0 +1,95 @@
+# Core settings without any password: those come from .env through compose.yml.
+client:
+  personalSettings:
+    openMode: page
+  app:
+    title: 棱镜
+    favicon: /assets/favicon.svg
+    logo:
+      light: /assets/prism-logo.svg
+      dark: /assets/prism-logo-dark.svg
+      mark: /assets/prism-mark.svg
+      markDark: /assets/prism-mark-dark.svg
+  systemSettings:
+    entry: sidebar
+  layout:
+    sidebarVariant: sidebar
+    # Hides the "AI + NocoBase" statement. Allowed only under a NocoBase commercial licence (LICENSE.txt 5.2, 6.6).
+    sidebarFooter: false
+auth:
+  emailAndPassword:
+    enabled: true
+    autoSignIn: false
+  session:
+    storeSessionInDatabase: true
+notification:
+  channels:
+    inbox:
+      type: in-app
+database:
+  default: main
+  connections:
+    main:
+      dialect: postgres
+      database: core
+      debug: false
+      schemaManagement: managed
+      migrations:
+        autoRun: true
+      seeds:
+        autoRun: true
+      host: postgres
+      port: 5432
+      username: core
+snowflake:
+  workerId: 0
+  epoch: 1605024000
+drive:
+  default: minio
+  disks:
+    local:
+      driver: fs
+      location: storage/files
+      visibility: private
+      maxFileSizeMb: 20
+    minio:
+      driver: s3
+      bucket: nocobase
+      region: us-east-1
+      endpoint: http://minio:9000
+      forcePathStyle: true
+      visibility: private
+      maxFileSizeMb: 20
+knowledge:
+  disk: minio
+  indexing:
+    local:
+      name: Local semantic index
+      type: sqlite-vec
+      file: knowledge/vectors.sqlite
+releases:
+  artifact:
+    disk: local
+    prefix: releases
+  dataDir: storage/releases
+  host:
+    enabled: false
+mail:
+  providers: {}
+logging:
+  level: info
+  file:
+    enabled: true
+    retentionDays: 7
+    name: app
+    maxFileSizeMB: 10
+    maxTotalSizeMB: 500
+  loggers:
+    request:
+      file:
+        name: request
+  console:
+    enabled: true
+    pretty: false
+i18n:
+  defaultLocale: zh-CN

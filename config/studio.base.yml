@@ -1,0 +1,57 @@
+# Studio settings without any password: those come from .env through compose.yml.
+client:
+  app:
+    title: 棱镜 · 开发
+auth:
+  passwordReset:
+    enabled: true
+  emailAndPassword:
+    enabled: true
+    autoSignIn: false
+  session:
+    storeSessionInDatabase: true
+notification:
+  channels:
+    inbox:
+      type: in-app
+database:
+  default: main
+  connections:
+    main:
+      dialect: postgres
+      database: studio
+      debug: false
+      schemaManagement: managed
+      migrations:
+        autoRun: true
+      seeds:
+        autoRun: true
+      host: postgres
+      port: 5432
+      username: studio
+snowflake:
+  workerId: 0
+  epoch: 1605024000
+logging:
+  level: info
+  file:
+    enabled: true
+    retentionDays: 7
+    name: app
+    maxFileSizeMB: 10
+    maxTotalSizeMB: 500
+  loggers:
+    request:
+      file:
+        name: request
+  console:
+    enabled: true
+    pretty: false
+studio:
+  agents:
+    managerIdleMinutes: 15
+    managerIdleSweepMinutes: 5
+push:
+  contact: mailto:admin@example.com
+i18n:
+  defaultLocale: zh-CN

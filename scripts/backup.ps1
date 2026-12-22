@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -13,8 +13,6 @@ docker run --rm -v nocobase-platform_studio:/data -v ${dest}:/backup alpine tar 
 docker run --rm -v nocobase-platform_core:/data -v ${dest}:/backup alpine tar czf /backup/core-storage.tgz -C /data .
 docker run --rm -v nocobase-platform_git:/data -v ${dest}:/backup alpine tar czf /backup/gitea.tgz -C /data .
 docker run --rm -v nocobase-platform_minio:/data -v ${dest}:/backup alpine tar czf /backup/minio.tgz -C /data .
-Copy-Item (Join-Path $root 'config\studio.yml') (Join-Path $dest 'studio.yml')
-Copy-Item (Join-Path $root 'config\core.yml') (Join-Path $dest 'core.yml')
 Copy-Item (Join-Path $root '.env') (Join-Path $dest 'env.txt')
 Copy-Item gateway/portal -Destination (Join-Path $dest 'portal') -Recurse
 Copy-Item gateway/Caddyfile -Destination (Join-Path $dest 'gateway.Caddyfile')

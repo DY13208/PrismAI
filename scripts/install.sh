@@ -1,9 +1,3 @@
 #!/bin/sh
-set -eu
-cd "$(dirname "$0")/.."
-if [ ! -f .env ]; then
-  echo ".env is missing. Restore it from backup before starting." >&2
-  exit 1
-fi
-docker compose up -d --build
-./scripts/health-check.sh
+# 与 start.sh 相同，保留给原有的使用方式。
+exec "$(dirname "$0")/start.sh" "$@"
