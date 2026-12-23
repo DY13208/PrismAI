@@ -5,6 +5,7 @@ import Evaluation from './Evaluation.jsx'
 import Shares from './Shares'
 import {FolderGit2,Package,Shield,Settings,Share2,Tags} from 'lucide-react'
 import {sourceLabel} from './Source'
+import {GlobalSearch,remember} from './GlobalSearch'
 import {AgentGate} from './AgentGate'
 import './gates.css'
 import {Account} from './Account'
@@ -74,6 +75,7 @@ async function reread(){
 const [route,visit]=state(locationInfo)
 useEffect(()=>{const onHash=()=>{const loc=locationInfo();visit(loc);if(loc)P(loc.page);M('');window.scrollTo(0,0)};window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[])
 function openProduct(r:Entry,tab=0,version=r.version){
+ remember('tool:'+r.id)
  const hash='#product/'+r.id+'/'+tab+'/'+version+'/'+page
  if(route)history.replaceState(history.state,'',hash)
  else history.pushState({product:true},'',hash)
@@ -91,11 +93,11 @@ const [entry,setEntry]=state<Entry>(people[0]||empty(4,0)),[mode,setMode]=state<
 const [storageError,setStorageError]=state('')
 
 
-const [page,P]=state(locationInfo()?.page||0),[days,N]=state(Number(localStorage.getItem(storageKey('defaultDays')))||7),[modal,M]=state(''),[q,Q]=state(''),[collapsed,B]=state(localStorage.getItem(storageKey('rail'))==='true'),[cust,C]=state(-1),[prod,R]=state(-1),[idx,J]=state(0),[size,setSize]=state(10),[revision,revise]=state(0),[notice,A]=state('')
+const [page,P]=state(locationInfo()?.page||0),[days,N]=state(Number(localStorage.getItem(storageKey('defaultDays')))||7),[modal,M]=state(''),[collapsed,B]=state(localStorage.getItem(storageKey('rail'))==='true'),[cust,C]=state(-1),[prod,R]=state(-1),[idx,J]=state(0),[size,setSize]=state(10),[revision,revise]=state(0),[notice,A]=state('')
 const [keys,K]=state<Key[]>(()=>live?cloud.keys:JSON.parse(localStorage.getItem(storageKey('prism-demo'))||'null')||initial)
 const [selected,H]=state<Key>(keys[0]),[event,E]=state(logs[0])
-useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();Q('');M('全局搜索')}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[])
-function go(i:number,c=-1,p=-1){if(route){history.replaceState(null,'',location.href.split('#')[0]);visit(undefined)}setRange([]);P(i);Q('');M('');C(c);R(p);J(0);revise(v=>v+1);window.scrollTo(0,0);setDrawer(false)}
+useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();M('全局搜索')}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[])
+function go(i:number,c=-1,p=-1){remember('page:'+i);if(route){history.replaceState(null,'',location.href.split('#')[0]);visit(undefined)}setRange([]);P(i);M('');C(c);R(p);J(0);revise(v=>v+1);window.scrollTo(0,0);setDrawer(false)}
 const [savingKey,setSavingKey]=state(false)
 async function save(k:Key){
  if(live){
@@ -106,10 +108,11 @@ async function save(k:Key){
  return
  }
  let list=[k,...keys.filter(x=>x.id!==k.id)];K(list);H(k);localStorage.setItem(storageKey('prism-demo'),JSON.stringify(list));if(modal==='新增授权'){J(0);keyDetail(k)}}
-function keyDetail(k:Key){showSecret('');H(k);A('');M('授权详情')}
+function keyDetail(k:Key){remember('license:'+k.id);showSecret('');H(k);A('');M('授权详情')}
 const entries=page===4?people:tools
 const deleted=entries.filter(r=>r.type===page&&r.deleted)
 function edit(r:Entry,m:Mode){
+ if(r.type===4&&m==='详情')remember('customer:'+r.id)
  if(r.type!==4&&m==='详情'){openProduct(r);return}
  setEntry(r);setMode(m);setStorageError('')
  M(m==='详情'?labels[r.type]+'详情':m+labels[r.type])
@@ -225,7 +228,7 @@ function item(i:number){
  return <button key={i} aria-label={pages[i]} aria-current={page===i?'page':undefined} title={compact?pages[i]:undefined} className={page===i?'on':''} onClick={()=>{setDrawer(false);go(i)}}><Icon size={19}/><span className="txt">{pages[i]}</span></button>
 }
 const toggle=()=>{if(mobile)setDrawer(v=>!v);else{localStorage.setItem(storageKey('rail'),String(!collapsed));B(!collapsed)}}
-const search=()=>{M('全局搜索');Q('')}
+const search=()=>{M('全局搜索')}
 const account=(active:string)=><Account modal={active} open={M} count={tools.filter(t=>t.pack&&!t.deleted).length}/>
 const sidebar=<aside className="side" aria-label="主导航">
 <div className="logo"><button aria-label="首页" onClick={()=>go(0)}><svg viewBox="221 202 583 583" fill="currentColor" aria-hidden="true"><path d="M470 235H555L673 442L565 572L527 547L507 403H375zM496 416V544Q496 547 493 549L407 610L485 753H293Q286 753 282 747L235 665Q231 657 235 649L345 456zM695 482L575 578L637 628L633 633L528 577Q515 571 502 577L424 613L534 753H731Q738 753 742 747L790 665Q794 657 790 649z"/></svg><span className="txt">棱镜 AI</span></button>
@@ -275,7 +278,7 @@ return <div className={compact?'app small':'app'}>
  searchText={l=>'T'+l.task+' '+stamp(l.t)} onExport={writeLogs}
  cells={l=>[stamp(l.t),company(l.c),product(l.p),types[kind[l.p]],(l.ms/1000).toFixed(2)+' s',badge(l.ok?'成功':'失败'),<button className="blue" onClick={()=>{E(l);M('调用详情')}}>详情</button>]}/>}
 </div></div></article></main>
-<D.Root open={!!modal} onOpenChange={v=>{if(!v&&!savingStatus&&!savingKey)M('')}}><D.Portal><D.Overlay className="overlay"/><D.Content aria-describedby={undefined} className={licenseModal?'dialog licenseGate':modal==='导入企业客户'?'dialog catalog importer':isPanel?'dialog catalog':'dialog'}>{licenseModal?<AgentGate current={modal==='授权详情'?selected:undefined} clients={options(clients)} customer={cust>=0&&people[cust]&&!people[cust].deleted?cust:people.findIndex(r=>!r.deleted)} name={selected?clients[selected.c]:''} live={live} secret={secret} masked={selected?masked(selected):''} notice={notice} saving={savingKey} save={save}/>:<GateFrame title={modal} disabled={savingStatus}>
+<D.Root open={!!modal} onOpenChange={v=>{if(!v&&!savingStatus&&!savingKey)M('')}}><D.Portal><D.Overlay className="overlay"/><D.Content aria-describedby={undefined} className={modal==='全局搜索'?'gs-modal':licenseModal?'dialog licenseGate':modal==='导入企业客户'?'dialog catalog importer':isPanel?'dialog catalog':'dialog'}>{modal==='全局搜索'?<GlobalSearch pages={pages} icons={icons} page={page} people={people} tools={tools} keys={keys} grants={cloud.dev} go={go} product={r=>openProduct(r)} customer={detail} license={keyDetail}/>:licenseModal?<AgentGate current={modal==='授权详情'?selected:undefined} clients={options(clients)} customer={cust>=0&&people[cust]&&!people[cust].deleted?cust:people.findIndex(r=>!r.deleted)} name={selected?clients[selected.c]:''} live={live} secret={secret} masked={selected?masked(selected):''} notice={notice} saving={savingKey} save={save}/>:<GateFrame title={modal} disabled={savingStatus}>
 {modal==='更多操作'&&<><button className="row" onClick={search}>全局搜索</button><button className="row" onClick={()=>(A(''),M('新增授权'))}>新增授权</button><button className="row" onClick={exportData}>{page===6||page===7?'导出筛选结果':'导出近 '+days+' 天调用记录'}</button></>}
 {modal==='AI 运营简报'&&<><p>{live?'基于已上报的调用记录汇总':'本地演示 · 由模拟数据汇总'}</p><h3>近 {days} 天共有 {totals[2]} 家活跃客户</h3><p>完成 {totals[1]} 项业务任务，调用 {totals[0]} 次。{rank[0]?.count?rank[0].name+' 使用最多。':''}</p><button className="row" onClick={()=>M('到期提醒')}>未来 7 天有 {due.length} 份授权到期 <ChevronRight/></button></>}
 {modal&&account(modal)}
@@ -299,7 +302,6 @@ return <div className={compact?'app small':'app'}>
 {modal==='指标说明'&&<p>活跃客户按时间段内有调用记录的企业去重，业务任务按任务编号去重。月活跃和周活跃分别统计最近 30 天和 7 天。统计范围为最近 5 万条调用。</p>}
 {modal==='留存明细'&&<p>留存率为上期活跃且本期仍有调用的客户占上期活跃客户的比例。</p>}
 {modal==='跟进日程'&&<><p>本周演示日程</p>{Array.from({length:7},(_,i)=><React.Fragment key={i}>{[0,7].map((j)=>{let c=(i-new Date().getDay()+7)%7+j;return people[c]&&!people[c].deleted&&<button className="row" key={c} onClick={()=>detail(c)}>周{'日一二三四五六'[i]} {j?'10:30':'9:00'} <span>{clients[c]}</span></button>})}</React.Fragment>)}</>}
-{modal==='全局搜索'&&<><input autoFocus placeholder="输入客户、产品或页面名称" value={q} onChange={e=>Q(e.target.value)}/>{[pages,productLabels,clients].map((a,j)=>a.map((n,i)=>(j===0||!(j===1?tools:people)[i].deleted)&&n.toLowerCase().includes(q.toLowerCase())&&<button className="row" key={i} onClick={()=>j===0?go(i):j===1?edit(tools[i],'详情'):detail(i)}>{n}<ChevronRight size={15}/></button>))}</>}
 {modal==='到期提醒'&&(due.length?due.map(k=><button className="row" key={k.id} onClick={()=>keyDetail(k)}>{clients[k.c]}<span>{Math.ceil((k.end!-now)/day)} 天后到期</span></button>):'未来七天没有授权到期')}
 {modal==='已删除'&&deleted.map(r=><button key={r.id} className="row" onClick={()=>edit(r,'恢复')}>{r.type===4?r.name:productLabels[r.id]}<span>恢复</span></button>)}
 {isPanel&&<EntryPanel switchType={type=>edit(empty(type,entry.id),'新增')} people={people} key={mode+entry.id} entry={entry} mode={mode} all={entry.type===4?people:tools} change={m=>edit(entry,m)} commit={commit} cancel={()=>M('')}
