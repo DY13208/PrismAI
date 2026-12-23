@@ -1,0 +1,211 @@
+.agent-gate {
+  --ag-inner: max(4px, calc(var(--ag-radius) - 6px));
+  --ag-raised: light-dark(#fff, #2c2c30);
+  --ag-muted: color-mix(in srgb, var(--ag-ink) 66%, transparent);
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 6px;
+  border-radius: var(--ag-radius);
+  background: var(--ag-bg);
+  box-shadow:
+    0 0 0 1px light-dark(#0000000c, transparent),
+    0 2px 3px #0000000a,
+    0 10px 24px -10px #00000030;
+  color: var(--ag-ink);
+  font-family: inherit;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+.agent-gate__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 12px 14px 9px;
+}
+.agent-gate__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 50px;
+  height: 50px;
+  color: var(--ag-folder);
+}
+.agent-gate__seal {
+  position: absolute;
+  bottom: 1px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--ag-bg);
+  color: #fff;
+}
+.agent-gate__copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-gate__title {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 580;
+  letter-spacing: -0.025em;
+}
+.agent-gate__description {
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ag-muted);
+}
+.agent-gate__tap {
+  box-sizing: border-box;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  font-family: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 520;
+  letter-spacing: -0.015em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-gate__tap {
+    transition:
+      filter 140ms ease,
+      transform 150ms ease,
+      color 180ms ease;
+  }
+}
+.agent-gate__tap:hover {
+  filter: brightness(1.09);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .agent-gate__tap:active {
+    transform: scale(0.965);
+  }
+}
+.agent-gate__tap:focus-visible {
+  outline: 2px solid color-mix(in srgb, currentColor 40%, transparent);
+  outline-offset: 1px;
+  outline-color: color-mix(in srgb, var(--ag-ink) 45%, transparent);
+}
+.dialog .agent-gate__undo {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  color: var(--ag-ink);
+  border-radius: 11px;
+  background: var(--ag-raised);
+  box-shadow:
+    0 0 0 1px light-dark(#00000010, transparent),
+    0 1px 2px #0000000f,
+    0 2px 5px -2px #00000014;
+}
+.agent-gate__clip {
+  overflow: hidden;
+}
+.agent-gate__switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  position: relative;
+  padding: 4px;
+  border-radius: var(--ag-inner);
+  background: light-dark(#e9e9eb, #0e0e10);
+}
+.agent-gate__selection {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  bottom: 4px;
+  width: calc(50% - 4px);
+  border-radius: max(3px, calc(var(--ag-inner) - 4px));
+  box-shadow:
+    0 0 0 1px light-dark(#00000010, transparent),
+    0 1px 2px #0000000f,
+    0 2px 5px -2px #00000014;
+  background: var(--ag-raised);
+}
+.agent-gate__option {
+  position: relative;
+  background: transparent;
+  height: 36px;
+  color: var(--ag-muted);
+  font-size: 13px;
+  border-radius: max(3px, calc(var(--ag-inner) - 4px));
+}
+.agent-gate__option[data-active='true'] {
+  color: var(--ag-ink);
+}
+.agent-gate__option:hover {
+  color: var(--ag-ink);
+}
+.agent-gate__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 6px;
+}
+.licenseGate .agent-gate__allow {
+  background: var(--ag-ink);
+  color: var(--ag-bg);
+  height: 42px;
+  border-radius: var(--ag-inner);
+  font-size: 14px;
+}
+.licenseGate .agent-gate__deny {
+  color: var(--ag-ink);
+  background: var(--ag-raised);
+  box-shadow:
+    0 0 0 1px light-dark(#00000010, transparent),
+    0 1px 2px #0000000f,
+    0 2px 5px -2px #00000014;
+  height: 42px;
+  border-radius: var(--ag-inner);
+  font-size: 14px;
+}
+.agent-gate__allow:focus-visible {
+  outline-offset: -4px;
+  outline-color: var(--ag-bg);
+}
+.agent-gate__deny:focus-visible {
+  outline-offset: -4px;
+}
+
+.dialog.licenseGate{padding:0;background:transparent;border-radius:22px;width:min(394px,94vw);max-height:92dvh;scrollbar-width:thin;color-scheme:light;box-shadow:0 18px 60px #08091244}
+.licenseGate h2.agent-gate__title{font-size:16px;margin:0}
+.licenseGate .agent-gate__option input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.agent-gate__option:has(:focus-visible){outline:2px solid #ffbf4a}
+.ag-fields,.ag-info{border-radius:var(--ag-inner);background:#fff;padding:0 14px;margin-bottom:6px;font-size:13px;color:var(--ag-muted)}
+.ag-fields label:not([hidden]),.ag-info>div{display:flex;gap:8px;align-items:center;height:46px;white-space:nowrap}
+.ag-fields label+label,.ag-info>div:last-child{border-top:1px solid #ededf0}
+.licenseGate .ag-fields :is(select,input){margin:0 0 0 auto;min-width:0;width:0;flex:1;padding:0 4px;height:34px;text-align:right;text-align-last:right;appearance:none;background:transparent;border:0;box-shadow:none;color:var(--ag-ink);font-size:14px;cursor:pointer;text-overflow:ellipsis}
+.licenseGate .ag-fields input{cursor:text;appearance:textfield}
+.licenseGate input::-webkit-inner-spin-button{appearance:none}
+.licenseGate option{background:#fff}
+.ag-fields label{position:relative}
+.licenseGate .ag-fields select{padding-right:24px}
+.ag-fields label>svg{position:absolute;right:0;pointer-events:none}
+.ag-days{margin:6px 0 0}
+.ag-days>div{line-height:46px;text-align:center}
+.ag-info>div{justify-content:space-between}
+.ag-info span,.ag-info button,.licenseGate .keyConnect summary,.agent-gate .ag-convert{color:var(--ag-ink)}
+.ag-info button{width:100%;background:#f5f5f6;border-radius:10px;padding:11px;justify-content:space-between;text-align:left}
+.ag-info button:disabled{opacity:1}
+.ag-info code{overflow-wrap:anywhere;white-space:normal;user-select:text}
+.licenseGate .ag-info small{display:block;margin:0;color:var(--ag-muted);padding:10px 0 14px;font-size:12px;line-height:1.6}
+.agent-gate .ag-convert{width:100%;height:38px;border-radius:14px;background:white;font-size:13px}
+.licenseGate .keyConnect{margin:14px}
+.licenseGate .connect{color-scheme:light;color:#192338;margin:10px 0;padding:12px}
+.licenseGate .connectHead div{flex-wrap:wrap}
+.licenseGate .connect.connect .connectHead button{padding:0 6px}
+.licenseGate [role=alert],.ag-notice{font-size:13px;margin:10px;color:#ae3b21}
+
