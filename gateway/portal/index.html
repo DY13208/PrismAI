@@ -119,7 +119,9 @@ function show(){
 }
 try{
  const response=await fetch('/apps.json',{cache:'no-store'});
+ const coreOrigin=(response.headers.get('X-Core-Url')||'').trim().replace(/\/+$/,'');
  const {sources,apps}=await response.json();
+ if(coreOrigin&&!['localhost','127.0.0.1'].includes(location.hostname)&&!/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)){sources.core={...sources.core,base:coreOrigin+'/main'};}
  for(const item of apps){
    const {id,title,icon}=item, source=sources[item.source];
    if(item.enabled===false)continue;

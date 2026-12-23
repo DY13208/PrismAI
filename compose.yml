@@ -34,7 +34,7 @@ services:
     environment:
       APP_CONFIG_FILE: /app/config/config.yml
       APP_SERVER_PORT: 13000
-      APP_PUBLIC_ORIGIN: http://${PUBLIC_HOST:-127.0.0.1}:13000
+      APP_PUBLIC_ORIGIN: ${STUDIO_URL:-http://${PUBLIC_HOST:-127.0.0.1}:13000}
       DB_PASSWORD: ${STUDIO_DB_PASSWORD:?missing STUDIO_DB_PASSWORD}
       SECRETS_KEYS: 1:${STUDIO_SECRET_KEY:?missing STUDIO_SECRET_KEY}
       INITIAL_ADMIN_USERNAME: ${STUDIO_ADMIN_USERNAME:-nocobase}
@@ -76,7 +76,7 @@ services:
       PRISM_SECRET: ${MINIO_ROOT_PASSWORD:?missing MINIO_ROOT_PASSWORD}
       APP_SERVER_HOST: 0.0.0.0
       APP_BASE_PATH: /main
-      APP_PUBLIC_ORIGIN: http://${PUBLIC_HOST:-127.0.0.1}:13001
+      APP_PUBLIC_ORIGIN: ${CORE_URL:-http://${PUBLIC_HOST:-127.0.0.1}:13001}
       DB_PASSWORD: ${CORE_DB_PASSWORD:?missing CORE_DB_PASSWORD}
       SECRETS_KEYS: 1:${CORE_SECRET_KEY:?missing CORE_SECRET_KEY}
       INITIAL_ADMIN_USERNAME: ${CORE_ADMIN_USERNAME:-nocobase}
@@ -136,6 +136,10 @@ services:
     ports: ["0.0.0.0:13000:13000","0.0.0.0:13001:13001","0.0.0.0:13002:13002","0.0.0.0:13004:13004"]
     environment:
       GIT_AUTH_HEADER: X-Prism-${PRISM_GIT_PASSWORD:?missing PRISM_GIT_PASSWORD}
+      CORE_URL: ${CORE_URL:-}
+      CORE_HOST: ${CORE_HOST:-core.invalid}
+      GIT_HOST: ${GIT_HOST:-git.invalid}
+      SHARE_HOST: ${SHARE_HOST:-share.invalid}
     volumes: ["./gateway/Caddyfile:/etc/caddy/Caddyfile:ro","./gateway/portal:/srv/portal:ro",caddy:/data]
     healthcheck:
       test: [CMD, wget, -qO-, "http://127.0.0.1:13000/main/api/healthz"]
@@ -219,6 +223,8 @@ services:
     command: [node, /login.mjs]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:-127.0.0.1}
+      STUDIO_URL: ${STUDIO_URL:-}
+      CORE_URL: ${CORE_URL:-}
       CORE_ADMIN_EMAIL: ${CORE_ADMIN_EMAIL:-admin@core.local}
       STUDIO_ADMIN_EMAIL: ${STUDIO_ADMIN_EMAIL:-admin@studio.local}
     volumes: ["./gateway/login.mjs:/login.mjs:ro"]

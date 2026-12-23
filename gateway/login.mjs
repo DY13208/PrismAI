@@ -8,13 +8,15 @@ if(!password)throw Error('Missing STUDIO_PASSWORD');
 const sessions=new Map();
 // Core and Studio only accept writes whose Origin is their own APP_PUBLIC_ORIGIN, which uses this host.
 const publicHost=process.env.PUBLIC_HOST||'127.0.0.1';
-const origins=new Set(['127.0.0.1','localhost',publicHost].map(h=>'http://'+h+':13000'));
+const studioOrigin=(process.env.STUDIO_URL||('http://'+publicHost+':13000')).replace(/\/+$/,'');
+const coreOrigin=(process.env.CORE_URL||('http://'+publicHost+':13001')).replace(/\/+$/,'');
+const origins=new Set(['127.0.0.1','localhost',publicHost].map(h=>'http://'+h+':13000').concat([studioOrigin]));
 const coreName='main-13001__%2Fmain.session_token',studioName='main-13000__%2Fmain.session_token';
 const cookie=(req,name)=>(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))||'';
 const ticket=(value)=>'nb_link='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?28800:0);
 async function auth(app,path,c='',data){
  const base=app==='core'?'http://core:13001':'http://studio:13000';
- const r=await fetch(base+'/main/api/auth/'+path,{method:data?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{cookie:c,'content-type':'application/json',...(data?{origin:'http://'+publicHost+(app==='core'?':13001':':13000')}:{})},body:data?JSON.stringify(data):undefined});
+ const r=await fetch(base+'/main/api/auth/'+path,{method:data?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{cookie:c,'content-type':'application/json',...(data?{origin:app==='core'?coreOrigin:studioOrigin}:{})},body:data?JSON.stringify(data):undefined});
  return r;
 }
 async function valid(app,c,email){

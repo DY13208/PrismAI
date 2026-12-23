@@ -1,7 +1,103 @@
+(core_service) {
+    redir / /main 302
+    reverse_proxy core:13001
+}
+
+(git_service) {
+    route {
+        request_header -{$GIT_AUTH_HEADER}
+        @open path /assets/* /api/healthz
+        reverse_proxy @open gitea:3000 {
+            trusted_proxies private_ranges
+        }
+        @login path /main/_git/login /main/_git/enter
+        handle @login {
+            uri replace /main/_git/ /main/api/prism/git/ 1
+            reverse_proxy core:13001 {
+                trusted_proxies private_ranges
+            }
+        }
+        handle /user/logout {
+            rewrite * /main/api/prism/git/logout
+            reverse_proxy core:13001 {
+                trusted_proxies private_ranges
+            }
+        }
+        forward_auth core:13001 {
+            uri /main/api/prism/git/auth
+            trusted_proxies private_ranges
+            copy_headers X-Prism-User>{$GIT_AUTH_HEADER}
+        }
+        # A password was checked above, and a session left from an earlier sign-in must not outlive it.
+        @known header {$GIT_AUTH_HEADER} *
+        request_header @known -Authorization
+        @unknown not header {$GIT_AUTH_HEADER} *
+        request_header @unknown -Cookie
+        reverse_proxy gitea:3000 {
+            trusted_proxies private_ranges
+        }
+    }
+}
+
+(share_service) {
+    encode zstd gzip
+    @guard {
+        method POST
+        path /guard/check /guard/report
+    }
+    handle @guard {
+        request_body {
+            max_size 8KB
+        }
+        rewrite * /main/api/prism{uri}
+        reverse_proxy core:13001 {
+            header_up -Cookie
+        }
+    }
+    @mcp path /mcp /mcp/skill.zip /mcp/file/*
+    handle @mcp {
+        request_body {
+            max_size 4MB
+        }
+        rewrite * /main/api/prism{uri}
+        reverse_proxy core:13001 {
+            header_up -Cookie
+        }
+    }
+    @share {
+        method GET HEAD POST
+        path_regexp ^/s/[a-z0-9]{10}(/|$)
+    }
+    handle @share {
+        request_body {
+            max_size 16KB
+        }
+        rewrite * /main/api/prism{uri}
+        reverse_proxy core:13001
+    }
+    handle {
+        header Content-Type "text/plain; charset=utf-8"
+        respond "请使用收到的完整链接打开。" 404
+    }
+}
+
 :13000 {
+    @coreHost host {$CORE_HOST:core.invalid}
+    handle @coreHost {
+        import core_service
+    }
+    @gitHost host {$GIT_HOST:git.invalid}
+    handle @gitHost {
+        import git_service
+    }
+    @shareHost host {$SHARE_HOST:share.invalid}
+    handle @shareHost {
+        import share_service
+    }
     handle /apps.json {
         root * /srv/portal
         header Cache-Control no-store
+        header X-Core-Url "{$CORE_URL}"
         file_server
     }
     handle / {
@@ -48,87 +144,19 @@
         reverse_proxy studio:13000
     }
 }
+
 :13001 {
-    redir / /main 302
-    reverse_proxy core:13001
+    import core_service
 }
+
 # Gitea builds clone addresses from the Host and X-Forwarded-Proto it receives, so every address people use works. An
 # HTTPS proxy in front has to pass both on. People sign in with their Core account: Core answers who is asking, and
 # the name goes to Gitea in a header only the gateway can set.
 :13002 {
-    route {
-        request_header -{$GIT_AUTH_HEADER}
-        @open path /assets/* /api/healthz
-        reverse_proxy @open gitea:3000 {
-            trusted_proxies private_ranges
-        }
-        @login path /main/_git/login /main/_git/enter
-        handle @login {
-            uri replace /main/_git/ /main/api/prism/git/ 1
-            reverse_proxy core:13001 {
-                trusted_proxies private_ranges
-            }
-        }
-        handle /user/logout {
-            rewrite * /main/api/prism/git/logout
-            reverse_proxy core:13001 {
-                trusted_proxies private_ranges
-            }
-        }
-        forward_auth core:13001 {
-            uri /main/api/prism/git/auth
-            trusted_proxies private_ranges
-            copy_headers X-Prism-User>{$GIT_AUTH_HEADER}
-        }
-        # A password was checked above, and a session left from an earlier sign-in must not outlive it.
-        @known header {$GIT_AUTH_HEADER} *
-        request_header @known -Authorization
-        @unknown not header {$GIT_AUTH_HEADER} *
-        request_header @unknown -Cookie
-        reverse_proxy gitea:3000 {
-            trusted_proxies private_ranges
-        }
-    }
+    import git_service
 }
+
 # The only address customers need: it serves shared links and Prism MCP, and nothing else of the platform.
 :13004 {
-    encode zstd gzip
-    @guard {
-        method POST
-        path /guard/check /guard/report
-    }
-    handle @guard {
-        request_body {
-            max_size 8KB
-        }
-        rewrite * /main/api/prism{uri}
-        reverse_proxy core:13001 {
-            header_up -Cookie
-        }
-    }
-    @mcp path /mcp /mcp/skill.zip /mcp/file/*
-    handle @mcp {
-        request_body {
-            max_size 4MB
-        }
-        rewrite * /main/api/prism{uri}
-        reverse_proxy core:13001 {
-            header_up -Cookie
-        }
-    }
-    @share {
-        method GET HEAD POST
-        path_regexp ^/s/[a-z0-9]{10}(/|$)
-    }
-    handle @share {
-        request_body {
-            max_size 16KB
-        }
-        rewrite * /main/api/prism{uri}
-        reverse_proxy core:13001
-    }
-    handle {
-        header Content-Type "text/plain; charset=utf-8"
-        respond "请使用收到的完整链接打开。" 404
-    }
+    import share_service
 }
