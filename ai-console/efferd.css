@@ -108,3 +108,4 @@ nav .actions{display:flex;gap:1px;border:1px solid white;border-radius:10px;over
 @media(max-width:580px){.app article{padding:0 9px 10px}.upper{grid-template-columns:1fr;grid-template-rows:repeat(3,79px) 340px 453px;gap:10px}.graph{grid-column:1}.schedule{grid-row:5}.stat{padding:12px 16px}.stat .value{margin-top:6px}.groups i{width:5px}.flow strong{padding:4px 7px}.block{border-radius:12px}.overview .line button{width:auto}}
 .app.small aside.side{display:flex}
 .side .logo button:first-child{width:auto;font-size:17px;font-weight:650;gap:8px;letter-spacing:-.3px}
+

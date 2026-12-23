@@ -5,8 +5,8 @@ import Evaluation from './Evaluation.jsx'
 import Shares from './Shares'
 import {FolderGit2,Package,Shield,Settings,Share2,Tags} from 'lucide-react'
 import {sourceLabel} from './Source'
-import {Connect} from './Access'
-import {CloudUpload} from 'lucide-react'
+import {AgentGate} from './AgentGate'
+import './gates.css'
 import {Account} from './Account'
 import {Customers} from './customers'
 import './packages.css'
@@ -14,9 +14,10 @@ import {EntryPanel,Actions,empty,labels,type Entry,type Mode,type StatusAction} 
 import PagedTable from './PagedTable'
 import React,{useState as state,useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
+import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import {AreaChart,Area,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer} from 'recharts'
-import {Layers,LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,Search,Bell,PanelLeft,ChevronRight,CalendarDays,Download,Plus,X,ArrowUpRight,ArrowDownRight,Users,CheckCheck,Workflow,Cloud,FileSpreadsheet,ShoppingBag,ChartPie,Radio,Database,Copy,ChevronDown,ShieldCheck,ArrowRight} from 'lucide-react'
+import {Layers,LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,Search,Bell,PanelLeft,ChevronRight,CalendarDays,Download,Plus,X,ArrowUpRight,ArrowDownRight,Users,CheckCheck,Workflow,Cloud,FileSpreadsheet,ShoppingBag,ChartPie,Radio,Database,ChevronDown,ShieldCheck,ArrowRight} from 'lucide-react'
 import './style.css'
 import './efferd.css'
 import Overview from './overview'
@@ -34,7 +35,7 @@ let groupClient=0,taskNo=0; const demoLogs=live?[]:Array.from({length:60},(_,a)=
 let p=Math.floor(rand()**1.65*10),c=(j===0||rand()<0.25+0.18*Math.sin(a*2))?(taskNo++,(groupClient=Math.floor(rand()*(a===0?3:a<7?9:a<14?8:a<30?12:15)))):groupClient
 return {a,p,c,t:now-a*day-j*(a?106000:Math.min(106000,(now-new Date().setHours(0,0,0,0))/630)),ok:rand()>.023,ms:Math.round(120+rand()*3300),task:a+'-'+taskNo}
 })).flat()
-type Key={id:string,c:number,end:number,paused:boolean,plan:string}
+type Key={id:string,c:number,end:number|null,paused:boolean,plan:string}
 const initial=clients.map((_,c)=>({id:'demo_'+(192833+c*2307),c,end:now+(c===15?-2:c===3?5:c===7?3:56+c*11)*day,paused:false,plan:c%3?'专业版':'旗舰版'}))
 function Logo({p}:{p:number}){let I=glyph[p]||Blocks,color=palette[p%5];return <span className="tile" style={{color,background:color+'14'}}><I size={18}/></span>}
 function Chart({data,mini=false,color=palette[0],id}:{data:any[],mini?:boolean,color?:string,id:string}){
@@ -95,13 +96,16 @@ const [keys,K]=state<Key[]>(()=>live?cloud.keys:JSON.parse(localStorage.getItem(
 const [selected,H]=state<Key>(keys[0]),[event,E]=state(logs[0])
 useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();Q('');M('全局搜索')}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[])
 function go(i:number,c=-1,p=-1){if(route){history.replaceState(null,'',location.href.split('#')[0]);visit(undefined)}setRange([]);P(i);Q('');M('');C(c);R(p);J(0);revise(v=>v+1);window.scrollTo(0,0);setDrawer(false)}
+const [savingKey,setSavingKey]=state(false)
 async function save(k:Key){
  if(live){
+ setSavingKey(true)
  try{const out=await persist('license',{key:k});K(prev=>[out.key,...prev.filter(x=>x.id!==out.key.id)]);H(out.key);showSecret(out.secret||'');A('');M('授权详情');J(0)}
  catch(e){A((e as Error).message)}
+ finally{setSavingKey(false)}
  return
  }
- let list=[k,...keys.filter(x=>x.id!==k.id)];K(list);H(k);localStorage.setItem(storageKey('prism-demo'),JSON.stringify(list))}
+ let list=[k,...keys.filter(x=>x.id!==k.id)];K(list);H(k);localStorage.setItem(storageKey('prism-demo'),JSON.stringify(list));if(modal==='新增授权'){J(0);keyDetail(k)}}
 function keyDetail(k:Key){showSecret('');H(k);A('');M('授权详情')}
 const entries=page===4?people:tools
 const deleted=entries.filter(r=>r.type===page&&r.deleted)
@@ -134,6 +138,7 @@ async function commit(r:Entry){
 }
 modalOpen.current=!!modal
 const entryPage=page>=1&&page<=4
+const licenseModal=modal==='新增授权'||modal==='授权详情'
 const isPanel=modal===(mode==='详情'?labels[entry.type]+'详情':mode+labels[entry.type])
 const [operation,chooseStatus]=state<StatusAction>('发布')
 const [reason,setReason]=state(''),[savingStatus,setSavingStatus]=state(false)
@@ -169,7 +174,7 @@ function metrics(ls:typeof logs){return [ls.length,new Set(ls.map(x=>x.c+":"+x.t
 const totals=metrics(current),last=metrics(prev)
 const daily=Array.from({length:days},(_,i)=>{let a=days-1-i,m=metrics(current.filter(l=>l.a===a));return {label:date(now-a*day),v:m[0],tasks:m[1],m}})
 const rank=names.map((name,p)=>({p,name,count:current.filter(x=>x.p===p).length})).filter(r=>!tools[r.p].deleted).sort((a,b)=>b.count-a.count)
-const due=keys.filter(k=>!k.paused&&k.end>now&&k.end-now<=7*day)
+const due=keys.filter(k=>!k.paused&&k.end!==null&&k.end>now&&k.end-now<=7*day)
 const download=React.useRef<()=>void>(()=>{})
 const company=(c:number)=><button className="link" onClick={()=>detail(c)}>{clients[c]}</button>
 const nameCounts=new Map<string,number>()
@@ -191,7 +196,7 @@ const customers=clients.map((n,c)=>{
  const ls=current.filter(l=>l.c===c)
  return {n,c,count:ls.length,num:keys.filter(k=>k.c===c).length,tasks:metrics(ls)[1],time:ls[0]?.t||0,status:ls.length?'活跃':'无上报'}
 })
-const keyStatus=(k:Key)=>k.paused?'已暂停':k.end<now?'已到期':'正常'
+const keyStatus=(k:Key)=>k.paused?'已暂停':k.end!==null&&k.end<=now?'已到期':'正常'
 const masked=(k:Key)=>(live?'pk_••••':'demo_••••')+k.id.slice(-4)
 const analytics=page===7
 const [reportId,showReport]=state<number|null>(null)
@@ -261,16 +266,16 @@ return <div className={compact?'app small':'app'}>
  values={r=>[r.n,r.num,r.count,r.tasks,r.time,r.status]}
  cells={r=>[company(r.c),r.num,r.count,r.tasks,r.time?stamp(r.time):'—',badge(r.status),rowActions(people[r.c])]}/>}
 {page===5&&<PagedTable {...shared} heads="企业客户 授权密钥 套餐 到期日期 状态 操作" data={keys} identity={k=>k.id} initial={initialFilters}
- facets={{'企业客户':k=>clients[k.c],'套餐':k=>k.plan,'状态':keyStatus,'有效期':k=>k.end<now?'已到期':k.end-now<=7*day?'7 天内到期':'超过 7 天'}}
- values={k=>[clients[k.c],masked(k),k.plan,k.end,keyStatus(k)]}
- cells={k=>[company(k.c),masked(k),k.plan,new Date(k.end).toLocaleDateString(),badge(keyStatus(k)),<button className="blue" onClick={()=>keyDetail(k)}>管理</button>]}/>}
+ facets={{'企业客户':k=>clients[k.c],'套餐':k=>k.plan,'状态':keyStatus,'有效期':k=>k.end===null?'永久有效':k.end<=now?'已到期':k.end-now<=7*day?'7 天内到期':'超过 7 天'}}
+ values={k=>[clients[k.c],masked(k),k.plan,k.end??Number.MAX_SAFE_INTEGER,keyStatus(k)]}
+ cells={k=>[company(k.c),masked(k),k.plan,k.end===null?'永久有效':new Date(k.end).toLocaleDateString(),badge(keyStatus(k)),<button className="blue" onClick={()=>keyDetail(k)}>管理</button>]}/>}
 {page===6&&<PagedTable {...shared} heads="调用时间 企业客户 产品名称 类型 耗时 状态 操作" data={current} identity={l=>l.id||l.task+'-'+l.t+'-'+l.ms} initial={initialFilters}
  facets={{'企业客户':l=>clients[l.c],'产品名称':l=>productLabels[l.p],'类型':l=>types[kind[l.p]],'状态':l=>l.ok?'成功':'失败'}}
  values={l=>[l.t,clients[l.c],productLabels[l.p],types[kind[l.p]],l.ms,l.ok?'成功':'失败']}
  searchText={l=>'T'+l.task+' '+stamp(l.t)} onExport={writeLogs}
  cells={l=>[stamp(l.t),company(l.c),product(l.p),types[kind[l.p]],(l.ms/1000).toFixed(2)+' s',badge(l.ok?'成功':'失败'),<button className="blue" onClick={()=>{E(l);M('调用详情')}}>详情</button>]}/>}
 </div></div></article></main>
-<D.Root open={!!modal} onOpenChange={v=>{if(!v&&!savingStatus)M('')}}><D.Portal><D.Overlay className="overlay"/><D.Content aria-describedby={undefined} className={modal==='导入企业客户'?'dialog catalog importer':isPanel?'dialog catalog':'dialog'}><D.Title>{modal==='导入企业客户'?<><CloudUpload/><span>导入企业客户<small>上传客户表格，确认预览后导入</small></span></>:modal}</D.Title><D.Close className="close"><X size={19}/></D.Close>
+<D.Root open={!!modal} onOpenChange={v=>{if(!v&&!savingStatus&&!savingKey)M('')}}><D.Portal><D.Overlay className="overlay"/><D.Content aria-describedby={undefined} className={licenseModal?'dialog licenseGate':modal==='导入企业客户'?'dialog catalog importer':isPanel?'dialog catalog':'dialog'}>{licenseModal?<AgentGate current={modal==='授权详情'?selected:undefined} clients={options(clients)} customer={cust>=0&&people[cust]&&!people[cust].deleted?cust:people.findIndex(r=>!r.deleted)} name={selected?clients[selected.c]:''} live={live} secret={secret} masked={selected?masked(selected):''} notice={notice} saving={savingKey} save={save}/>:<GateFrame title={modal} disabled={savingStatus}>
 {modal==='更多操作'&&<><button className="row" onClick={search}>全局搜索</button><button className="row" onClick={()=>(A(''),M('新增授权'))}>新增授权</button><button className="row" onClick={exportData}>{page===6||page===7?'导出筛选结果':'导出近 '+days+' 天调用记录'}</button></>}
 {modal==='AI 运营简报'&&<><p>{live?'基于已上报的调用记录汇总':'本地演示 · 由模拟数据汇总'}</p><h3>近 {days} 天共有 {totals[2]} 家活跃客户</h3><p>完成 {totals[1]} 项业务任务，调用 {totals[0]} 次。{rank[0]?.count?rank[0].name+' 使用最多。':''}</p><button className="row" onClick={()=>M('到期提醒')}>未来 7 天有 {due.length} 份授权到期 <ChevronRight/></button></>}
 {modal&&account(modal)}
@@ -295,7 +300,7 @@ return <div className={compact?'app small':'app'}>
 {modal==='留存明细'&&<p>留存率为上期活跃且本期仍有调用的客户占上期活跃客户的比例。</p>}
 {modal==='跟进日程'&&<><p>本周演示日程</p>{Array.from({length:7},(_,i)=><React.Fragment key={i}>{[0,7].map((j)=>{let c=(i-new Date().getDay()+7)%7+j;return people[c]&&!people[c].deleted&&<button className="row" key={c} onClick={()=>detail(c)}>周{'日一二三四五六'[i]} {j?'10:30':'9:00'} <span>{clients[c]}</span></button>})}</React.Fragment>)}</>}
 {modal==='全局搜索'&&<><input autoFocus placeholder="输入客户、产品或页面名称" value={q} onChange={e=>Q(e.target.value)}/>{[pages,productLabels,clients].map((a,j)=>a.map((n,i)=>(j===0||!(j===1?tools:people)[i].deleted)&&n.toLowerCase().includes(q.toLowerCase())&&<button className="row" key={i} onClick={()=>j===0?go(i):j===1?edit(tools[i],'详情'):detail(i)}>{n}<ChevronRight size={15}/></button>))}</>}
-{modal==='到期提醒'&&(due.length?due.map(k=><button className="row" key={k.id} onClick={()=>keyDetail(k)}>{clients[k.c]}<span>{Math.ceil((k.end-now)/day)} 天后到期</span></button>):'未来七天没有授权到期')}
+{modal==='到期提醒'&&(due.length?due.map(k=><button className="row" key={k.id} onClick={()=>keyDetail(k)}>{clients[k.c]}<span>{Math.ceil((k.end!-now)/day)} 天后到期</span></button>):'未来七天没有授权到期')}
 {modal==='已删除'&&deleted.map(r=><button key={r.id} className="row" onClick={()=>edit(r,'恢复')}>{r.type===4?r.name:productLabels[r.id]}<span>恢复</span></button>)}
 {isPanel&&<EntryPanel switchType={type=>edit(empty(type,entry.id),'新增')} people={people} key={mode+entry.id} entry={entry} mode={mode} all={entry.type===4?people:tools} change={m=>edit(entry,m)} commit={commit} cancel={()=>M('')}
  keys={keys.filter(k=>k.c===entry.id).length} days={days} stats={metrics(current.filter(l=>entry.type===4?l.c===entry.id:l.p===entry.id))}
@@ -305,10 +310,9 @@ return <div className={compact?'app small':'app'}>
  }).filter(l=>l.count).sort((a,b)=>b.count-a.count)}
  history={()=>entry.type===4?go(6,entry.id):go(6,-1,entry.id)} licenses={()=>go(5,entry.id)}/>}
 {isPanel&&storageError&&<p role="alert">{storageError}</p>}
-{modal==='新增授权'&&!people.some(r=>!r.deleted)&&<p>请先新增或恢复企业客户。</p>}
-{modal==='新增授权'&&people.some(r=>!r.deleted)&&<form onSubmit={e=>{e.preventDefault();let f=new FormData(e.currentTarget),k={id:live?'':'demo_'+crypto.randomUUID(),c:Number(f.get('c')),end:Date.now()+Number(f.get('days'))*day,paused:false,plan:String(f.get('plan'))};save(k);if(!live){J(0);keyDetail(k)}}}>企业客户<select name="c" required defaultValue={cust>=0&&!people[cust].deleted?cust:people.findIndex(r=>!r.deleted)}>{options(clients)}</select>套餐<select name="plan"><option>体验版</option><option>专业版</option><option>旗舰版</option></select>有效天数<input type="number" name="days" min="1" max="3650" defaultValue="30" required/><button className="primary">{live?'生成密钥':'生成演示密钥'}</button>{live&&notice&&<p>{notice}</p>}</form>}
-{modal==='授权详情'&&<><h3>{clients[selected.c]} · {selected.plan}</h3><button className="row" onClick={async()=>{try{await navigator.clipboard.writeText(secret||selected.id);A('已复制')}catch{A('请手动复制')}}} disabled={live&&!secret} style={{wordBreak:"break-all",whiteSpace:"normal"}}>{live?secret||masked(selected):selected.id}<Copy size={15}/></button><p>{notice}</p>到期时间　{new Date(selected.end).toLocaleString()}<p>{live?(secret?'密钥仅显示一次，请立即复制。再到产品详情 → 客户授权中关联。':'授权变更即时生效。完整密钥仅在创建时显示。'):'仅保存于本机浏览器，不影响真实服务。'}</p>{live&&<details className="keyConnect"><summary>在线接入配置（MCP，可选）</summary><p>让 WorkBuddy 等客户端在线调用这把 Key 已授权的产品。只下载安装包时无需配置。</p><Connect secret={secret}/></details>}<footer><button onClick={()=>{save({...selected,paused:!selected.paused});A(selected.paused?'已恢复':'已暂停')}}>{selected.paused?'恢复授权':'暂停授权'}</button><button className="primary" onClick={()=>{save({...selected,end:Math.max(Date.now(),selected.end)+30*day});A('已续期 30 天')}}>续期 30 天</button></footer></>}
+
 {modal==='调用详情'&&<>{[['企业客户',clients[event.c]],['产品',names[event.p]],['调用时间',stamp(event.t)],['执行结果',event.ok?'成功':'失败'],['耗时',event.ms+' ms'],['版本',event.version||'—'],['任务编号','T'+event.task]].map(([s,v])=><div className="row" key={s}>{s}<strong>{v}</strong></div>)}<h3>同一业务任务</h3>{current.filter(l=>l.c===event.c&&l.task===event.task).map(l=><button key={l.t} className="row" onClick={()=>E(l)}>{names[l.p]} {stamp(l.t)}{badge(l.ok?'成功':'失败')}</button>)}</>}
+</GateFrame>}
 </D.Content></D.Portal></D.Root></div>}
 const root=createRoot(document.getElementById('root')!)
 if(live)root.render(<p style={{padding:32}}>正在读取棱镜 AI 数据…</p>)

@@ -47,7 +47,7 @@
 .shareDialog .shareChoice b{display:block;color:#141c2e;font-size:14px;font-weight:600}
 .shareChoice:hover{border-color:#a9b3c2}
 .shareChoice:has(:checked){border-color:#101727;box-shadow:inset 0 0 0 1px #101727}
-.shareDialog .shareChoice input,.sharePills input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.shareDialog .shareChoice input,.sharePills input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:inherit}
 .shareChoice:has(:focus-visible),.sharePills label:has(:focus-visible) span{outline:2px solid #6c8fd6;outline-offset:2px}
 .sharePills{display:flex;flex-wrap:wrap;gap:8px}
 .shareDialog .sharePills label{position:relative;cursor:pointer}

@@ -3,6 +3,8 @@ import { BadgeCheck, Bot, CalendarDays, Download, FolderArchive, Info, LockKeyho
 import History from './History.jsx'
 import Online from './Online.jsx'
 import Sculpture from './Sculpture.jsx'
+import Folder from './Folder.jsx'
+import CodeSlots from './CodeSlots.jsx'
 import { mark } from './mark.mjs'
 import { CopyButton } from './ui.jsx'
 
@@ -27,9 +29,9 @@ function ProductTitle({share}) {
     }}>
       <div className="infoSheet">
         <button type="button" aria-label="关闭详情" onClick={() => dialog.current.close()}><X /></button>
-        <h2 id="productName">{share.name}</h2>
-        <small>{share.label} · v{share.version}{share.updated > 0 && ` · ${date(share.updated)} 更新`}</small>
-        {paragraphs.map((line,i) => <p key={i}>{line}</p>)}
+        <div className="sheetHead"><Info size={25}/><div><h2 id="productName">{share.name}</h2>
+        <small>{share.label} · v{share.version}{share.updated > 0 && ` · ${date(share.updated)} 更新`}</small></div></div>
+        <div className="sheetText">{paragraphs.map((line,i) => <p key={i}>{line}</p>)}</div>
       </div>
     </dialog>
   </div>
@@ -77,6 +79,7 @@ const closed = {
 export default function Customer() {
   const [share, setShare] = useState(null), [failed, setFailed] = useState(null)
   const [typed, setTyped] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [codeStatus, setCodeStatus] = useState('idle')
   // Kept only in this tab, to fill in the configuration for using things online.
   const [secret, setSecret] = useState('')
   const [chosen, setChosen] = useState('')
@@ -87,16 +90,22 @@ export default function Customer() {
   useEffect(() => { load() }, [])
   useEffect(() => { if (note) { const t = setTimeout(() => setNote(''), 4000); return () => clearTimeout(t) } }, [note])
 
-  const submit = async e => {
-    e.preventDefault()
+  const submit = async (e, code) => {
+    e?.preventDefault()
     if (busy) return
-    if (!typed.trim()) return setError(`请粘贴${name}。`)
-    setBusy(true); setError('')
+    const secretValue = String(code ?? typed).trim()
+    if (!secretValue) return setError(`请粘贴${name}。`)
+    setBusy(true); setError(''); setCodeStatus('idle')
     try {
-      const s = await call('/open', { secret: typed })
-      if (s.mode === 'key') setSecret(typed.trim())
+      const s = await call('/open', { secret: secretValue })
+      if (s.mode === 'key') setSecret(secretValue)
+      setCodeStatus('success')
       setTyped(''); setShare(s); setTimeout(() => heading.current?.focus({ preventScroll: true }))
-    } catch (e) { setError(e.message); setTimeout(() => input.current?.select()) } finally { setBusy(false) }
+    } catch (e) {
+      setError(e.message)
+      if (share?.mode !== 'key') setCodeStatus('error')
+      else setTimeout(() => input.current?.select())
+    } finally { setBusy(false) }
   }
   // A stop, a pause or the last download shows up here first, so the page is read again after a refusal.
   const refused = e => { setNote(e.message); if (e.status) load() }
@@ -138,18 +147,21 @@ export default function Customer() {
           : shut ? <div className="granted"><h2>{closed[share.state][0]}</h2><p>{closed[share.state][1]}</p></div>
           : !open ? <form onSubmit={submit} noValidate>
             <div className="lockIcon"><LockKeyhole/></div><h2>领取{share.label}</h2><p>输入分享者提供的{name}，解锁后即可{share.mode==='key'?'查看可用的接入方式':'下载安装包'}。</p>
-            <label htmlFor="key">{name}</label>
-            <div className={'field' + (error ? ' bad' : '')}>
-              <input id="key" ref={input} value={typed} maxLength={200} onChange={e => { setTyped(e.target.value); setError('') }} placeholder={'输入'+name} type={share.mode==='key'?'password':'text'} autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!error} aria-describedby="hint" />
+            <label htmlFor={share.mode === 'key' ? 'key' : undefined}>{name}</label>
+            {share.mode === 'key' ? <div className={'field' + (error ? ' bad' : '')}>
+              <input id="key" ref={input} value={typed} maxLength={200} onChange={e => { setTyped(e.target.value); setError('') }} placeholder={'输入'+name} type="password" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!error} aria-describedby="hint" />
               <button disabled={busy}><LockOpen />解锁</button>
-            </div>
+            </div> : <div className="codeUnlock">
+              <CodeSlots length={8} value={typed} status={codeStatus} disabled={busy} autoFocus ariaLabel="提取码" slotSize={38} onChange={code => { setTyped(code); if (codeStatus === 'error' && !code) setCodeStatus('idle'); if (error) setError('') }} onComplete={code => submit(null, code)} />
+              <button type="submit" className="solid" disabled={busy || typed.length < 8}><LockOpen />解锁</button>
+            </div>}
             <p id="hint" className={error ? 'error' : ''} role={error ? 'alert' : undefined}>{error}</p>
           </form> : <div className="granted">
             <div className="status">
               <span className="statusIcon"><BadgeCheck /></span>
               <div>
                 <h2 ref={heading} tabIndex={-1}>{share.client ? `已授权给${share.client}` : '已解锁'}</h2>
-                <p><CalendarDays />{share.client ? `有效期至 ${date(share.ends)}` : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
+                <p><CalendarDays />{share.client ? share.ends === null ? "永久有效" : `有效期至 ${date(share.ends)}` : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
               </div>
             </div>
             {ways.length > 1 && <div className="ways" role="group" aria-label="使用方式">
@@ -168,14 +180,37 @@ export default function Customer() {
 
         {share && !shut && many && <section className="items">
           <h3>包含 {items.length} 项</h3>
-          <ul>{items.map((item, i) => <li key={item.id} style={{ '--c': spectrum[i % spectrum.length], '--i': i }}>
+          {items.length <= 6 ? <div className="packFolder">
+            <Folder
+              label={share.label}
+              theme="light"
+              color="#2f343c"
+              paperColor="#ffffff"
+              size={1.18}
+              layout="row"
+              intro={false}
+              draggable={false}
+              zoomOnClick={false}
+              items={items.map(item => ({
+                title: item.name,
+                content: <div className="packPage">
+                  <b>{item.name}</b>
+                  <span>{item.type}</span>
+                  <p>{open ? `v${item.version} · 点此下载` : '解锁后可下载'}</p>
+                  {!open && <LockKeyhole />}
+                </div>
+              }))}
+              onItemClick={(_, index) => { if (open && files && !spent && !busy) download(items[index]) }}
+            />
+            <p>{open && files ? '打开文件夹，点一项即可下载。' : '打开文件夹，查看这份组合包里的内容。'}</p>
+          </div> : <ul>{items.map((item, i) => <li key={item.id} style={{ '--c': spectrum[i % spectrum.length], '--i': i }}>
             <div className="row">
               <div><b>{item.name}</b><span>{item.type}</span>{item.text && <p>{item.text}</p>}</div>
               {!open ? <LockKeyhole className="lock" aria-label="未解锁" />
                 : files ? <button type="button" className="icon" disabled={spent || busy} aria-label={`下载${item.name}`} title={`下载 v${item.version}，${size(item.size)}`} onClick={() => download(item)}><Download /></button>
                 : !item.online && <span className="only">仅提供下载</span>}
             </div>
-          </li>)}</ul>
+          </li>)}</ul>}
         </section>}
         {files && <section className="how">
           <h3>怎么安装</h3>

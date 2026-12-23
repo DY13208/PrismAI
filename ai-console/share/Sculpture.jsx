@@ -34,6 +34,45 @@ function studio(renderer, colour) {
   return target
 }
 
+function crystalDust(geometry) {
+  const pos = geometry.attributes.position, nor = geometry.attributes.normal
+  const count = 860, spots = new Float32Array(count * 3), seeds = new Float32Array(count)
+  for (let i = 0; i < count; i++) {
+    const tri = Math.floor(Math.random() * (pos.count / 3)) * 3
+    let u = Math.random(), v = Math.random()
+    if (u + v > 1) { u = 1 - u; v = 1 - v }
+    const w = 1 - u - v
+    const inset = .14 + Math.random() * .28
+    for (let k = 0; k < 3; k++) {
+      const p = pos.getX(tri) * w + pos.getX(tri + 1) * u + pos.getX(tri + 2) * v
+      const q = k === 0 ? p : k === 1
+        ? pos.getY(tri) * w + pos.getY(tri + 1) * u + pos.getY(tri + 2) * v
+        : pos.getZ(tri) * w + pos.getZ(tri + 1) * u + pos.getZ(tri + 2) * v
+      const n = k === 0
+        ? nor.getX(tri) * w + nor.getX(tri + 1) * u + nor.getX(tri + 2) * v
+        : k === 1
+          ? nor.getY(tri) * w + nor.getY(tri + 1) * u + nor.getY(tri + 2) * v
+          : nor.getZ(tri) * w + nor.getZ(tri + 1) * u + nor.getZ(tri + 2) * v
+      spots[i * 3 + k] = q - n * inset
+    }
+    seeds[i] = Math.random()
+  }
+  const cloud = new THREE.BufferGeometry()
+  cloud.setAttribute('position', new THREE.BufferAttribute(spots, 3))
+  cloud.setAttribute('seed', new THREE.BufferAttribute(seeds, 1))
+    const spark = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), ink = spark.getContext('2d')
+  const glow = ink.createRadialGradient(32, 32, 0, 32, 32, 32)
+  glow.addColorStop(0, 'rgba(255,255,255,1)'); glow.addColorStop(.35, 'rgba(170,196,255,.85)'); glow.addColorStop(1, 'rgba(170,196,255,0)')
+  ink.fillStyle = glow; ink.fillRect(0, 0, 64, 64)
+  const map = new THREE.CanvasTexture(spark)
+  const material = new THREE.PointsMaterial({ map, color: '#d7e4ff', size: .07, transparent: true, opacity: .95, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, alphaTest: .02 })
+  const points = new THREE.Points(cloud, material)
+  points.renderOrder = 2
+  points.userData.map = map
+  points.userData.home = spots.slice()
+  return points
+}
+
 function mountRelief(box) {
   box.classList.add('flat')
   box.querySelector('svg')?.remove()
@@ -68,6 +107,9 @@ export default function Sculpture({ light }) {
     renderer.toneMapping = THREE.NeutralToneMapping
     box.append(renderer.domElement)
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .1, 60)
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xc5c9d2, 1.15))
+    const key = new THREE.DirectionalLight(0xffffff, 1.35); key.position.set(-3.2, 5.4, 7.2); scene.add(key)
+    const fill = new THREE.PointLight(0xdce7ff, 2.4, 8); fill.position.set(.2, .1, 1.4); scene.add(fill)
     const plain = studio(renderer, false), tinted = studio(renderer, true)
 
     const shapes = new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${mark}"/></svg>`).paths.flatMap(p => SVGLoader.createShapes(p))
@@ -86,10 +128,18 @@ export default function Sculpture({ light }) {
       flat.subVectors(p[1], p[0]).cross(p[2].sub(p[0])).normalize()
       if (Math.abs(flat.z) > .999) for (let k = 0; k < 3; k++) nor.setXYZ(i + k, 0, 0, Math.sign(flat.z))
     }
-    const glass = env => new THREE.MeshPhysicalMaterial({ color: '#8b8d97', metalness: 1, roughness: .24, clearcoat: 1, clearcoatRoughness: .04, envMap: env.texture })
+    const glass = env => new THREE.MeshPhysicalMaterial({ color: '#b7c2d4', metalness: 0, roughness: .12, transmission: 0, transparent: true, opacity: .76, clearcoat: 1, clearcoatRoughness: .05, envMap: env.texture, envMapIntensity: 1.85, depthWrite: true })
     const base = glass(plain), sheen = glass(tinted)
-    Object.assign(sheen, { transparent: true, opacity: 0, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
-    const body = new THREE.Group(); body.add(new THREE.Mesh(geometry, base), new THREE.Mesh(geometry, sheen)); scene.add(body)
+    Object.assign(sheen, { color: new THREE.Color('#9eb7ff'), transparent: true, opacity: 0, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+    const haze = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: '#8ea0c4', transparent: true, opacity: .16, depthWrite: false }))
+    haze.scale.setScalar(.9)
+    const body = new THREE.Group(); body.add(haze, new THREE.Mesh(geometry, base), new THREE.Mesh(geometry, sheen))
+    const dust = crystalDust(geometry)
+    body.add(dust)
+    const rim = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 28), new THREE.LineBasicMaterial({ color: '#5d6d88', transparent: true, opacity: .72, depthTest: false }))
+    rim.renderOrder = 3
+    body.add(rim)
+    scene.add(body)
 
     const sc = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), g = sc.getContext('2d')
     const fade = g.createRadialGradient(128, 128, 0, 128, 128, 128)
@@ -112,7 +162,21 @@ export default function Sculpture({ light }) {
       body.position.y = lift
       floor.rotation.z = body.rotation.y
       camera.position.set(0, .75 + pose.y * .15, 8.2); camera.lookAt(0, -.08, 0)
-      sheen.opacity = level.current; sheen.visible = level.current > .001
+      sheen.opacity = level.current * .55; sheen.visible = level.current > .001
+      rim.material.opacity = .55 + level.current * .25
+      rim.material.color.set(level.current > .2 ? '#6d86d8' : '#5d6d88')
+      dust.material.opacity = .82 + level.current * .14
+      dust.material.color.set(level.current > .2 ? '#c9d8ff' : '#eef3ff')
+      haze.material.opacity = .12 + level.current * .1
+      haze.material.color.set(level.current > .2 ? '#8eabff' : '#8ea0c4')
+      if (!still) {
+        const attr = dust.geometry.attributes.position, home = dust.userData.home
+        for (let i = 0; i < attr.count; i++) {
+          const seed = dust.geometry.attributes.seed.array[i]
+          attr.array[i * 3 + 1] = home[i * 3 + 1] + Math.sin(t / 900 + seed * 12) * .018
+        }
+        attr.needsUpdate = true
+      }
       renderer.render(scene, camera)
       if (!still && seen && !document.hidden) raf = requestAnimationFrame(draw)
     }
@@ -131,7 +195,7 @@ export default function Sculpture({ light }) {
     return () => {
       cancelAnimationFrame(raf); wake.current = null; ro.disconnect(); io.disconnect()
       removeEventListener('pointermove', move); document.removeEventListener('visibilitychange', run)
-      for (const x of [geometry, base, sheen, shadowMap, floor.geometry, floor.material, plain, tinted, renderer]) x.dispose()
+      for (const x of [geometry, base, sheen, haze.material, dust.geometry, dust.material, dust.userData.map, rim.geometry, rim.material, shadowMap, floor.geometry, floor.material, plain, tinted, renderer]) x.dispose()
       renderer.forceContextLoss(); renderer.domElement.remove()
     }
   }, [])

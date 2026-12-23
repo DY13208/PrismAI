@@ -1,25 +1,26 @@
 import {api,live} from './live'
 import {CopyText} from './RepoDialogs'
 import React,{useEffect,useRef,useState} from 'react'
+import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import {ExternalLink,Plus,Search,Share2,X} from 'lucide-react'
 import './shares.css'
 
-type Key={id:string;c:number;end:number;paused:boolean;plan:string}
+type Key={id:string;c:number;end:number|null;paused:boolean;plan:string}
 type Offer={id:number;type:string;name:string;grants:string[];online:boolean;active:string;versions:string[]}
 type Bundle={id:number;name:string;text:string;version:string;updated:number;items:[number,string][]}
-type Link={id:string;target:string;name:string;label:string;license:string|null;client?:string;note:string;uses:number;max:number|null;ends:number;state:string;ways:string[];missing:number;created:number}
+type Link={id:string;target:string;name:string;label:string;license:string|null;client?:string;note:string;uses:number;max:number|null;ends:number|null;state:string;ways:string[];missing:number;created:number}
 type Data={url:string;links:Link[];bundles:Bundle[];offers:Offer[];made?:{id?:string;code?:string}}
 type Act=(path:string,body:any)=>Promise<Data>
 export const BUNDLES=13,SHARES=14
 const states:Record<string,[string,string]>={open:['生效中','good'],used:['次数用完','warn'],expired:['已到期','warn'],paused:['授权已暂停','warn'],empty:['内容不可用','bad'],stopped:['已停用','plain']}
 const ways:Record<string,string>={online:'在线使用',download:'下载'}
-const date=(t:number)=>new Date(t).toLocaleDateString('zh-CN')
+const date=(t:number|null)=>t===null?'永久有效':new Date(t).toLocaleDateString('zh-CN')
 const State=({s}:{s:string})=><span className={'shareState '+states[s][1]}>{states[s][0]}</span>
 const Given=({label,text,big,copy}:{label:string;text:string;big?:boolean;copy:string})=><div className="shareGiven"><span>{label}</span><code className={big?'big':''}>{text}</code><CopyText text={text} label={copy}>复制</CopyText></div>
 
 function Modal({title,close,children}:{title:string;close:()=>void;children:React.ReactNode}){
- return <D.Root open onOpenChange={o=>!o&&close()}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog catalog shareDialog" aria-describedby={undefined}><D.Title>{title}</D.Title><D.Close className="close" aria-label="关闭"><X size={19}/></D.Close>{children}</D.Content></D.Portal></D.Root>
+ return <D.Root open onOpenChange={o=>!o&&close()}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog catalog shareDialog" aria-describedby={undefined}><GateFrame title={title} kind={title.includes('组合包')?title:'分享'}>{children}</GateFrame></D.Content></D.Portal></D.Root>
 }
 function Pick({name,value,set,options}:{name:string;value:any;set:(v:any)=>void;options:[any,string][]}){
  return <div className="sharePills" role="radiogroup" aria-label={name}>{options.map(([v,t])=><label key={t}><input type="radio" name={name} checked={value===v} onChange={()=>set(v)}/><span>{t}</span></label>)}</div>
@@ -38,7 +39,7 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
  const ids=target[0]==='b'?data.bundles.find(b=>'b'+b.id===target)?.items.map(i=>i[0])||[]:target?[Number(target.slice(1))]:[]
  const items=data.offers.filter(o=>ids.includes(o.id)),offline=items.filter(o=>!o.online),none=!!items.length&&offline.length===items.length,chosen=way.filter(w=>w!=='online'||!none)
  const key=mode==='key'?keys.find(k=>k.id===license):undefined,lacking=key?items.filter(o=>!o.grants.includes(key.id)):[]
- const usable=(k:Key)=>!k.paused&&k.end>Date.now()
+ const usable=(k:Key)=>!k.paused&&(k.end===null||k.end>Date.now())
  async function submit(e:React.FormEvent){
   e.preventDefault()
   if(!target)return warn('请选择要分享的内容。')
@@ -67,9 +68,9 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
  <Choice checked={mode==='code'} set={()=>{setMode('code');warn('')}} title="提取码" text="适合试用，不用先建客户"/>
  <Choice checked={mode==='key'} set={()=>{setMode('key');warn('')}} title="授权 key" text="适合正式客户，跟随授权有效期"/></div></fieldset>
  {mode==='key'?<><label>客户授权<select value={license} onChange={e=>{setLicense(e.target.value);warn('')}}><option value="">请选择</option>
- {keys.map(k=><option key={k.id} value={k.id} disabled={!usable(k)}>{clients[k.c]}，{k.plan}，末四位 {k.id.slice(-4)}{k.paused?'（已暂停）':k.end<=Date.now()?'（已到期）':''}</option>)}</select></label>
+ {keys.map(k=><option key={k.id} value={k.id} disabled={!usable(k)}>{clients[k.c]}，{k.plan}，末四位 {k.id.slice(-4)}{k.paused?'（已暂停）':k.end!==null&&k.end<=Date.now()?'（已到期）':''}</option>)}</select></label>
  {!keys.length&&<p className="shareTip">还没有客户授权。请先到「授权管理」新增。</p>}
- {key&&<p className="shareTip">授权到 {date(key.end)}。只有这个 key 能打开链接。{!!lacking.length&&<> 目前还没有{lacking.map(o=>'「'+o.name+'」').join('')}的权限，<b>创建时会一并开通</b>。</>}</p>}</>
+ {key&&<p className="shareTip">授权有效期：{date(key.end)}。只有这个 key 能打开链接。{!!lacking.length&&<> 目前还没有{lacking.map(o=>'「'+o.name+'」').join('')}的权限，<b>创建时会一并开通</b>。</>}</p>}</>
  :<><fieldset><legend>有效期</legend><Pick name="有效期" value={days} set={setDays} options={[[1,'1 天'],[7,'7 天'],[30,'30 天'],[90,'90 天']]}/></fieldset>
  <fieldset><legend>下载次数</legend><Pick name="下载次数" value={max} set={setMax} options={[[1,'1 次'],[5,'5 次'],[20,'20 次'],[null,'不限']]}/></fieldset></>}
  {mode==='code'?<p className="shareTip">提取码只能下载。要让客户在线使用，请选择授权 key。</p>

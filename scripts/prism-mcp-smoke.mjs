@@ -65,7 +65,7 @@ try{
  await product(1,1,'expert.analyst','分析师',{'.codebuddy-plugin/plugin.json':JSON.stringify({name:'analyst',agentName:'analyst',agents:['./agents/analyst.md']}),'agents/analyst.md':'你是分析师'},'.codebuddy-plugin/plugin.json')
  await product(2,3,'mcp.calc','计算',{'server.json':'{"name":"calc","version":"1.0.0"}'},'server.json')
  await product(3,2,'skill.secret','未授权技能',{'SKILL.md':'秘密'},'SKILL.md')
- const a=await change('license',{key:{id:'',c:0,plan:'专业版',end:Date.now()+86400000,paused:false}}),b=await change('license',{key:{id:'',c:1,plan:'专业版',end:Date.now()+86400000,paused:false}})
+ const a=await change('license',{key:{id:'',c:0,plan:'专业版',end:null,paused:false}}),b=await change('license',{key:{id:'',c:1,plan:'专业版',end:Date.now()+86400000,paused:false}})
  for(const id of [0,1,2])await change('dev',{id,action:'grants',grants:[a.key.id],text:'g'})
 
  // The service behind an MCP product: checked before it is saved, and its secret never comes back.
@@ -82,7 +82,7 @@ try{
  for(const key of ['pk_'+'x'.repeat(43),'']){const r=await fetch('http://127.0.0.1:18004/mcp',{method:'POST',headers:{authorization:'Bearer '+key,'content-type':'application/json'},body:'{}'});assert.equal(r.status,401)}
  const mine=await connect(a.secret),{tools}=await mine.listTools()
  assert.deepEqual(tools.map(t=>t.name).slice(0,3),['prism_list','prism_open','calc_add']);assert(tools.every(t=>t.name.length<=46));assert(tools[1].description.includes('订单日报')&&!tools[1].description.includes('未授权技能'))
- const list=said(await mine.callTool({name:'prism_list'}));assert(list.includes('skill.order')&&list.includes('expert.analyst')&&list.includes('calc_')&&!list.includes('secret'))
+ const list=said(await mine.callTool({name:'prism_list'}));assert.match(list,/永久有效/);assert(list.includes('skill.order')&&list.includes('expert.analyst')&&list.includes('calc_')&&!list.includes('secret'))
  const skill=said(await mine.callTool({name:'prism_open',arguments:{product:'skill.order'}}));assert(skill.includes('读取 references/a.md')&&skill.includes('- scripts/run.py')&&!skill.includes('规则甲'))
  assert.equal(said(await mine.callTool({name:'prism_open',arguments:{product:'order',path:'references/a.md'}})),'规则甲')
  assert(said(await mine.callTool({name:'prism_open',arguments:{product:'分析师'}})).includes('你是分析师'))

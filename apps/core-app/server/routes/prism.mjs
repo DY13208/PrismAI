@@ -57,7 +57,7 @@ export default defineApiRoutes(app=>{
  const b=await c.req.json()
  const row=await db('prism.licenses as l').join('prism.customers as c','c.id','l.customer').where('l.digest',sha(bearer.slice(7))).select('l.data as license','c.data as customer').first()
  const k=row?.license
- check(k&&!row.customer.deleted&&!k.paused&&k.end>Date.now(),'授权无效、暂停或已过期',403)
+ check(k&&!row.customer.deleted&&!k.paused&&(k.end===null||k.end>Date.now()),'授权无效、暂停或已过期',403)
  const product=await db('prism.products').whereRaw("lower(data->>'identifier')=lower(?)",[String(b.product)]).first()
  const r=product?.data,d=product?.dev
  check(r&&!r.deleted&&r.status!=='已停用'&&d.grants.includes(k.id)&&d.active,'产品未授权或未发布',403)
@@ -177,14 +177,14 @@ export default defineApiRoutes(app=>{
  event+=' '+b.rows.length
  }else if(b.op==='license'){
  const k=b.key
- check(Number.isInteger(k.c)&&Number.isSafeInteger(k.end)&&typeof k.paused==='boolean'&&['体验版','专业版','旗舰版'].includes(k.plan),'授权参数无效')
+ check(Number.isInteger(k.c)&&(k.end===null||Number.isSafeInteger(k.end))&&typeof k.paused==='boolean'&&['体验版','专业版','旗舰版'].includes(k.plan),'授权参数无效')
  const existing=k.id&&await tx('prism.licenses').where('id',k.id).first()
  if(existing){
  check(existing.customer===k.c,'授权客户不可更换')
  out.key={...existing.data,paused:k.paused,end:k.end}
  await tx('prism.licenses').where('id',k.id).update({data:out.key})
  }else{
- check(!k.id&&k.end>Date.now()&&k.end<=Date.now()+3650*86400000,'有效期不正确')
+ check(!k.id&&(k.end===null||(k.end>Date.now()&&k.end<=Date.now()+3650*86400000)),'有效期不正确')
  const customer=await tx('prism.customers').where('id',k.c).first()
  check(customer&&!customer.data.deleted,'客户不存在')
  const secret='pk_'+token()

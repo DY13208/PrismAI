@@ -52,7 +52,7 @@ export function createMcp(db,{versions,url}){
   const row=await db('prism.licenses as l').join('prism.customers as c','c.id','l.customer').where('l.digest',sha(secret)).select('l.data as license','c.data as customer').first()
   if(!row)return
   const k=row.license
-  return {...k,reason:row.customer.deleted||k.paused?'这份授权已暂停，请联系服务方。':k.end<=Date.now()?'这份授权已于 '+new Date(k.end).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+' 到期，请联系服务方续期。':''}
+  return {...k,reason:row.customer.deleted||k.paused?'这份授权已暂停，请联系服务方。':k.end!==null&&!(k.end>Date.now())?'这份授权已于 '+new Date(k.end).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+' 到期，请联系服务方续期。':''}
  }
  /** What the license may use now: released, checked and granted, by the same rules as downloads. */
  async function granted(k){
@@ -133,7 +133,7 @@ export function createMcp(db,{versions,url}){
   if(name==='prism_list'){
    const online=new Set((await services(list)).map(s=>s.p.id))
    const lines=list.map(p=>'- '+p.key+'｜'+labels[p.type]+'｜'+p.name+' v'+p.version+'\n  '+(p.text||'没有说明').replace(/\s+/g,' ').slice(0,300)+(p.type===3?'\n  '+(online.has(p.id)?'工具名以 '+toolName(p.key,'')+' 开头，直接调用。刚开通而看不到工具时，请重新连接棱镜。':'这个服务没有提供在线使用，请联系服务方。'):''))
-   return text((lines.length?'可以使用以下内容：\n\n'+lines.join('\n'):'这份授权还没有关联任何内容，请联系服务方。')+'\n\n授权到期时间：'+new Date(k.end).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}))
+   return text((lines.length?'可以使用以下内容：\n\n'+lines.join('\n'):'这份授权还没有关联任何内容，请联系服务方。')+'\n\n授权有效期：'+(k.end===null?'永久有效':new Date(k.end).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})))
   }
   if(name==='prism_open'){
    const want=String(args.product||'').trim().toLowerCase()
@@ -195,7 +195,7 @@ export function createMcp(db,{versions,url}){
    const t=open(c.req.param('ticket'))
    check(t?.kind==='file'&&t.until>Date.now(),'下载地址已失效，请重新获取',404)
    const row=await db('prism.licenses as l').join('prism.customers as c','c.id','l.customer').where('l.id',t.license).select('l.data as k','c.data as customer').first()
-   check(row&&!row.customer.deleted&&!row.k.paused&&row.k.end>Date.now(),'授权无效、暂停或已过期',403)
+   check(row&&!row.customer.deleted&&!row.k.paused&&(row.k.end===null||row.k.end>Date.now()),'授权无效、暂停或已过期',403)
    const p=(await granted(row.k)).find(p=>p.id===t.product&&p.hash===t.hash)
    const bytes=p&&(await files(p)).files.get(t.path)
    check(bytes,'文件不存在，或授权已变更',404)

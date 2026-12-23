@@ -28,7 +28,7 @@ function retention(start:number,width:number,plan?:string){
  const before=cohort(start+width),after=cohort(start)
  return before.size?Math.round([...before].filter(c=>after.has(c)).length/before.size*100):0
 }
-const due=licenses.filter(k=>!k.paused&&live[k.c]&&k.end>=Date.now()).sort((a,b)=>a.end-b.end)
+const due=licenses.filter(k=>!k.paused&&live[k.c]&&k.end!==null&&k.end>Date.now()).sort((a,b)=>a.end-b.end)
 const groups=online?Array.from({length:8},(_,i)=>['旗舰版','专业版','体验版'].map(plan=>retention((7-i)*7,7,plan))):[[24,65,47],[12,59,41],[33,70,55],[21,62,49],[39,72,57],[27,66,51],[36,74,61],[30,68,55]]
 const risk=clients.map((n,c)=>({n,c,days:logs.find(l=>l.c===c)?.a??60,count:logs.filter(l=>l.c===c&&l.a<30).length})).filter(r=>live[r.c]).sort((a,b)=>b.days-a.days||a.count-b.count).slice(0,5)
 return <div className="overview">
@@ -46,7 +46,7 @@ return <button className="block stat" key={n} onClick={()=>go([4,6,7][i])}><div 
 <Area dataKey="v" name="调用次数" stroke="#999" fill="url(#wash)" strokeWidth={1.4} activeDot={{fill:'#777',r:5}} isAnimationActive={false}/>
 </AreaChart></ResponsiveContainer></div></div>
  {online?<div className="block schedule"><div className="line">授权到期日程 <Info/></div>
- <div style={{marginTop:18,maxHeight:314,overflow:'auto'}}>{due.length?due.map(k=><button className="row" key={k.id} onClick={()=>go(5,k.c)}><span>{clients[k.c]} · {k.plan}</span><small>{new Date(k.end).toLocaleDateString()}</small></button>):<p>暂无生效中的授权</p>}</div><button className="moreDays" onClick={()=>go(5)}>授权管理 <ArrowRight size={13}/></button></div>:<div className="block schedule"><div className="week">{'日一二三四五六'.split('').map((w,i)=><button key={i} className={i===selected?'chosen':''} onClick={()=>set(i)}>周{w}<b>{new Date(+now+(i-today)*day).getDate()}</b></button>)}</div>
+ <div style={{marginTop:18,maxHeight:314,overflow:'auto'}}>{due.length?due.map(k=><button className="row" key={k.id} onClick={()=>go(5,k.c)}><span>{clients[k.c]} · {k.plan}</span><small>{new Date(k.end).toLocaleDateString()}</small></button>):<p>暂无待到期的授权</p>}</div><button className="moreDays" onClick={()=>go(5)}>授权管理 <ArrowRight size={13}/></button></div>:<div className="block schedule"><div className="week">{'日一二三四五六'.split('').map((w,i)=><button key={i} className={i===selected?'chosen':''} onClick={()=>set(i)}>周{w}<b>{new Date(+now+(i-today)*day).getDate()}</b></button>)}</div>
 <div className="slots">{Array.from({length:10},(_,i)=><div key={i}>{9+Math.floor(i/4)}:{['00','15','30','45'][i%4]}</div>)}
 {meetings.map((c,i)=>live[c]&&<div key={i} className={'meeting meet'+i}><b>{clients[c].slice(0,4)} · {i?'专家使用培训':'客户使用复盘'}</b><p>{i?'10:30 – 11:00':'9:00 – 9:45'}</p><div className="line">{avatar(i)}{avatar(i+1)}{!i&&<>{avatar(2)}<i className="portrait">+7</i></>}<button onClick={()=>detail(c)}>查看客户 <ChevronRight size={12}/></button></div></div>)}</div>
 <button className="moreDays" onClick={()=>open('跟进日程')}>查看日程 <ArrowRight size={13}/></button></div>}</div>

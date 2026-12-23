@@ -1,13 +1,19 @@
 import {api,gitOpen,gitShown,gitLocal} from './live'
 import React,{useEffect,useState} from 'react'
+import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import {Check,Copy,Search,UserPlus} from 'lucide-react'
 type Person={id:string;account:string;name:string}
 type Member=Person&{permission:string}
 const levels=[['','不添加'],['read','只读'],['write','可推送'],['admin','管理']]
 export function CopyText({text,label,children='复制'}:{text:string;label:string;children?:string}){
- const [done,mark]=useState(false)
- return <button type="button" aria-label={label} title={label} onClick={async()=>{try{await navigator.clipboard.writeText(text);mark(true);setTimeout(()=>mark(false),1600)}catch{window.prompt(label,text)}}}>{done?<Check size={14}/>:<Copy size={14}/>}{done?'已复制':children}</button>
+ const [done,mark]=useState(false),[manual,show]=useState(false)
+ return <><button type="button" aria-label={label} title={label} onClick={async()=>{try{await navigator.clipboard.writeText(text);mark(true);setTimeout(()=>mark(false),1600)}catch{show(true)}}}>{done?<Check size={14}/>:<Copy size={14}/>}{done?'已复制':children}</button>
+ <D.Root open={manual} onOpenChange={show}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}>
+ <GateFrame title={label} kind="复制"><p>浏览器无法自动复制，请手动复制以下内容。</p>
+ <textarea aria-label="待复制内容" readOnly value={text} autoFocus onFocus={e=>e.currentTarget.select()} rows={5} style={{width:'100%',resize:'vertical',padding:10,border:'1px solid #dedee1'}}/>
+ <footer><D.Close className="primary">完成</D.Close></footer></GateFrame>
+ </D.Content></D.Portal></D.Root></>
 }
 /** Everyone with an account of the platform, each with a permission; those already chosen come first. */
 function People({value,chosen=[],change,busy}:{value:Record<string,string>;chosen?:Person[];change:(p:Person,level:string)=>void;busy:boolean}){
@@ -39,7 +45,7 @@ export function CreateRepo({open,close,created}:{open:boolean;close:()=>void;cre
  }
  const clone=made?'git clone '+gitShown(made.url)+'.git':''
  return <D.Root open={open} onOpenChange={o=>!o&&!busy&&close()}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog catalog repoDialog" aria-describedby={undefined}>
- <D.Title>{made?'仓库已创建':'新建仓库'}</D.Title>
+ <GateFrame title={made?'仓库已创建':'新建仓库'} disabled={busy}>
  {made?<><p>已按模板放好目录、开发规则和检查脚本，并开启自动同步。把下面的命令发给开发人员：</p>
  <div className="cloneLine"><code>{clone}</code><CopyText text={clone} label="复制克隆命令"/></div>
  {!!made.failed.length&&<div role="alert" className="repoFailed">以下人员没有添加成功，可在仓库的「成员」中重试：{made.failed.map(f=><div key={f}>{f}</div>)}</div>}
@@ -53,7 +59,7 @@ export function CreateRepo({open,close,created}:{open:boolean;close:()=>void;cre
  <People value={Object.fromEntries(Object.values(people).map(p=>[p.id,p.permission]))} busy={busy} change={(p,permission)=>pick({...people,[p.id]:{...p,permission}})}/>
  {error&&<p role="alert" className="dangerText">{error}</p>}
  <footer><a href={gitOpen('/prism/template')} target="_blank" rel="noopener noreferrer">查看模板库</a><button type="button" disabled={busy} onClick={close}>取消</button><button className="primary" disabled={busy||!name||bad}>{busy?'创建中':'创建仓库'}</button></footer></form>}
- </D.Content></D.Portal></D.Root>
+ </GateFrame></D.Content></D.Portal></D.Root>
 }
 export function Members({repo,close}:{repo:{id:number;url:string}|null;close:()=>void}){
  const [people,set]=useState<Member[]|null>(null),[busy,wait]=useState(false),[error,warn]=useState('')
@@ -67,8 +73,8 @@ export function Members({repo,close}:{repo:{id:number;url:string}|null;close:()=
   }catch(e){warn((e as Error).message)}finally{wait(false)}
  }
  return <D.Root open={!!repo} onOpenChange={o=>!o&&close()}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog catalog repoDialog" aria-describedby={undefined}>
- <D.Title>仓库成员</D.Title><p>{repo&&new URL(repo.url).pathname.slice(1)} · 修改后立即生效</p>
+ <GateFrame title="仓库成员"><p>{repo&&new URL(repo.url).pathname.slice(1)} · 修改后立即生效</p>
  {people?<People key={repo?.id} value={Object.fromEntries(people.map(m=>[m.id,m.permission]))} chosen={people} busy={busy} change={change}/>:!error&&<p>正在读取…</p>}
  {error&&<p role="alert" className="dangerText">{error}</p>}
- <footer><button className="primary" onClick={close}>完成</button></footer></D.Content></D.Portal></D.Root>
+ <footer><button className="primary" onClick={close}>完成</button></footer></GateFrame></D.Content></D.Portal></D.Root>
 }

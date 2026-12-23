@@ -4,6 +4,7 @@ import {downloadFile} from './Packages'
 import {CopyText,CreateRepo,Members} from './RepoDialogs'
 import {labels,type Entry} from './Catalog'
 import React,{useEffect,useState} from 'react'
+import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import {ArrowUpRight,ChevronDown,Download,FolderGit2,Plus,RefreshCw,Trash2,Users} from 'lucide-react'
 import './sync.css'
@@ -81,8 +82,8 @@ mcp/      每个文件夹一个 MCP`}</pre></form>}
  </div>})}
  <CreateRepo open={making} close={()=>make(false)} created={show}/>
  <Members repo={team} close={()=>manage(null)}/>
- <D.Root open={!!gone} onOpenChange={o=>!o&&drop(null)}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}><D.Title>停止同步这个仓库？</D.Title>
+ <D.Root open={!!gone} onOpenChange={o=>!o&&drop(null)}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}><GateFrame title="停止同步这个仓库？">
  <p>{gone&&new URL(gone.url).pathname.slice(1)} 之后的提交不再读取，已经同步的产品和版本都会保留。</p>
- <footer><D.Close>取消</D.Close><button className="primary" onClick={()=>{const id=gone!.id;drop(null);act(id,{op:'remove',id})}}>停止同步</button></footer></D.Content></D.Portal></D.Root>
+ <footer><D.Close>取消</D.Close><button className="primary" onClick={()=>{const id=gone!.id;drop(null);act(id,{op:'remove',id})}}>停止同步</button></footer></GateFrame></D.Content></D.Portal></D.Root>
  </section>
 }

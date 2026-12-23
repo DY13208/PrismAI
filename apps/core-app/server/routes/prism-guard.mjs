@@ -72,7 +72,7 @@ export function mountGuard(router,api,guarded,db,versions){
    db('prism.products').where({id}).first()
   ])
   const k=customer?.license,r=row?.data,d=row?.dev
-  if(!k||customer.profile.deleted||k.paused||!(k.end>Date.now())||!r||r.identifier!==product||r.deleted||
+  if(!k||customer.profile.deleted||k.paused||(k.end!==null&&!(k.end>Date.now()))||!r||r.identifier!==product||r.deleted||
    r.status==='已停用'||!d?.active||!d.grants.includes(license)||compareVersions(version,d.active)>0||
    d.tests[version]?.result!=='通过'||d.tests[version].source!==hash||
    !versions(r).some(v=>v.version===version&&v.pack?.hash===hash))return deny()

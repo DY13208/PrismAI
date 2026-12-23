@@ -98,7 +98,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   // A service may have been disconnected since the link was made.
   const ways=link.data.ways.filter(w=>w!=='online'||items.some(i=>i.online))
   const ends=key?key.license.end:+link.ends,left=link.max===null?null:Math.max(0,link.max-link.uses)
-  const state=link.stopped?'stopped':key&&(key.license.paused||key.customer.deleted)?'paused':ends<=Date.now()?'expired':!items.length||!ways.length?'empty':left===0?'used':'open'
+  const state=link.stopped?'stopped':key&&(key.license.paused||key.customer.deleted)?'paused':ends!==null&&!(ends>Date.now())?'expired':!items.length||!ways.length?'empty':left===0?'used':'open'
   return {...c,items,ways,key,ends,left,state}
  }
  async function find(id){
@@ -176,7 +176,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
     miss()
     check(false,s.key?isKey?'这个 key 不能打开此链接，请使用发送方为你开通的 key。':'授权 key 以 pk_ 开头，请检查是否复制完整。':isKey?'这个链接要用提取码打开，不能用授权 key。':'提取码不正确，请检查是否复制完整。',403)
    }
-   const pass=token(),expires=new Date(Math.min(s.ends,Date.now()+30*day))
+   const pass=token(),expires=new Date(Math.min(s.ends??Infinity,Date.now()+30*day))
    await db('prism.passes').where('expires','<',db.fn.now()).del()
    await db('prism.passes').insert({digest:sha(pass),link:link.id,kind:'visit',expires})
    setCookie(c,'prism_share',pass,{path:'/s/'+link.id,httpOnly:true,sameSite:'Strict',secure:shareUrl.startsWith('https'),expires})
@@ -262,7 +262,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    if(b.mode==='key'){
     const k=await tx('prism.licenses as l').join('prism.customers as c','c.id','l.customer').where('l.id',String(b.license||'')).select('l.data as license','c.data as customer').first()
     check(k,'请选择客户授权')
-    check(!k.license.paused&&k.license.end>Date.now()&&!k.customer.deleted,'这个授权已暂停或到期，请先恢复')
+    check(!k.license.paused&&(k.license.end===null||k.license.end>Date.now())&&!k.customer.deleted,'这个授权已暂停或到期，请先恢复')
     who=k.customer.name
     row.license=k.license.id
     await grant(tx,row.license,c.items,c.name)

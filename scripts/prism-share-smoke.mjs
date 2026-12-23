@@ -86,7 +86,7 @@ try{
  await add(2,3,'MCP 丙',[['1.0.0',true]],'1.0.0')
  await add(3,2,'草稿丁',[['1.0.0',true]],undefined)
  const people=[0,1].map(id=>({id,data:{id,type:4,name:'客户'+id}}));await db(s+'.customers').insert(people)
- const keys=['a','b'].map((x,i)=>({id:'lic_'+x.repeat(12)+'key'+i,secret:'pk_'+x.repeat(43),customer:i,end:Date.now()+9e7}))
+ const keys=['a','b'].map((x,i)=>({id:'lic_'+x.repeat(12)+'key'+i,secret:'pk_'+x.repeat(43),customer:i,end:i?Date.now()+9e7:null}))
  await db(s+'.licenses').insert(keys.map(k=>({id:k.id,customer:k.customer,digest:sha(k.secret),data:{id:k.id,c:k.customer,plan:'专业版',paused:false,end:k.end}})))
  const license=(i,more)=>db(s+'.licenses').where({id:keys[i].id}).update({data:{id:keys[i].id,c:i,plan:'专业版',paused:false,end:keys[i].end,...more}})
 
@@ -147,7 +147,7 @@ try{
  assert.equal((await admin('state')).revision,revision+1,'pages with older grants must read again')
  const c=visitor()
  await c(link+'/open',{secret:keys[1].secret},403);await c(link+'/open',{secret:code},403)
- v=await c(link+'/open',{secret:keys[0].secret});assert.equal(v.client,'客户0');assert.equal(v.left,null)
+ v=await c(link+'/open',{secret:keys[0].secret});assert.equal(v.client,'客户0');assert.equal(v.ends,null);assert.equal(v.left,null)
  assert.deepEqual(v.ways,['online','download']);assert.equal(v.address,'http://127.0.0.1:13004/mcp');assert.deepEqual(v.items.map(i=>i.online),[true,true,false])
  await c(link+'/ticket',{item:9},404)
  // The same key works at the address the page gives.

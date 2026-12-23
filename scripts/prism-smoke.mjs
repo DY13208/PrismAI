@@ -99,7 +99,14 @@ try{
  await call('verify',req,secret,403)
  await change('license',{key:{...key,end:Date.now()-1}})
  await call('verify',req,secret,403)
- await change('license',{key})
+ const permanent=(await change('license',{key:{...key,end:null}})).key
+ assert.equal(permanent.end,null)
+ assert.equal((await call('verify',req,secret)).expires,null)
+ await call('guard/check',{ticket:proof.ticket},secret)
+ await change('license',{key:{...permanent,paused:true}})
+ await call('verify',req,secret,403)
+ await call('guard/check',{ticket:proof.ticket},secret,403)
+ await change('license',{key:permanent})
  await call('verify',req,secret)
  if(type===3){
  const linked=await change('product',{id:3,row:{type,id:3,identifier:s+'link',name:s,version:'1.0.0',repo:{...product.mirror,commit:'',ref:'main'},status:'草稿'}})

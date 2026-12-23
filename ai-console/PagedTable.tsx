@@ -81,6 +81,7 @@ export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,se
  }
  function exportAll(){
    const lines=[available.filter(c=>!hidden.includes(c)).join('\t'),...data.map(r=>r.vals.map((v,i)=>{
+    if(columns[i]==='到期日期'&&v===Number.MAX_SAFE_INTEGER)return '永久有效'
     if(columns[i]==='最近调用'||columns[i]==='到期日期'||columns[i]==='调用时间')return v?new Date(+v).toLocaleString():'—'
     if(columns[i]==='耗时')return v+' ms'
     if(columns[i]==='成功率')return v+'%'
