@@ -37,8 +37,8 @@ services:
       APP_PUBLIC_ORIGIN: http://${PUBLIC_HOST:-127.0.0.1}:13000
       DB_PASSWORD: ${STUDIO_DB_PASSWORD:?missing STUDIO_DB_PASSWORD}
       SECRETS_KEYS: 1:${STUDIO_SECRET_KEY:?missing STUDIO_SECRET_KEY}
-      INITIAL_ADMIN_USERNAME: nocobase
-      INITIAL_ADMIN_EMAIL: admin@studio.local
+      INITIAL_ADMIN_USERNAME: ${STUDIO_ADMIN_USERNAME:-nocobase}
+      INITIAL_ADMIN_EMAIL: ${STUDIO_ADMIN_EMAIL:-admin@studio.local}
       INITIAL_ADMIN_PASSWORD: ${STUDIO_PASSWORD:?missing STUDIO_PASSWORD}
     volumes:
       - studio:/app/storage
@@ -79,8 +79,8 @@ services:
       APP_PUBLIC_ORIGIN: http://${PUBLIC_HOST:-127.0.0.1}:13001
       DB_PASSWORD: ${CORE_DB_PASSWORD:?missing CORE_DB_PASSWORD}
       SECRETS_KEYS: 1:${CORE_SECRET_KEY:?missing CORE_SECRET_KEY}
-      INITIAL_ADMIN_USERNAME: nocobase
-      INITIAL_ADMIN_EMAIL: admin@core.local
+      INITIAL_ADMIN_USERNAME: ${CORE_ADMIN_USERNAME:-nocobase}
+      INITIAL_ADMIN_EMAIL: ${CORE_ADMIN_EMAIL:-admin@core.local}
       INITIAL_ADMIN_PASSWORD: ${CORE_PASSWORD:?missing CORE_PASSWORD}
       # The MinIO disk in core.base.yml names no credentials, so the S3 client reads these.
       AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-nbminio}
@@ -219,6 +219,8 @@ services:
     command: [node, /login.mjs]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:-127.0.0.1}
+      CORE_ADMIN_EMAIL: ${CORE_ADMIN_EMAIL:-admin@core.local}
+      STUDIO_ADMIN_EMAIL: ${STUDIO_ADMIN_EMAIL:-admin@studio.local}
     volumes: ["./gateway/login.mjs:/login.mjs:ro"]
     secrets: [studio_password]
     healthcheck:

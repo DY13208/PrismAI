@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 const password=readFileSync('/run/secrets/studio_password','utf8').trim();
 // The two administrators the portal links, by the addresses compose.yml creates them with.
-const coreAdmin='admin@core.local', studioAdmin='admin@studio.local';
+const coreAdmin=process.env.CORE_ADMIN_EMAIL||'admin@core.local', studioAdmin=process.env.STUDIO_ADMIN_EMAIL||'admin@studio.local';
 if(!password)throw Error('Missing STUDIO_PASSWORD');
 const sessions=new Map();
 // Core and Studio only accept writes whose Origin is their own APP_PUBLIC_ORIGIN, which uses this host.
