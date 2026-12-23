@@ -2,8 +2,21 @@ import {getCookie,setCookie} from 'hono/cookie'
 import {randomInt} from 'node:crypto'
 import page,{policy} from './prism-share-page.mjs'
 import {check,get,sha,token} from './prism-storage.mjs'
-import {compareVersions,pack,unpack} from './prism-zip.mjs'
+import {compareVersions,pack,unpack,pathsOf,changes} from './prism-zip.mjs'
+import {protectedFiles,packageBytes} from './prism-guard.mjs'
 
+const inventories=new Map()
+function inventory(hash){
+ if(!inventories.has(hash)){
+  if(inventories.size>=64)inventories.delete(inventories.keys().next().value)
+  const job=get(hash).then(bytes=>unpack(bytes)).then(files=>{
+   const paths=pathsOf(files.map(f=>f.path))
+   return new Map(files.filter(f=>paths.has(f.path)).map(f=>[paths.get(f.path),sha(f.content)]))
+  }).catch(e=>{inventories.delete(hash);throw e})
+  inventories.set(hash,job)
+ }
+ return inventories.get(hash)
+}
 const home='http://127.0.0.1:13004'
 /** Where customers open links: SHARE_URL, which is the only address that needs to be reachable from outside. */
 export const shareUrl=(()=>{
@@ -62,7 +75,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  }
  function item(row,want){
   const v=row&&offered(row).find(v=>v.version===(want||row.dev.active))
-  return v&&{id:row.id,identifier:row.data.identifier,type:row.data.type,name:row.data.name,text:row.data.description||'',version:v.version,hash:v.pack.hash,size:v.pack.size||0,updated:v.saved||0,grants:row.dev.grants}
+  return v&&{id:row.id,identifier:row.data.identifier,type:row.data.type,name:row.data.name,text:row.data.description||'',version:v.version,hash:v.pack.hash,entryPath:v.pack.path,size:v.pack.size||0,updated:v.saved||0,grants:row.dev.grants}
  }
  async function content(target,tx=db){
   const [,kind,id]=/^([pb])(\d{1,9})$/.exec(target)||[]
@@ -109,10 +122,10 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  async function archive(link,s,only){
   const list=s.items.filter(i=>only===null||i.id===only)
   check(list.length,'内容不存在',404)
-  if(list.length===1)return {name:list[0].name,version:list[0].version,bytes:await get(list[0].hash)}
+  if(list.length===1)return {name:list[0].name,version:list[0].version,bytes:link.license?await packageBytes(list[0],link.license,shareUrl):await get(list[0].hash)}
   const files=[]
   for(const i of list){
-   const got=(await unpack(await get(i.hash))).filter(f=>!f.path.startsWith('__MACOSX/')),root=got[0].path.split('/')[0]+'/'
+   const got=link.license?await protectedFiles(i,link.license,shareUrl):(await unpack(await get(i.hash))).filter(f=>!f.path.startsWith('__MACOSX/')),root=got[0].path.split('/')[0]+'/'
    const strip=got.every(f=>f.path.startsWith(root))?root.length:0
    const folder=folders[i.type]+'/'+i.identifier.replace(/^(expert|skill|mcp)\./i,'')+'/'
    files.push(...got.map(f=>({path:folder+f.path.slice(strip),content:f.content})))
@@ -134,6 +147,24 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   router.get(at+'/state',c=>guarded(c,async()=>{
    const link=await find(c.req.param('id')),s=await resolve(link)
    return c.json(view(link,s,usable(s)&&await entered(c,link)))
+  }))
+  router.get(at+'/history/:item',c=>guarded(c,async()=>{
+   const link=await find(c.req.param('id')),s=await resolve(link)
+   const selected=s.items.find(i=>String(i.id)===c.req.param('item'))
+   check(usable(s)&&selected,'版本不可用',404)
+   const row=await db('prism.products').where({id:selected.id}).first()
+   const list=offered(row).filter(v=>v.version===selected.version||
+    (compareVersions(v.version,selected.version)<0&&(row.dev.releases?.[v.version]||v.status==='已发布')))
+   check(list[0]?.pack.hash===selected.hash,'版本已调整，请刷新',409)
+   const from=c.req.query('from'),to=c.req.query('to')
+   if(!from&&!to)return c.json(list.map(v=>({version:v.version,date:row.dev.releases?.[v.version]?.date||v.saved,files:v.pack.files,size:v.pack.size})))
+   check(await entered(c,link),'请先解锁再对比版本',401)
+   const pair=[from,to].map(n=>list.find(v=>v.version===n))
+   check(from!==to&&pair.every(Boolean),'版本不在分享范围内',404)
+   const [before,after]=await Promise.all(pair.map(v=>inventory(v.pack.hash)))
+   const counts=[0,0,0,0]
+   for(const f of changes(before,after))counts[f.kind]++
+   return c.json({counts})
   }))
   router.post(at+'/open',c=>guarded(c,async()=>{
    const link=await find(c.req.param('id'))
@@ -207,7 +238,9 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    out.push({id:l.id,target:l.target,name:s.name,label:s.label,license:l.license,client:s.key?.customer.name,note:l.data.note||'',uses:l.uses,max:l.max,ends:s.ends,state:s.state,ways:l.data.ways,missing:s.total-s.items.length,created:+l.created})
   }
   const rows=await db('prism.products').orderBy('id'),running=await served(db)
-  const offers=rows.map(r=>({id:r.id,type:labels[r.data.type],name:r.data.name,grants:r.dev.grants,online:r.data.type!==3||running.has(r.id),versions:offered(r).map(v=>v.version)})).filter(o=>o.versions.length)
+  const counts=new Map()
+  for(const {data} of rows)counts.set(data.name,(counts.get(data.name)||0)+1)
+  const offers=rows.map(r=>({id:r.id,type:labels[r.data.type],name:counts.get(r.data.name)>1?r.data.name+' · '+r.data.identifier:r.data.name,grants:r.dev.grants,online:r.data.type!==3||running.has(r.id),versions:offered(r).map(v=>v.version)})).filter(o=>o.versions.length)
   const bundles=(await db('prism.bundles').orderBy('id')).map(b=>({id:b.id,updated:+b.updated,...b.data}))
   return {url:shareUrl,links:out,bundles,offers}
  }

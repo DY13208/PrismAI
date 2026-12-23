@@ -32,13 +32,59 @@ try{
   await tap('确认新增',d);await d.waitFor({state:'hidden'});await p.getByText(want[0]).first().waitFor()
   console.log('ok',add)
  }
- // A Chinese skill name is accepted; its identifier cannot be derived, so the user has to type one.
+ // A Chinese skill gets a default identifier even with a Chinese filename.
  await tap('Skills 技能',p.locator('aside'));await tap('新增技能')
  await choose('费用报销单.zip',await pack({'费用报销单/SKILL.md':'---\nname: Bad Name\ndescription: x\n---\n# x'}))
  await d.getByRole('alert').first().waitFor()
  await choose('费用报销单.zip',{'费用报销单/SKILL.md':'---\nname: 费用报销单\ndescription: 把发票整理成报销单。\n---\n# 报销','费用报销单/scripts/a.py':'1'})
- await d.locator('.found').waitFor();assert((await d.locator('.found').innerText()).includes('需要填写'))
- await tap('修改',d);await d.locator('fieldset input').nth(1).fill('skill.expense-report')
+ await d.locator('.found').waitFor();const firstId=(await d.locator('.found').innerText()).match(/skill\.[a-z0-9-]+/)[0]
+ await tap('所属客户',d);const picks=p.getByRole('checkbox');await picks.nth(0).click();await picks.nth(1).click();await p.getByText('完成 · 已选 2 家').click()
  await tap('确认新增',d);await d.waitFor({state:'hidden'});await p.getByText('费用报销单').first().waitFor()
  console.log('ok 中文技能名')
+ const row=p.locator('tr').filter({hasText:firstId}).first()
+ const clients=await row.locator('.catalogClients').innerText()
+ assert.equal(clients.split('、').length,2)
+ await row.getByLabel('更多行操作').click();await tap('编辑')
+ assert.equal(await d.getByLabel('所属客户').innerText(),clients)
+ await tap('取消',d)
+ const duplicate=async suffix=>{
+  await tap('新增技能')
+  await choose('费用报销单.zip',{'SKILL.md':'---\nname: 费用报销单\ndescription: 报销申请\n---\n# 报销'})
+  await d.locator('.found').waitFor()
+  assert((await d.locator('.found').innerText()).includes(firstId+suffix))
+  await tap('确认新增',d);await d.waitFor({state:'hidden'})
+ }
+ await duplicate('-2')
+ await p.locator('tr').filter({hasText:firstId+'-2'}).getByLabel('更多行操作').click();await tap('删除');await tap('确认删除',d);await d.waitFor({state:'hidden'})
+ await duplicate('-3')
+ await tap('筛选所属客户')
+ await p.getByRole('menuitemcheckbox').filter({hasText:clients.split('、')[1]}).click()
+ await p.keyboard.press('Escape')
+ assert.equal(await p.locator('tr').filter({hasText:firstId}).count(),1)
+ await row.getByLabel('更多行操作').click();await tap('编辑');await tap('所属客户',d)
+ await p.getByRole('checkbox').nth(1).click();await p.getByText('完成 · 已选 1 家').click()
+ await tap('保存修改',d);await d.waitFor({state:'hidden'})
+ await p.locator('tr').filter({hasText:firstId+'-3'}).waitFor()
+ assert.equal(await p.locator('tr').filter({hasText:firstId}).last().locator('.catalogClients').innerText(),clients.split('、')[0])
+ await tap('AI 专家',p.locator('aside'));await tap('新增AI 专家')
+ await choose('报销.zip',{'README.md':'# 其他说明','资料/SKILL.md':'---\nname: 费用报销单\ndescription: 报销申请\nmetadata:\n  version: 1.2\n---\n# 报销'})
+ await d.locator('.found').waitFor()
+ for(const v of ['费用报销单','报销申请','expert.','1.2','资料/SKILL.md'])assert((await d.locator('.found').innerText()).includes(v),v)
+ await tap('确认新增',d);await d.waitFor({state:'hidden'})
+ console.log('ok assignments, duplicate names and deleted entries, skill as expert')
+ const kinds=['','AI 专家','技能','MCP 服务']
+ const filesByType=[{}, {'AGENT.md':'# Expert demo'},{'SKILL.md':'---\nname: switch-skill\ndescription: 示例\n---\n# 测试'},{'server.json':'{"name":"switch-mcp","version":"1.0.0"}'}]
+ for(const [from,to] of [[1,2],[2,3],[3,1],[2,1],[3,2],[1,3]]){
+  await tap(from===2?'Skills 技能':kinds[from],p.locator('aside'));await tap('新增'+kinds[from])
+  await tap('所属客户',d);await p.getByRole('checkbox').first().click();await p.getByText('完成 · 已选 1 家').click()
+  const selected=await d.getByLabel('所属客户').innerText()
+  await choose('demo.zip',filesByType[to])
+  await tap('切换为'+kinds[to],d)
+  await d.locator('.found').waitFor()
+  assert((await d.locator('.found').innerText()).includes(['','expert.','skill.','mcp.'][to]))
+  assert.equal(await d.getByLabel('所属客户').innerText(),selected)
+  await tap('确认新增',d);await d.waitFor({state:'hidden'})
+  await p.locator('main h1').getByText(to===2?'Skills 技能':kinds[to],{exact:true}).waitFor()
+  console.log('switch',from,to)
+ }
 }finally{await b.close()}

@@ -75,7 +75,7 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
  {mode==='code'?<p className="shareTip">提取码只能下载。要让客户在线使用，请选择授权 key。</p>
  :<fieldset><legend>客户怎么使用</legend><div className="shareChoices">
  <Choice type="checkbox" checked={chosen.includes('online')} disabled={none} set={()=>{warn('');setWay(way.includes('online')?way.filter(w=>w!=='online'):[...way,'online'])}} title="在线使用" text="填一次配置就能用，暂停 key 后立即失效"/>
- <Choice type="checkbox" checked={chosen.includes('download')} set={()=>{warn('');setWay(way.includes('download')?way.filter(w=>w!=='download'):[...way,'download'])}} title="下载" text="客户拿到文件自己安装，暂停 key 后已装的仍能用"/></div>
+ <Choice type="checkbox" checked={chosen.includes('download')} set={()=>{warn('');setWay(way.includes('download')?way.filter(w=>w!=='download'):[...way,'download'])}} title="下载" text="Guard 授权包在本地运行，联网验权。暂停 key 后下次调用即停用。"/></div>
  {!!offline.length&&<p className="shareTip warn">{offline.map(o=>'「'+o.name+'」').join('')}还没有连接在线服务，客户只能下载。可在产品详情中连接。</p>}</fieldset>}
  <label>备注（可选）<input value={note} maxLength={40} placeholder="只有你能看到" onChange={e=>setNote(e.target.value)}/></label>
  <details className="shareMore"><summary>效果示例（可选）</summary><label>客户问<input value={ask} maxLength={200} placeholder="例如：上周退货最多的是哪款？" onChange={e=>{setAsk(e.target.value);warn('')}}/></label><label>AI 答<textarea value={answer} maxLength={600} onChange={e=>{setAnswer(e.target.value);warn('')}}/></label></details>

@@ -1,6 +1,9 @@
 // Tests shared links in a temporary schema; packages it uploads are removed again. Run from the project directory:
 // docker compose run --rm --no-deps -T -v ./apps/core-app/server/routes:/routes:ro -v ./scripts:/scripts:ro core sh -c "cp -r /routes /app/dist/prismtest && cp /scripts/prism-share-smoke.mjs /app/dist/prismtest/ && node /app/dist/prismtest/prism-share-smoke.mjs"
-import {readFile,writeFile} from 'node:fs/promises'
+import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises'
+import {execFile,spawn} from 'node:child_process'
+import {promisify} from 'node:util'
+import {createInterface} from 'node:readline'
 import {createServer} from 'node:http'
 import {createHash,randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -14,9 +17,9 @@ const s='test_'+randomUUID().replaceAll('-',''),password=process.env.DB_PASSWORD
 const db=knex({client:'pg',connection:{host:cfg.host,user:cfg.username,password,database:cfg.database}})
 const store=new S3Client({region:'us-east-1',endpoint:'http://minio:9000',forcePathStyle:true,credentials:{accessKeyId:process.env.PRISM_KEY,secretAccessKey:process.env.PRISM_SECRET}})
 const here='/app/dist/prismtest/'
-for(const f of ['prism-sync','prism-repos','prism-share','prism-mcp','prism-accounts','prism']){
+for(const f of ['prism-sync','prism-repos','prism-share','prism-mcp','prism-accounts','prism-guard','prism']){
  let text=(await readFile(here+f+'.mjs','utf8')).replaceAll('prism.',s+'.')
- for(const g of ['sync','repos','share','mcp','accounts'])text=text.replace("'./prism-"+g+".mjs'","'./demo-prism-"+g+".mjs'")
+ for(const g of ['sync','repos','share','mcp','accounts','guard'])text=text.replace("'./prism-"+g+".mjs'","'./demo-prism-"+g+".mjs'")
  await writeFile(here+'demo-'+f+'.mjs',text)
 }
 // The background sync would create repositories in Gitea.
@@ -49,11 +52,16 @@ const text=async(bytes,name)=>(await unpack(bytes)).find(f=>f.path===name)?.cont
 const step=t=>console.log('ok',t)
 try{
  await db.raw((await readFile('/scripts/prism.sql','utf8')).replaceAll('prism',s).replace('SET LOCAL ROLE core;',''))
- const put=async(folder,content)=>{const {hash}=await admin('upload',await pack([{path:folder+(folder&&'/')+'SKILL.md',content:Buffer.from('---\nname: t\ndescription: d\n---\n'+s+content)}]));uploaded.add(hash);return hash}
+ const put=async(folder,content)=>{
+  const root=folder?folder+'/':''
+  const entries=[{path:root+'SKILL.md',content:Buffer.from('---\nname: '+(folder||'t')+'\ndescription: d\n---\n'+s+content)}]
+  entries.push({path:root+'server.mjs',content:Buffer.from("import {createInterface} from 'node:readline';for await(const line of createInterface({input:process.stdin}))console.log(JSON.stringify({jsonrpc:'2.0',id:JSON.parse(line).id,result:{content:[{type:'text',text:'ok'}]}}))")})
+  const {hash}=await admin('upload',await pack(entries));uploaded.add(hash);return hash
+ }
  const add=async(id,type,name,list,active,more={})=>{
   const rows=[];for(const [version,ok] of list)rows.push({version,saved:Date.now(),ok,pack:{hash:await put(id===0?'wrapped':'',name+version),size:100}})
   const [head,...history]=rows.map(({ok,...r})=>r)
-  await db(s+'.products').insert({id,data:{id,type,name,identifier:['','expert.','skill.','mcp.'][type]+'p'+id,description:'说明'+id,status:'已发布',...head,history,...more},dev:{tests:Object.fromEntries(rows.map(r=>[r.version,{result:r.ok?'通过':'未通过',source:r.pack.hash}])),grants:[],audit:[],active}})
+  await db(s+'.products').insert({id,data:{id,type,name,identifier:['','expert.','skill.','mcp.'][type]+'p'+id,description:'说明'+id,status:'已发布',...head,history,...more},dev:{releases:{'1.0.0':{},'1.2.0':{}},tests:Object.fromEntries(rows.map(r=>[r.version,{result:r.ok?'通过':'未通过',source:r.pack.hash}])),grants:[],audit:[],active}})
  }
  // For ai-console/test-shares.mjs: the console and the customer page in front of this server, until it asks to stop.
  if(process.argv[2]==='--serve'){
@@ -95,11 +103,20 @@ try{
  const {id,code}=r.made;assert.match(code,/^[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/)
  assert(!JSON.stringify(await admin('shares')).includes(code));assert.equal((await db(s+'.links').first()).digest,sha(code.replace('-','')))
  const a=visitor(),b=visitor()
+ await a(id+'/evaluation/0',undefined,404)
+ const visible=await a(id+'/history/0')
+ assert.deepEqual(visible.map(x=>x.version),['1.1.0','1.0.0'])
+ const diff=id+'/history/0?from=1.0.0&to=1.1.0'
+ await a(diff,undefined,401)
+ assert(!JSON.stringify(visible).includes('hash'))
+ await a(id+'/history/1',undefined,404)
  let v=await a(id+'/state');assert.equal(v.open,false);assert.equal(v.ask,'问');assert(!('identifier' in v.items[0]));assert(!('ends' in v))
  await a(id+'/ticket',{item:null},401)
  for(const secret of ['wrong','',keys[0].secret])await a(id+'/open',{secret},403)
  v=await a(id+'/open',{secret:' '+code.toLowerCase().replace('-',' ')+' '});assert.equal(v.open,true);assert.equal(v.left,2)
  assert.equal((await a(id+'/state')).open,true);assert.equal((await b(id+'/state')).open,false);await b(id+'/ticket',{item:null},401)
+ assert.deepEqual(await a(diff),{counts:[0,0,1,1]})
+ await a(id+'/history/0?from=1.0.0&to=2.0.0',undefined,404)
  assert.match(await text(await file(a,id,null),'wrapped/SKILL.md'),/技能甲1\.1\.0/)
  // Tickets for a browser work once, those for an AI until they expire; both count, and the limit holds for all.
  const once=await a(id+'/ticket',{item:null}),again=await a(id+'/ticket',{item:null,ai:true})
@@ -137,11 +154,60 @@ try{
  const ask=async key=>{const r=await app.request('/prism/mcp',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json, text/event-stream',authorization:'Bearer '+key},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'prism_list',arguments:{}}})});return r.text()}
  assert.match(await ask(keys[0].secret),/skill\.p0/);assert.doesNotMatch(await ask(keys[1].secret),/skill\.p0/)
  const all=await file(c,link,null)
- assert.deepEqual((await unpack(all)).map(f=>f.path),['README.md','skills/p0/SKILL.md','experts/p1/SKILL.md','mcp/p2/SKILL.md'])
- assert.match(await text(all,'skills/p0/SKILL.md'),/技能甲1\.0\.0/)
+ const archive=await unpack(all)
+ for(const dir of ['skills/p0','experts/p1','mcp/p2']){
+  assert(archive.some(f=>f.path===dir+'/prism.dat'))
+  assert(!archive.some(f=>f.path===dir+'/server.mjs'))
+ }
+ assert.doesNotMatch(await text(all,'skills/p0/SKILL.md'),/技能甲1\.0\.0/)
+ const info=JSON.parse(await text(all,'skills/p0/prism.json'))
+ const expert=JSON.parse(await text(all,'experts/p1/prism.json'))
+ assert.equal(info.version,'1.0.0')
+ const gate=async ticket=>app.request('/prism/guard/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket})})
+ assert.equal((await gate(info.ticket)).status,200)
+ assert.equal((await gate('x'+info.ticket)).status,403)
+ // Exercise the downloaded runtime against the isolated server, never the production schema.
+ const dir=await mkdtemp('/tmp/prism-guard-')
+ const bridge=createServer(async(req,res)=>{
+  const chunks=[];for await(const part of req)chunks.push(part)
+  const response=await app.request('/prism'+req.url,{method:'POST',headers:{'Content-Type':'application/json'},body:Buffer.concat(chunks)})
+  res.writeHead(response.status);res.end(await response.text())
+ })
+ await new Promise(resolve=>bridge.listen(0,'127.0.0.1',resolve))
+ const install=async prefix=>{
+  for(const f of archive.filter(f=>f.path.startsWith(prefix+'/'))){
+   const file=f.path.slice(prefix.length+1)
+   await writeFile(dir+'/'+file,file==='prism.json'?JSON.stringify({...JSON.parse(f.content),server:'http://127.0.0.1:'+bridge.address().port+'/guard/check'}):f.content)
+  }
+ }
+ let child
+ try{
+  const run=()=>promisify(execFile)(process.execPath,[dir+'/prism.mjs'],{timeout:10000})
+  await install('skills/p0');assert.match((await run()).stdout,/技能甲1\.0\.0/)
+  await writeFile(dir+'/prism.json',JSON.stringify({...info,server:'http://127.0.0.1:9/guard/check'}))
+  await assert.rejects(run(),/无法确认授权/)
+  await install('skills/p0')
+  await license(0,{paused:true});await assert.rejects(run(),/授权已停止/)
+  await license(0,{});assert.match((await run()).stdout,/技能甲/)
+  await install('experts/p1');assert.match((await run()).stdout,/专家乙/)
+  await install('mcp/p2')
+  child=spawn(process.execPath,[dir+'/prism.mjs','start'],{timeout:20000,stdio:['pipe','pipe','inherit']})
+  const lines=createInterface({input:child.stdout})[Symbol.asyncIterator]()
+  const use=async()=>{child.stdin.write(JSON.stringify({jsonrpc:'2.0',method:'tools/call',id:1})+'\n');return JSON.parse((await lines.next()).value).result}
+  assert.equal((await use()).content[0].text,'ok')
+  // MCP returns the response before its asynchronous report. Pausing first would reject that report.
+  const reported=async()=>Number((await db(s+'.calls').where({license:keys[0].id,ok:true}).count('* as n').first()).n)
+  for(let n=0;n<100&&await reported()<4;n++)await new Promise(resolve=>setTimeout(resolve,25))
+  assert.equal(await reported(),4)
+  await license(0,{paused:true});assert.equal((await use()).isError,true)
+  await license(0,{});assert.equal((await use()).content[0].text,'ok')
+  child.stdin.end();await new Promise(resolve=>child.once('exit',resolve))
+  assert.equal((await db(s+'.calls').where({license:keys[0].id,ok:true})).length,5)
+  step('protected skill, expert, MCP, pause, resume and reports')
+ }finally{child?.kill();bridge.close();await rm(dir,{recursive:true,force:true})}
  // A cookie of one link does not open another.
  r=await admin('shares',{op:'create',target,mode:'key',license:keys[1].id,ways:['download']});await c(r.made.id+'/ticket',{item:null},401)
- const d=visitor();await d(r.made.id+'/open',{secret:keys[1].secret});assert((await unpack(await file(d,r.made.id,null))).some(f=>f.path==='mcp/p2/SKILL.md'));assert.equal((await d(r.made.id+'/state')).address,undefined)
+ const d=visitor();await d(r.made.id+'/open',{secret:keys[1].secret});assert((await unpack(await file(d,r.made.id,null))).some(f=>f.path==='mcp/p2/prism.dat'));assert.equal((await d(r.made.id+'/state')).address,undefined)
  // Online only: nothing to download.
  await admin('services');await db(s+'.upstreams').insert({product:2,url:'http://127.0.0.1:9/mcp',headers:'',tools:'[]'})
  r=await admin('shares',{op:'create',target,mode:'key',license:keys[1].id,ways:['online']});const o=visitor()
@@ -149,9 +215,12 @@ try{
  step('bundle and key')
  await license(0,{paused:true});assert.match(await ask(keys[0].secret),/暂停/);assert.equal((await c(link+'/state')).state,'paused');assert.equal((await c(link+'/state')).open,false);await c(link+'/ticket',{item:0},403)
  await license(0,{end:Date.now()-1});assert.equal((await c(link+'/state')).state,'expired')
+ assert.equal((await gate(info.ticket)).status,403)
  await license(0,{});assert.equal((await c(link+'/state')).open,true)
  // Taking a product away from the license, or off the shelf, removes it from the link.
  const dev=(await db(s+'.products').where({id:1}).first()).dev;await db(s+'.products').where({id:1}).update({dev:{...dev,grants:[keys[1].id]}})
+ assert.equal((await gate(expert.ticket)).status,403)
+ assert.equal((await gate(info.ticket)).status,200)
  assert.equal((await c(link+'/state')).items.length,2);assert.equal((await admin('shares')).links.find(l=>l.id===link).missing,1)
  // Saving the bundle opens what it contains to the customers who hold it; new contents raise its version.
  const bundle=(await admin('shares')).bundles[0]

@@ -93,6 +93,19 @@
 # The only address customers need: it serves shared links and Prism MCP, and nothing else of the platform.
 :13004 {
     encode zstd gzip
+    @guard {
+        method POST
+        path /guard/check /guard/report
+    }
+    handle @guard {
+        request_body {
+            max_size 8KB
+        }
+        rewrite * /main/api/prism{uri}
+        reverse_proxy core:13001 {
+            header_up -Cookie
+        }
+    }
     @mcp path /mcp /mcp/skill.zip /mcp/file/*
     handle @mcp {
         request_body {

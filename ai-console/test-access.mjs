@@ -48,6 +48,8 @@ try{
  await f.getByRole('button',{name:'关闭在线服务'}).click();await f.getByRole('button',{name:'确认关闭'}).click();await f.getByRole('button',{name:'连接并保存'}).waitFor();assert.equal(sent[3].url,null)
  await f.getByRole('button',{name:'返回列表'}).click()
  await menu('授权管理');await f.getByRole('button',{name:'新增授权'}).click();await f.getByRole('button',{name:'生成密钥'}).click()
+ assert.equal(await f.getByRole('region',{name:'客户接入'}).count(),0)
+ await f.getByText('在线接入配置（MCP，可选）').click()
  const c=f.getByRole('region',{name:'客户接入'});await c.waitFor()
  const code=()=>c.locator('pre').innerText()
  assert.deepEqual(JSON.parse(await code()),{mcpServers:{prism:{type:'http',url:'http://192.168.0.9:13004/mcp',headers:{Authorization:'Bearer '+secret}}}})

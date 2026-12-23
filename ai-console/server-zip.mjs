@@ -2,6 +2,7 @@ import {ZipReader,ZipWriter,BlobReader,Uint8ArrayWriter} from '@zip.js/zip.js'
 export {inspect} from './inspect.mjs'
 export {identify} from './project-meta.mjs'
 export * from './discover.mjs'
+export {pathsOf,changes} from './version-files.mjs'
 const unsafe=path=>/(^|\/)\.{1,2}(\/|$)|[\\:\x00-\x1f]|^\//.test(path)
 const refuse=()=>{throw Error('非法路径、链接或超出解压限制')}
 async function entries(bytes,{rename,max,size,bad}){

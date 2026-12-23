@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>棱镜工作台</title>
+<script>if(!location.hash||location.hash==='#prism')document.documentElement.dataset.boot='prism'</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%22212.5%20194%20600%20600%22%3E%3Cstyle%3E.i%7Bfill:%230a0a0a%7D@media(prefers-color-scheme:dark)%7B.i%7Bfill:%23fafafa%7D%7D%3C/style%3E%3Cpath%20class=%22i%22%20d=%22M470%20235H555L673%20442L565%20572L527%20547L507%20403H375zM496%20416V544Q496%20547%20493%20549L407%20610L485%20753H293Q286%20753%20282%20747L235%20665Q231%20657%20235%20649L345%20456zM695%20482L575%20578L637%20628L633%20633L528%20577Q515%20571%20502%20577L424%20613L534%20753H731Q738%20753%20742%20747L790%20665Q794%20657%20790%20649z%22/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
@@ -16,13 +17,16 @@ button[aria-pressed=true]{background:#edf1ff;color:#103dce;font-weight:600}
 button:focus-visible{outline:2px solid #3562de;outline-offset:-2px}
 svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}#reload{padding:7px}
+html[data-boot=prism] header{display:none!important}
 main{position:relative;flex:1;min-height:0}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:white}
 #message{padding:24px}
+#prismBoot{display:none;position:absolute;inset:0;z-index:3;align-items:center;justify-content:center;background:#fff;color:#555963}
+html[data-boot=prism]:not([data-prism-ready]) #prismBoot{display:flex}
 @media(max-width:520px){header{padding:0 6px;gap:4px}button{font-size:13px;padding:6px 9px}nav svg{display:none}}
 </style>
 <header><nav aria-label="切换应用"></nav><button id="logout" hidden>退出登录</button><button id="reload" title="刷新当前应用" aria-label="刷新当前应用"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></header>
-<main><div id="message" role="status">正在加载应用目录…</div></main>
+<main><div id="message" role="status">正在加载应用目录…</div><div id="prismBoot" role="status">正在打开棱镜 AI…</div></main>
 <script type="module">
 const nav=document.querySelector('nav'), main=document.querySelector('main'), message=document.querySelector('#message');
 const paths={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',code:'M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 3l-4 18',table:'M3 4h18v16H3z M3 9h18 M3 14h18 M10 9v11',app:'M3 4h18v16H3z M3 9h18 M6 6.5h1'};
@@ -34,8 +38,11 @@ addEventListener('message',event=>{
    if(item.source!=='core'||item.frame.contentWindow!==event.source||item.url.origin!==event.origin)continue;
    if(!['prism:open','prism:close','prism:return'].includes(event.data))return;
    item.focused=event.data==='prism:open';
+   if(item.focused)document.documentElement.dataset.prismReady='1';
+   else delete document.documentElement.dataset.prismReady;
    if(!item.frame.hidden){
-     header.hidden=item.focused;
+     const current=location.hash.slice(1)||home;
+     header.hidden=current==='prism'||item.focused;
      if(event.data==='prism:return'&&id==='prism'){
        location.hash='biz';
        item.frame.removeAttribute('src');
@@ -44,7 +51,16 @@ addEventListener('message',event=>{
    return;
  }
 });
+const home='prism';
 let lastBusiness="biz";
+let prismWait;
+function armPrismWait(){
+ clearTimeout(prismWait);
+ prismWait=setTimeout(()=>{
+   const current=location.hash.slice(1)||home;
+   if(current==='prism'&&!entries.get('prism')?.focused)document.documentElement.dataset.prismReady='1';
+ },4000);
+}
 const local=['127.0.0.1','localhost'].includes(location.hostname);
 const exitButton=document.querySelector('#logout');
 const linked=new Set(['dev','data','prism']);
@@ -66,7 +82,7 @@ async function syncLogin(){
      item.button.hidden=!granted;
      if(!granted&&item.frame.hasAttribute('src'))item.frame.removeAttribute('src');
    }
-   if(previous&&!granted){location.replace('/#biz');location.reload();return}
+   if(previous&&!granted){location.replace('/#'+home);location.reload();return}
    if(granted!==previous)show();
  })().finally(()=>{pending=null});
  return pending;
@@ -77,20 +93,25 @@ exitButton.onclick=async()=>{
  try{
    if(pending)await pending;
    if(!(await handshake('/logout')).ok)throw Error();
-   location.replace('/#biz');location.reload();
+   location.replace('/#'+home);location.reload();
  }catch{exiting=false;alert('退出未完成，请重试。')}
 };
 function show(){
- const requested=location.hash.slice(1)||'biz';
+ const requested=location.hash.slice(1)||home;
  const key=local&&linked.has(requested)&&!granted?'biz':requested;
  const active=entries.get(key)?.parent||key;
- header.hidden=!!entries.get(key)?.focused;
+ header.hidden=key==='prism'||!!entries.get(key)?.focused;
+ if(key==='prism')document.documentElement.dataset.boot='prism';
+ else delete document.documentElement.dataset.boot;
+ if(key==='prism'&&entries.get('prism')?.focused)document.documentElement.dataset.prismReady='1';
+ else if(key!=='prism')delete document.documentElement.dataset.prismReady;
  if(active==='biz')lastBusiness=key;
  for(const [id,{frame,button,url,title}] of entries){
    frame.hidden=id!==key;button.setAttribute('aria-pressed',String(id===active));
    if(!frame.hidden){
      if(!frame.hasAttribute('src')) frame.src=url;
      document.title=title+' · 棱镜工作台';
+     if(id==='prism'&&!entries.get('prism')?.focused)armPrismWait();
    }
  }
  message.hidden=entries.has(key);
@@ -129,6 +150,6 @@ try{
    addEventListener('focus',update);
  }
  show();
- document.querySelector('#reload').onclick=()=>{const entry=entries.get(location.hash.slice(1)||'biz');if(entry&&confirm('重新加载此应用会丢失未保存的内容，继续吗？'))entry.frame.src=entry.url};
-}catch(e){message.textContent='应用目录加载失败，请检查 apps.json。'+e.message}
+ document.querySelector('#reload').onclick=()=>{const entry=entries.get(location.hash.slice(1)||home);if(entry&&confirm('重新加载此应用会丢失未保存的内容，继续吗？'))entry.frame.src=entry.url};
+}catch(e){delete document.documentElement.dataset.boot;delete document.documentElement.dataset.prismReady;message.textContent='应用目录加载失败，请检查 apps.json。'+e.message}
 </script></html>

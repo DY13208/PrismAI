@@ -17,7 +17,7 @@ type Props<T>={
   data:T[]
   cells:(item:T)=>React.ReactNode[]
   values:(item:T)=>Value[]
-  facets:Record<string,(item:T)=>string>
+  facets:Record<string,(item:T)=>string|string[]>
   initial:Record<string,string[]>
   identity:(item:T)=>string
   searchText?:(item:T)=>string
@@ -54,7 +54,7 @@ export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,se
  const source=useMemo(()=>raw.map(item=>({item,vals:values(item),key:identity(item)})),[raw])
  const text=query.trim().toLowerCase()
  const matched=source.filter(({item,vals})=>!text||[...vals,searchText?.(item)].join(' ').toLowerCase().includes(text))
- const passes=(item:T,skip?:string)=>active.every(([k,a])=>k===skip||a.includes(facets[k](item)))
+ const passes=(item:T,skip?:string)=>active.every(([k,a])=>k===skip||[facets[k](item)].flat().some(v=>a.includes(v)))
  const data=matched.filter(r=>passes(r.item))
  if(sort)data.sort((a,b)=>{
   const x=a.vals[sort.col],y=b.vals[sort.col]
@@ -100,7 +100,7 @@ export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,se
  <input type="search" aria-label="搜索列表" placeholder={id===4?'搜索客户':id===5?'搜索客户或密钥尾号':id===6?'搜索客户、产品或任务编号':'搜索产品、版本或来源'} value={query} onChange={e=>{setQuery(e.target.value);resetPage()}}/>
  {Object.entries(facets).map(([name,fn])=>{
   const counts=new Map<string,number>()
-  for(const {item} of matched)if(passes(item,name)){const v=fn(item);counts.set(v,(counts.get(v)||0)+1)}
+  for(const {item} of matched)if(passes(item,name))for(const v of [fn(item)].flat())counts.set(v,(counts.get(v)||0)+1)
   const a=filters[name]||[]
   return <Menu key={name} styleName="facet" title={'筛选'+name} label={<><CirclePlus size={15}/>{name}{!!a.length&&<em>{a.length===1?a[0]:a.length+' 项'}</em>}</>}>
   <FilterChoices title={name} counts={counts} selected={a} update={v=>{setFilters({...filters,[name]:v});resetPage()}}/></Menu>

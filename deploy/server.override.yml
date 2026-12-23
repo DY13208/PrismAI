@@ -1,0 +1,9 @@
+# For a Linux server with an HTTPS reverse proxy on the same host.
+# Copy to compose.override.yml in the project root before starting Compose.
+services:
+  gateway:
+    ports: !override
+      - "127.0.0.1:13000:13000"
+      - "127.0.0.1:13001:13001"
+      - "127.0.0.1:13002:13002"
+      - "127.0.0.1:13004:13004"

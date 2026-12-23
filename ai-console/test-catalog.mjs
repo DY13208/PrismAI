@@ -31,6 +31,16 @@ await d.getByPlaceholder('https://github.com/team/project').fill('https://github
   await p.reload();await tap(nav,p.locator('aside'))
   await tap(name+'修改',row)
   if(title==='企业客户')await p.keyboard.press('Escape');else await tap('返回列表')
+  if(title!=='企业客户'){
+   await tap('更多行操作',row);await tap('撤回发布');await tap('取消',d)
+   await row.getByText('已发布',{exact:true}).waitFor()
+   for(const [action,status] of [['撤回发布','草稿'],['停用','已停用'],['恢复为草稿','草稿']]){
+    await tap('更多行操作',row);await tap(action);await tap('确认'+action,d)
+    await row.getByText(status,{exact:true}).waitFor()
+   }
+   await tap('更多行操作',row);await tap('发布');await d.getByText('前往检查').waitFor()
+   await tap('取消',d)
+  }
   await tap('更多行操作',row);await tap('删除');await tap('取消')
   await tap('更多行操作',row);await tap('删除');await tap('确认删除')
   assert.equal(await row.count(),0)

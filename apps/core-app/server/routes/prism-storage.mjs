@@ -58,6 +58,15 @@ export async function get(hash){
  check(sha(b)===hash,'ZIP 完整性校验失败',409)
  return b
 }
+const reviews=new Map()
+export function evaluate(v,type){
+ const key=[type,v.version,v.pack.hash].join(':')
+ if(!reviews.has(key)){
+  if(reviews.size>=128)reviews.delete(reviews.keys().next().value)
+  reviews.set(key,scan(v,type).then(info=>info.review).catch(e=>{reviews.delete(key);throw e}))
+ }
+ return reviews.get(key)
+}
 export async function scan(v,type){
  try{
  const result=await inspect(new File([await get(v.pack.hash)],v.pack.file||'product.zip'),type)

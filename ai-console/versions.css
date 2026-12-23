@@ -1,0 +1,48 @@
+.vh{min-width:0;container-type:inline-size;font-size:14px;color:#202532;text-align:left}
+.vh .vhTabs,.vh .vhPair,.vh .vhFiles,.vh .vhEntry,.vh .vhDiff>div:first-child{display:flex;align-items:center;gap:12px}
+.vh .vhTabs{gap:24px;border-bottom:1px solid #e8e9ed;margin-bottom:16px}
+.vh .vhTabs button{display:flex;gap:6px;justify-content:center;align-items:center;padding:10px 0;border:none;background:none;color:#777d89;font-size:14px;border-radius:0;border-bottom:2px solid transparent;margin-bottom:-1px}
+.vh .vhTabs button[aria-pressed=true]{color:#16181b;border-color:currentColor;font-weight:600}
+.vh .vhEntry{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:0;padding:2px 0 16px 22px}
+.vh .vhEntry:before{position:absolute;content:"";top:19px;left:2px;width:7px;height:7px;background:white;border:1px solid #c6cbd2;border-radius:50%}
+.vh .vhEntry[data-current=true]:before{background:#16181b;border-color:#16181b}
+.vh .vhEntry:after{content:"";width:1px;position:absolute;top:34px;bottom:-13px;left:6px;background:#e4e6eb}
+.vh .vhEntry:last-of-type:after{display:none}
+.vh .vhEntry .row{display:flex;align-items:center;gap:10px;padding:0;text-align:left;width:100%;border:0;background:none;justify-content:start;min-height:45px;flex-wrap:wrap}
+.vh .vhEntry button.row:hover b{text-decoration:underline}
+.vh .vhEntry small{font-size:11px;border-radius:20px;padding:3px 8px;color:#384151;background:#f1f3f6}
+.vh .vhEntry[data-current=true] small{background:#191c22;color:white}
+.vh .vhEntry time,.vh .vhDiff small{font-size:12px;color:#747c89;margin-left:auto}
+.vh .vhEntry p{font-size:13px;color:#717886;margin:0;overflow-wrap:anywhere}
+.vh .vhDownload,.vh .vhFiles button{width:32px;height:32px;display:grid;place-items:center;color:#515969;border-radius:8px}
+.vh button:hover{background:#f5f6f8}
+.vh button:disabled{opacity:.4;cursor:default}
+.vh .vhPair{flex-wrap:wrap;gap:10px;font-size:13px}
+.vh .vhPair label{display:flex;gap:10px;align-items:center;margin:0}
+.vh select{font:inherit;max-width:100%;height:36px;color:#202532;border:1px solid #e2e5ea;border-radius:9px;background:white;padding:0 10px}
+.vh .vhCounts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+.vh .vhCounts>div{padding:14px 16px;border:1px solid #e5e7eb;border-radius:12px;font-size:12px;color:#67707e}
+.vh .vhCounts b{display:block;font:600 22px/1.3 Arial;margin-bottom:5px}
+.vh .vhCounts>div:nth-child(1) b{color:#00885f}
+.vh .vhCounts>div:nth-child(2) b{color:#d02f41}
+.vh .vhCounts>div:nth-child(3) b{color:#b96a09}
+.vh .vhFiles{gap:8px;margin-bottom:12px}
+.vh .vhFiles select{flex:1;min-width:0}
+.vh .vhFiles button{border:1px solid #e2e5ea}
+.vh .vhFiles span{font-size:12px;color:#747c89}
+.vh .vhDiff{border:1px solid #e2e5ea;border-radius:12px;overflow:hidden}
+.vh .vhDiff>div:first-child{padding:12px 16px;font-weight:600;background:#f7f8fa}
+.vh .vhDiff p{padding:12px}
+.vh .vhLines{max-height:500px;overflow:auto;padding:6px 0;font:12px/22px Consolas,monospace;white-space:pre}
+.vh .vhLines>div{display:flex;min-width:100%;width:max-content}
+.vh .vhLines span{width:45px;padding-right:8px;text-align:right;color:#858c99;border-right:1px solid #d5d9e470;user-select:none}
+.vh .vhLines em{width:30px;text-align:center;font-style:normal}
+.vh .vhLines code{font:inherit;padding-right:10px}
+.vh .vhLines [data-op="+"]{background:#e1f8ea;color:#046040}
+.vh .vhLines [data-op="-"]{background:#ffebed;color:#a22534}
+@container(max-width:480px){.vh .vhCounts{gap:5px}.vh .vhCounts>div{padding:9px}.vh .vhPair{display:grid;grid-template-columns:1fr 1fr}.vh .vhPair svg{display:none}.vh .vhPair label{display:grid;gap:3px}.vh .vhEntry .row{gap:6px}.vh .vhLines span{width:32px}}
+
+.vhAnalysis section{padding:22px}.vhAnalysis .vhPair{margin-bottom:24px}.vhAnalysis .vhPair label{min-width:0}.vhAnalysis .vhPair select{max-width:min(45vw,360px)}
+
+.vh .vhSwap{height:32px;width:32px;border:1px solid #e5e7eb;border-radius:8px;display:grid;place-items:center}.vh .vhSwap svg{display:block}.vh .vhEntry small,.vh .vhDiff small,.app .prEval small{margin:0;display:inline;white-space:nowrap}.vh .vhDiff small{margin-left:auto}.app .prEval .prMetricHead strong{white-space:nowrap}.app .vhAnalysis section{background:#fff;border-color:#e4e8ee}
+@container(max-width:480px){.vh .vhPair:has(.vhSwap){grid-template-columns:1fr auto 1fr}.vh .vhPair:has(.vhSwap) label{min-width:0}}

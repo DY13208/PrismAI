@@ -29,3 +29,17 @@
 .tools .bin{color:#536177}
 @media(max-width:520px){.catalog .entry footer button{padding:0 9px}.quick div{padding:8px}.app main nav:has(.addEntry) .actions button:first-child{display:none}.app main nav:has(.addEntry) .actions button:last-child{border-radius:8px}}
 .entrySelect{font-size:13px;color:#475569;min-width:0}.entrySelect>button{justify-content:space-between;color:#151d2c;border:1px solid #dce2eb;border-radius:8px;height:36px;font-size:14px;width:100%;margin:7px 0 16px;padding:0 10px;box-shadow:0 1px 2px #00000008}.entryMenu{min-width:var(--radix-popover-trigger-width)}
+.customerPicker{margin:12px 0 18px}
+.customerPicker>button{margin-bottom:5px}
+.customerPicker small,.catalogName small{display:block;color:#64748b;font-size:12px;font-weight:400}
+.customerOptions{width:var(--radix-popover-trigger-width);max-height:min(300px,var(--radix-popover-content-available-height));overflow:auto}
+.customerOptions input{width:100%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:4px}
+.customerOptions p{padding:10px;color:#64748b}
+.customerOptions button[aria-checked=true]{color:#2563eb}
+.customerPicker span,.catalogClients,.catalogName small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalogClients,.catalogName small{max-width:165px;text-align:left}
+.catalogName{text-align:left;line-height:1.5}
+.zipKind{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:#eff6ff;font-size:13px;color:#334155;margin-top:10px}
+.zipKind button{white-space:nowrap}
+.keyConnect{font-size:13px;margin:12px 0}
+.keyConnect summary{cursor:pointer;color:#334155;font-weight:500}

@@ -26,12 +26,32 @@ function studio(renderer, colour) {
   const white = [[0, '#000'], [.45, '#777'], [1, '#fff']]
   const spectrum = [[0, '#8f7bff'], [.22, '#4aa3ff'], [.42, '#3fd6a4'], [.6, '#ffd166'], [.8, '#ff8a4c'], [1, '#ff5d6c']]
   // Left: what the front faces mirror. Right: the sides. Top: the bevels.
-  panel(15, 13, [-8, 2.5, 6], 1.1, white)
+  panel(15, 13, [-8, 2.5, 6], 1.5, white)
   panel(9, 11, [8, 2, -4], colour ? 3.2 : 1.3, colour ? spectrum : white, true)
   panel(12, 6, [0, 9, 1], 2.6, colour ? spectrum : [[0, '#fff'], [1, '#666']])
   const pmrem = new THREE.PMREMGenerator(renderer), target = pmrem.fromScene(room, 0.015)
   pmrem.dispose(); used.forEach(u => u.dispose())
   return target
+}
+
+function mountRelief(box) {
+  box.classList.add('flat')
+  box.querySelector('svg')?.remove()
+  const stage = document.createElement('div')
+  stage.className = 'relief'
+  const layers = 22
+  for (let i = 0; i < layers; i++) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('viewBox', '212.5 194 600 600')
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+    path.setAttribute('d', mark)
+    svg.append(path)
+    svg.style.transform = `translateZ(${(i - (layers - 1) / 2) * 3.4}px)`
+    const shade = 28 + Math.round((i / (layers - 1)) * 78)
+    svg.style.fill = `rgb(${shade} ${shade + 2} ${shade + 6})`
+    stage.append(svg)
+  }
+  box.append(stage)
 }
 
 export default function Sculpture({ light }) {
@@ -42,11 +62,9 @@ export default function Sculpture({ light }) {
     const box = host.current
     let renderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, failIfMajorPerformanceCaveat: true })
-      // Without a graphics card the page would freeze for seconds; the flat mark takes the sculpture's place.
-      const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info')
-      if (info && /swiftshader|llvmpipe|basic render/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) throw renderer.dispose()
-    } catch { box.classList.add('flat'); return }
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      if (!renderer.getContext()) throw new Error('webgl')
+    } catch { mountRelief(box); return }
     renderer.toneMapping = THREE.NeutralToneMapping
     box.append(renderer.domElement)
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, .1, 60)
@@ -68,7 +86,7 @@ export default function Sculpture({ light }) {
       flat.subVectors(p[1], p[0]).cross(p[2].sub(p[0])).normalize()
       if (Math.abs(flat.z) > .999) for (let k = 0; k < 3; k++) nor.setXYZ(i + k, 0, 0, Math.sign(flat.z))
     }
-    const glass = env => new THREE.MeshPhysicalMaterial({ color: '#6d6f76', metalness: 1, roughness: .24, clearcoat: 1, clearcoatRoughness: .04, envMap: env.texture })
+    const glass = env => new THREE.MeshPhysicalMaterial({ color: '#8b8d97', metalness: 1, roughness: .24, clearcoat: 1, clearcoatRoughness: .04, envMap: env.texture })
     const base = glass(plain), sheen = glass(tinted)
     Object.assign(sheen, { transparent: true, opacity: 0, depthFunc: THREE.LessEqualDepth, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     const body = new THREE.Group(); body.add(new THREE.Mesh(geometry, base), new THREE.Mesh(geometry, sheen)); scene.add(body)
@@ -87,8 +105,11 @@ export default function Sculpture({ light }) {
     const draw = t => {
       raf = 0
       pose.x += (aim.x - pose.x) * .05; pose.y += (aim.y - pose.y) * .05
-      const sway = still ? 0 : Math.sin(t / 4200) * .07
-      body.rotation.y = -.55 + sway + pose.x * .08 - level.current * .13
+      const sway = still ? 0 : Math.sin(t / 3400) * .18
+      const lift = still ? 0 : Math.sin(t / 2600) * .045
+      body.rotation.y = -.62 + sway + pose.x * .16 - level.current * .1
+      body.rotation.x = (still ? .04 : Math.sin(t / 4600) * .06) + pose.y * .05
+      body.position.y = lift
       floor.rotation.z = body.rotation.y
       camera.position.set(0, .75 + pose.y * .15, 8.2); camera.lookAt(0, -.08, 0)
       sheen.opacity = level.current; sheen.visible = level.current > .001
@@ -98,7 +119,7 @@ export default function Sculpture({ light }) {
     const run = () => { if (!raf) raf = requestAnimationFrame(draw) }
     wake.current = run
     const size = () => {
-      const w = box.clientWidth, h = box.clientHeight
+      const w = Math.max(1,box.clientWidth), h = Math.max(1,box.clientHeight)
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h)
       camera.aspect = w / h; camera.fov = w / h < .95 ? 2 * Math.atan(Math.tan(13 * Math.PI / 180) * .95 / (w / h)) * 180 / Math.PI : 26
       camera.updateProjectionMatrix(); run()

@@ -1,7 +1,6 @@
 import {locate,archive,put,sha,check,packed,stored} from './prism-storage.mjs'
 import {inspect,tree,pack,discover,identify,validVersion,compareVersions} from './prism-zip.mjs'
 
-const labels=['','专家','技能','MCP']
 const defaults=['','WorkBuddy','其他','stdio']
 const same=(a,b)=>{try{const p=u=>new URL(u).pathname.replace(/\.git$/,'').toLowerCase();return p(a)===p(b)}catch{return false}}
 const readable=(e,fallback)=>/[\u4e00-\u9fff]/.test(e.message||'')?e.message:fallback
@@ -46,10 +45,6 @@ export function createSync(db,{versions,fresh,report}){
      const order=compareVersions(info.version,r.version)
      if(order<0||versions(r).some(v=>v.version===info.version&&v!==r))return stop('older','仓库里是 v'+info.version+'，平台已有 v'+r.version)
      if(order===0)return stop('changed','内容有变化，版本号仍是 '+r.version+'，请升高后再推送')
-    }else{
-     check(identifier,'无法生成产品标识，请使用英文文件夹名')
-     const clash=rows.find(p=>p.data.name.toLowerCase()===info.name.toLowerCase())
-     if(clash)return {...item,product:clash.id,state:'conflict',text:'名称已被'+(clash.data.deleted?'已删除的':'')+labels[clash.data.type]+' '+clash.data.identifier+' 使用'}
     }
     const id=r?r.id:rows.length
     const x={type:found.type,id,name:info.name,identifier,owner:at.author,contact:'',email:'',status:'草稿',deleted:false,...r,

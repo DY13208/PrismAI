@@ -7970,16 +7970,36 @@ var EMPTY_RAW_PASSWORD = new Uint8Array(0);
 // node_modules/@zip.js/zip.js/lib/zip-fs-wasm.js
 e(setDefaultConfiguration);
 
+// review.mjs
+function review(info, paths, body) {
+  const has = (re) => paths.some((p) => re.test(p));
+  const docs = body.slice(0, 524288);
+  const test = (re) => re.test(docs);
+  const scripts = has(/\.(py|[cm]?js|ts|sh)$/i);
+  const inputs = test(/输入|上传|参数|必填|字段|数据源|input|parameters?|arguments?/i);
+  const output = test(/输出|生成|导出|返回|保存为|结果|output|response|returns?/i);
+  const example = test(/示例|举例|例如|比如|example|e\.g\.|sample/i) || has(/(^|\/)(samples?|examples?)\//i);
+  const testFiles = has(/(^|\/)(tests?|specs?|evals?|fixtures?)(\/|[._-])|[._-](test|spec)\./i);
+  return { files: info.files, scripts, checks: [
+    [true, true, test(/隐私|敏感|脱敏|personal data|privacy|confidential/i), test(/授权|权限|只读|确认后|permission|credentials?|read.only/i), test(/安全|风险|警告|禁止|注意事项|security|warning|caution/i)],
+    [!!info.version, test(/异常|失败|出错|错误|error|exception|fail/i), test(/重试|回退|恢复|跳过|终止|停止|retry|fallback|abort/i), test(/校验|检查|核对|验证|validate|verify|check/i), testFiles],
+    [!!info.description, test(/适用|场景|当用户|何时|触发|when to use|use when|trigger/i), inputs, test(/环境|依赖|安装|版本要求|python|node\.?js|requirements|install|dependencies/i), example],
+    [!!info.name, !!info.description, !!info.version, test(/^#{1,4}\s+\S/m) || has(/(^|\/)readme\.md$/i), !info.notes?.length && /(^|\/)(skill\.md|agents?\.md|expert\.(md|json|yaml)|plugin\.json|server\.json|mcp\.json|package\.json|pyproject\.toml)$/i.test(info.path)],
+    [inputs, output, test(/步骤|流程|第一步|^\s*1[.、)]\s*|workflow|step 1/im), example && output, test(/预期|验收|成功时|应当|应为|达标|expected|assert|success criteria/i)]
+  ] };
+}
+
 // project-meta.mjs
 import { parse } from "yaml";
 var manifest = /^(.*\/)?\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i;
 function priority(type, f2) {
-  const rules = type === 1 ? ["expert.json", "agent.json", "expert.yaml", "agent.yaml", "agent.md", "agents.md", "expert.md", "soul.md", "prompt.md", "readme.md", "skill.md"] : ["server.json", "mcp.json", "package.json", "pyproject.toml", "server.py", "server.ts", "index.ts", "index.js", "main.py"];
-  if (type === 1 && manifest.test(f2)) return 20 * (f2.split("/").length - 2) - 1;
+  const rules = type === 1 ? ["expert.json", "agent.json", "expert.yaml", "agent.yaml", "agent.md", "agents.md", "expert.md", "soul.md", "prompt.md", "skill.md", "readme.md"] : ["server.json", "mcp.json", "package.json", "pyproject.toml", "server.py", "server.ts", "index.ts", "index.js", "main.py"];
+  if (type === 1 && manifest.test(f2)) return -1 - 1 / f2.split("/").length;
   const base = f2.split("/").pop().toLowerCase();
   const n3 = rules.indexOf(base);
   const fallback = type === 1 ? /\.(md|txt|ya?ml|json)$/i : /\.(py|ts|js|mjs|cjs)$/i;
   if (n3 < 0 && !fallback.test(f2)) return Infinity;
+  if (type === 1 && n3 >= 0) return n3 + 1 - 1 / f2.split("/").length;
   return (n3 < 0 ? 1e3 : n3) + 20 * (f2.split("/").length - 1);
 }
 function supporting(type, f2) {
@@ -7998,7 +8018,8 @@ function prose(md = "") {
 }
 function identify(type, info, fallback) {
   const slug = [info.slug || "", info.name, fallback].map((s) => s.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[._-]+|[._-]+$/g, "").slice(0, 60)).find(Boolean);
-  return slug ? ["", "expert.", "skill.", "mcp."][type] + slug : "";
+  const fallbackId = Array.from(info.name || fallback || "new").slice(0, 8).map((c) => c.codePointAt(0).toString(36)).join("-");
+  return ["", "expert.", "skill.", "mcp."][type] + (slug || fallbackId);
 }
 var zh = (v) => String((v && typeof v === "object" ? v.zh || v.en : v) || "").trim();
 function expertNotes(meta, base, docs, paths) {
@@ -8054,7 +8075,7 @@ function projectMeta(file, files, path, body, type, docs = [], paths = []) {
   const [key, server] = Object.entries(meta?.mcpServers || {})[0] || [];
   const coded = type === 3 ? code.match(/FastMCP\(\s*(?:name\s*=\s*)?["']([^"'\r\n]{1,80})["']/)?.[1] || code.match(/new\s+(?:Mcp)?Server\(\s*\{\s*["']?name["']?\s*:\s*["']([^"'\r\n]{1,80})["']/)?.[1] : "";
   const name = (plugin && zh(meta.displayName) || text(meta?.name).replace(/^@[^/]+\//, "") || text(key) || text(coded) || own.title || guide.title || file.name.replace(/\.zip$/i, "")).slice(0, 80);
-  const version = text(meta?.version || meta?.metadata?.version).replace(/^v/, "");
+  const version = String(meta?.version || meta?.metadata?.version || "").trim().replace(/^v/, "");
   const described = plugin && zh(meta.displayDescription) || text(meta?.description) || own.text;
   const known = { "streamable-http": "Streamable HTTP", "streamable_http": "Streamable HTTP", stdio: "stdio", sse: "SSE", WorkBuddy: "WorkBuddy", "Claude Code": "Claude Code", Codex: "Codex" };
   let runtime;
@@ -8070,12 +8091,25 @@ function projectMeta(file, files, path, body, type, docs = [], paths = []) {
 
 // inspect.mjs
 import { parse as parse2 } from "yaml";
-async function inspect(file, type = 2) {
+function packageKind(paths) {
+  const files = paths.filter((p) => !/(^|\/)(__MACOSX|node_modules|\.git|\.venv|tests?)\//i.test(p));
+  const depth = (p) => p.split("/").length;
+  const rank = (re) => Math.min(Infinity, ...files.filter((p) => re.test(p)).map(depth));
+  const expert = Math.min(rank(/(^|\/)(expert|agent)\.(md|json|ya?ml)$/i), rank(/(^|\/)\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i) - 1);
+  const skill = rank(/(^|\/)SKILL\.md$/i);
+  const mcp = rank(/(^|\/)(mcp|server)\.json$/i);
+  if (expert < Infinity && expert <= Math.min(skill, mcp)) return 1;
+  if (skill < Infinity && skill <= mcp) return 2;
+  if (mcp < Infinity || files.some((p) => /(^|\/)(package\.json|pyproject\.toml|server\.(py|[cm]?js|ts))$/i.test(p))) return 3;
+  if (files.some((p) => /(^|\/)(agents|soul|prompt)\.md$/i.test(p))) return 1;
+  return 0;
+}
+async function inspect(file, type = 2, onKind) {
   if (!file.size || file.size > 20 * 1024 * 1024) throw Error("\u8BF7\u4F7F\u7528 20 MB \u4EE5\u5185\u7684\u975E\u7A7A ZIP\u3002");
   const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false, checkSignature: true, checkOverlappingEntry: true });
   let total = 0, md = "", path = "", py = false, js = false, files = 0;
   const paths = /* @__PURE__ */ new Set(), seen = [], docs = [];
-  let read = 0;
+  let read = 0, multiple = false, mcpSource = false;
   try {
     for await (const item of reader.getEntriesGenerator()) {
       const f2 = item.filename;
@@ -8090,18 +8124,20 @@ async function inspect(file, type = 2) {
       if (total > 64 * 1024 * 1024) throw Error("\u89E3\u538B\u603B\u91CF\u8D85\u8FC7 64 MB\u3002");
       const score = priority(type, f2);
       const manifest2 = type !== 2 ? score < Infinity && (!path || score < priority(type, path)) && item.uncompressedSize <= 512 * 1024 : /(^|\/)SKILL\.md$/.test(f2);
-      if (type === 2 && manifest2 && path) throw Error("\u68C0\u6D4B\u5230\u591A\u4E2A SKILL.md\uFF0C\u8BF7\u6BCF\u6B21\u53EA\u5BFC\u5165\u4E00\u4E2A\u6280\u80FD\u3002");
+      if (type === 2 && manifest2 && path) multiple = true;
       if (manifest2 && item.uncompressedSize > 512 * 1024) throw Error("SKILL.md \u8D85\u8FC7 512 KB\u3002");
       const extra = !manifest2 && supporting(type, f2) && item.uncompressedSize <= 256 * 1024 && (read += item.uncompressedSize) <= 2 * 1024 * 1024;
+      const probe = !!onKind && /\.(py|[cm]?js|ts)$/i.test(f2) && item.uncompressedSize <= 128 * 1024 && !mcpSource;
       let n3 = 0, content = "";
       const decoder = new TextDecoder("utf-8", { fatal: manifest2 });
       await item.getData(new WritableStream({ write(chunk) {
         n3 += chunk.length;
         if (n3 > item.uncompressedSize) throw Error("\u89E3\u538B\u5927\u5C0F\u5F02\u5E38\u3002");
-        if (manifest2 || extra) content += decoder.decode(chunk, { stream: true });
+        if (manifest2 || extra || probe) content += decoder.decode(chunk, { stream: true });
       } }));
       if (n3 !== item.uncompressedSize) throw Error("\u6587\u4EF6\u5927\u5C0F\u4E0D\u5339\u914D\u3002");
-      if (manifest2 || extra) content += decoder.decode();
+      if (manifest2 || extra || probe) content += decoder.decode();
+      if (probe && /FastMCP|@modelcontextprotocol\/|from mcp\.server/.test(content)) mcpSource = true;
       if (manifest2) {
         md = content;
         path = f2;
@@ -8115,7 +8151,10 @@ async function inspect(file, type = 2) {
   } finally {
     await reader.close();
   }
-  if (type !== 2) return projectMeta(file, files, path, md, type, docs, seen);
+  onKind?.(packageKind(seen) || (mcpSource ? 3 : 0));
+  if (multiple) throw Error("\u68C0\u6D4B\u5230\u591A\u4E2A SKILL.md\uFF0C\u8BF7\u6BCF\u6B21\u53EA\u5BFC\u5165\u4E00\u4E2A\u6280\u80FD\u3002");
+  const finish = (info) => ({ ...info, review: review(info, seen, [md, ...docs.filter((d) => d.path !== path && /\.md$/i.test(d.path)).map((d) => d.text)].join("\n")) });
+  if (type !== 2) return finish(projectMeta(file, files, path, md, type, docs, seen));
   if (!path) throw Error("\u672A\u627E\u5230 SKILL.md\uFF0C\u8BF7\u653E\u5728\u6839\u76EE\u5F55\u6216\u4E00\u4E2A\u6280\u80FD\u6587\u4EF6\u5939\u4E2D\u3002");
   const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n([\s\S]*)$/.exec(md);
   if (!match || !match[2].trim()) throw Error("SKILL.md \u9700\u8981\u4EE5 --- \u5305\u56F4\u7684 YAML \u4FE1\u606F\u548C\u975E\u7A7A\u6B63\u6587\u3002");
@@ -8130,7 +8169,7 @@ async function inspect(file, type = 2) {
   if (typeof description !== "string" || !description.trim() || [...description].length > 1024) throw Error("description \u5FC5\u987B\u4E3A 1\u20131024 \u5B57\u7684\u8BF4\u660E\u3002");
   if (path !== "SKILL.md" && (path !== name + "/SKILL.md" || seen.some((f2) => !f2.startsWith(name + "/") && !f2.startsWith("__MACOSX/")))) throw Error("\u8BF7\u4F7F\u7528\u6839\u76EE\u5F55\u6216\u552F\u4E00\u7684\u540C\u540D\u6587\u4EF6\u5939 " + name + "/ \u5B58\u653E\u6280\u80FD\u3002");
   const version = String(meta.metadata?.version ?? meta.version ?? "").replace(/^v/i, "");
-  return { name, description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6" };
+  return finish({ name, description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6" });
 }
 
 // discover.mjs
@@ -8165,6 +8204,18 @@ function compareVersions(a, b2) {
   const [x, p] = split(a), [y2, q] = split(b2);
   for (let i2 = 0; i2 < 4; i2++) if ((x[i2] || 0) !== (y2[i2] || 0)) return (x[i2] || 0) - (y2[i2] || 0);
   return p === q ? 0 : !p ? 1 : !q ? -1 : p.localeCompare(q, "en", { numeric: true });
+}
+
+// version-files.mjs
+function pathsOf(names) {
+  const paths = names.filter((p) => !p.startsWith("__MACOSX/") && !/(^|\/)\.DS_Store$/.test(p));
+  const root = paths[0]?.split("/")[0] + "/";
+  const strip = paths.every((p) => p.startsWith(root)) && paths.some((p) => p.slice(root.length).indexOf("/") === -1);
+  return new Map(paths.map((p) => [p, strip ? p.slice(root.length) : p]));
+}
+function changes(before, after) {
+  const paths = /* @__PURE__ */ new Set([...before.keys(), ...after.keys()]);
+  return [...paths].map((path) => ({ path, kind: !before.has(path) ? 0 : !after.has(path) ? 1 : before.get(path) !== after.get(path) ? 2 : 3 })).sort((a, b2) => [1, 2, 0, 3][a.kind] - [1, 2, 0, 3][b2.kind] || a.path.localeCompare(b2.path));
 }
 
 // server-zip.mjs
@@ -8217,11 +8268,13 @@ async function unpack(bytes, sub) {
   return sub === void 0 ? files : pack(files);
 }
 export {
+  changes,
   compareVersions,
   discover,
   identify,
   inspect,
   pack,
+  pathsOf,
   tree,
   unpack,
   validVersion

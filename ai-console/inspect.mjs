@@ -1,13 +1,29 @@
+import {review} from './review.mjs'
 import {priority,projectMeta,supporting} from './project-meta.mjs'
 import {ZipReader,BlobReader} from '@zip.js/zip.js'
 import {parse} from 'yaml'
 
-export async function inspect(file,type=2){
+// Use the package's main entry, not scripts or skills bundled inside an expert.
+export function packageKind(paths){
+ const files=paths.filter(p=>!/(^|\/)(__MACOSX|node_modules|\.git|\.venv|tests?)\//i.test(p))
+ const depth=p=>p.split('/').length
+ const rank=re=>Math.min(Infinity,...files.filter(p=>re.test(p)).map(depth))
+ const expert=Math.min(rank(/(^|\/)(expert|agent)\.(md|json|ya?ml)$/i),rank(/(^|\/)\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i)-1)
+ const skill=rank(/(^|\/)SKILL\.md$/i)
+ const mcp=rank(/(^|\/)(mcp|server)\.json$/i)
+ if(expert<Infinity&&expert<=Math.min(skill,mcp))return 1
+ if(skill<Infinity&&skill<=mcp)return 2
+ if(mcp<Infinity||files.some(p=>/(^|\/)(package\.json|pyproject\.toml|server\.(py|[cm]?js|ts))$/i.test(p)))return 3
+ if(files.some(p=>/(^|\/)(agents|soul|prompt)\.md$/i.test(p)))return 1
+ return 0
+}
+
+export async function inspect(file,type=2,onKind){
  if(!file.size||file.size>20*1024*1024)throw Error('请使用 20 MB 以内的非空 ZIP。')
  const reader=new ZipReader(new BlobReader(file),{useWebWorkers:false,checkSignature:true,checkOverlappingEntry:true})
  let total=0,md='',path='',py=false,js=false,files=0
  const paths=new Set(),seen=[],docs=[]
- let read=0
+ let read=0,multiple=false,mcpSource=false
  try{
   for await(const item of reader.getEntriesGenerator()){
    const f=item.filename
@@ -22,18 +38,20 @@ export async function inspect(file,type=2){
    if(total>64*1024*1024)throw Error('解压总量超过 64 MB。')
    const score=priority(type,f)
    const manifest=type!==2?score<Infinity&&(!path||score<priority(type,path))&&item.uncompressedSize<=512*1024:/(^|\/)SKILL\.md$/.test(f)
-   if(type===2&&manifest&&path)throw Error('检测到多个 SKILL.md，请每次只导入一个技能。')
+   if(type===2&&manifest&&path)multiple=true
    if(manifest&&item.uncompressedSize>512*1024)throw Error('SKILL.md 超过 512 KB。')
    const extra=!manifest&&supporting(type,f)&&item.uncompressedSize<=256*1024&&(read+=item.uncompressedSize)<=2*1024*1024
+   const probe=!!onKind&&/\.(py|[cm]?js|ts)$/i.test(f)&&item.uncompressedSize<=128*1024&&!mcpSource
    let n=0,content=''
    const decoder=new TextDecoder('utf-8',{fatal:manifest})
    await item.getData(new WritableStream({write(chunk){
     n+=chunk.length
     if(n>item.uncompressedSize)throw Error('解压大小异常。')
-    if(manifest||extra)content+=decoder.decode(chunk,{stream:true})
+    if(manifest||extra||probe)content+=decoder.decode(chunk,{stream:true})
    }}))
    if(n!==item.uncompressedSize)throw Error('文件大小不匹配。')
-   if(manifest||extra)content+=decoder.decode()
+   if(manifest||extra||probe)content+=decoder.decode()
+   if(probe&&/FastMCP|@modelcontextprotocol\/|from mcp\.server/.test(content))mcpSource=true
    if(manifest){md=content;path=f}
    if(extra||(manifest&&supporting(type,f)))docs.push({path:f,text:content})
    seen.push(f)
@@ -42,7 +60,10 @@ export async function inspect(file,type=2){
    js ||= /\.(mjs|cjs|js|ts)$/i.test(f)
   }
  }finally{await reader.close()}
- if(type!==2)return projectMeta(file,files,path,md,type,docs,seen)
+ onKind?.(packageKind(seen)||(mcpSource?3:0))
+ if(multiple)throw Error('检测到多个 SKILL.md，请每次只导入一个技能。')
+ const finish=info=>({...info,review:review(info,seen,[md,...docs.filter(d=>d.path!==path&&/\.md$/i.test(d.path)).map(d=>d.text)].join('\n'))})
+ if(type!==2)return finish(projectMeta(file,files,path,md,type,docs,seen))
  if(!path)throw Error('未找到 SKILL.md，请放在根目录或一个技能文件夹中。')
  const match=/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n([\s\S]*)$/.exec(md)
  if(!match||!match[2].trim())throw Error('SKILL.md 需要以 --- 包围的 YAML 信息和非空正文。')
@@ -53,5 +74,5 @@ export async function inspect(file,type=2){
  if(typeof description!=='string'||!description.trim()||[...description].length>1024)throw Error('description 必须为 1–1024 字的说明。')
  if(path!=='SKILL.md'&&(path!==name+'/SKILL.md'||seen.some(f=>!f.startsWith(name+'/')&&!f.startsWith('__MACOSX/'))))throw Error('请使用根目录或唯一的同名文件夹 '+name+'/ 存放技能。')
  const version=String(meta.metadata?.version??meta.version??'').replace(/^v/i,'')
- return {name,description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他'}
+ return finish({name,description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他'})
 }

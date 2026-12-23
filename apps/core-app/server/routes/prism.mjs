@@ -10,7 +10,8 @@ import {createAccounts} from './prism-accounts.mjs'
 import {addGate} from './prism-gate.mjs'
 import {createShares,shareUrl} from './prism-share.mjs'
 import {createMcp} from './prism-mcp.mjs'
-import {health,get,put,detect,source,scan,sha,token,check,gitUrl} from './prism-storage.mjs'
+import {mountGuard,packageBytes} from './prism-guard.mjs'
+import {health,get,put,detect,source,scan,evaluate,sha,token,check,gitUrl} from './prism-storage.mjs'
 
 const versions=r=>[r,...r.history||[]]
 const fresh=()=>({tests:{},grants:[],audit:[]})
@@ -62,13 +63,19 @@ export default defineApiRoutes(app=>{
  check(r&&!r.deleted&&r.status!=='已停用'&&d.grants.includes(k.id)&&d.active,'产品未授权或未发布',403)
  const v=versions(r).find(x=>x.version===d.active)
  check(v&&d.tests[v.version]?.source===v.pack.hash&&d.tests[v.version]?.result==='通过','版本未通过检查',403)
- if(op==='package')return file(c,v.pack.hash)
+ if(op==='package'){
+  const bytes=await packageBytes({...r,pack:v.pack,version:v.version,hash:v.pack.hash},k.id,shareUrl)
+  c.header('Content-Disposition','attachment; filename="prism-guard.zip"')
+  c.header('Content-Type','application/zip')
+  return c.body(bytes)
+ }
  if(op==='report'){
  check(typeof b.ok==='boolean'&&Number.isInteger(b.ms)&&b.ms>=0&&b.ms<=86400000,'请提供 ok 和毫秒耗时 ms')
  await db('prism.calls').insert({license:k.id,customer:k.c,product:r.id,task:String(b.task||token()).slice(0,120),ok:b.ok,ms:b.ms,version:v.version})
  }
  return c.json({valid:true,product:r.identifier,version:v.version,hash:v.pack.hash,expires:k.end})
  }))
+ mountGuard(router,api,guarded,db,versions)
  shares.mount(router,api,guarded)
  mcp.mount(router,api,guarded)
  const base=api+'/admin'
@@ -90,6 +97,12 @@ export default defineApiRoutes(app=>{
  return {revision:rev.value,catalog:{people,tools:products.map(p=>p.data)},dev:Object.fromEntries(products.map(p=>[p.id,p.dev])),keys}
  })
  return c.json({...data,git:gitUrl,logs:await logs()})
+ }))
+ router.get(base+'/evaluation/:id/:version',c=>guarded(c,async()=>{
+  const row=await db('prism.products').where({id:Number(c.req.param('id'))}).first()
+  const v=row&&versions(row.data).find(x=>x.version===c.req.param('version'))
+  check(v?.pack?.hash,'找不到该版本',404)
+  return c.json({version:v.version,review:await evaluate(v,row.data.type)})
  }))
  router.post(base+'/upload',c=>guarded(c,async()=>{
  check(Number(c.req.header('content-length'))<=20971520,'ZIP 超过 20 MB')
@@ -186,12 +199,20 @@ export default defineApiRoutes(app=>{
  if(b.id===null&&b.row)b.row.id=id
  const old=await tx('prism.products').where({id}).first()
  const d=old?.dev||fresh()
+ const prior=d.active
+ if(prior){d.releases??={};d.releases[prior]??={}}
  let r=old?.data
  if(b.op==='product'){
  const x=b.row
  check(Number.isInteger(id)&&id>=0&&x.id===id&&[1,2,3].includes(x.type)&&x.name?.trim()&&/^[\w][\w.-]{0,127}$/.test(x.identifier)&&/^\d+(\.\d+){1,3}([-+][\w.-]+)?$/.test(x.version),'产品参数无效')
  check(r?r.type===x.type:id===Number((await tx('prism.products').count('* as n').first()).n),'产品编号冲突')
  check(!await tx('prism.products').whereNot({id}).whereRaw("lower(data->>'identifier')=lower(?)",[x.identifier]).first(),'标识已存在')
+ if(x.customerIds!==undefined){
+  const ids=x.customerIds
+  check(Array.isArray(ids)&&ids.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=2147483647)&&new Set(ids).size===ids.length,'所属客户无效')
+  const rows=ids.length?await tx('prism.customers').whereIn('id',ids):[]
+  check(rows.length===ids.length&&rows.every(c=>!c.data.deleted||r?.customerIds?.includes(c.id)),'所属客户不存在或已删除，请刷新后重试')
+ }else x.customerIds=r?.customerIds||[]
  const changed=!r||x.version!==r.version
  if(changed){
  check(!r||!versions(r).some(v=>v.version===x.version),'版本已存在，或刚从仓库同步过，请刷新后查看')
@@ -221,14 +242,22 @@ export default defineApiRoutes(app=>{
  check(v&&r.status!=='已停用'&&d.tests[v.version]?.result==='通过'&&d.tests[v.version]?.source===signature(v),'请先完成检查')
  await scan(v,r.type)
  d.active=v.version
+ d.releases??={};d.releases[v.version]={date:Date.now(),note:String(b.note||'').trim().slice(0,300)}
  // Editing a draft withdraws it, so the current version stops being one once it is released.
  if(v===r)r.status='已发布'
+ }else if(a==='status'){
+ check(v===r&&['草稿','已停用'].includes(b.status),'请刷新后重新选择发布状态')
+ const label=b.status==='已停用'?'停用':r.status==='已停用'?'恢复为草稿':'撤回发布'
+ b.text=label+' · '+r.name+' · '+r.identifier+' v'+(d.active||r.version)
+ r.status=b.status
+ delete d.active
  }else if(a==='grants'){
  check(Array.isArray(b.grants)&&b.grants.length===(await tx('prism.licenses').whereIn('id',b.grants)).length,'密钥无效')
  d.grants=b.grants
  }else check(false,'无效操作')
  event=String(b.text).slice(0,300)
  }
+ if(d.active&&prior!==d.active){d.releases??={};d.releases[d.active]??={date:Date.now()}}
  d.audit.unshift({date:Date.now(),text:event+' · '+c.get('auth').user.name})
  await tx('prism.products').insert({id,data:r,dev:d}).onConflict('id').merge()
  out.product=r;out.dev=d

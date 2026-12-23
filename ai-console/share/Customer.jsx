@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Download, LockKeyhole } from 'lucide-react'
+import { BadgeCheck, Bot, CalendarDays, Download, FolderArchive, Info, LockKeyhole, LockOpen, Plug, X } from 'lucide-react'
+import History from './History.jsx'
 import Online from './Online.jsx'
 import Sculpture from './Sculpture.jsx'
 import { mark } from './mark.mjs'
@@ -9,6 +10,30 @@ const base = '/s/' + location.pathname.split('/')[2]
 const spectrum = ['#f0473c', '#f39a1d', '#1fae6b', '#2b83f6', '#7d5cf0']
 const date = t => new Date(t).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
+
+function ProductTitle({share}) {
+  const dialog = useRef(null)
+  const text = share.text?.trim() || ''
+  const summary = text.split(/(?<=[。！？])|\r?\n/)[0]
+  const paragraphs = text.split(/\r?\n+|(?<=[。！？])(?=\S)/).filter(Boolean)
+  return <div className="title">
+    <div className="productCopy">
+      <div className="productName"><h1>{share.name}</h1><span>{share.label}</span></div>
+      {summary && <p>{summary}</p>}
+    </div>
+    <button type="button" className="moreInfo" aria-haspopup="dialog" aria-label="查看详情" title="查看详情" onClick={() => dialog.current.showModal()}><Info /></button>
+    <dialog ref={dialog} aria-labelledby="productName" onClick={e => {
+      if (e.target === dialog.current) dialog.current.close()
+    }}>
+      <div className="infoSheet">
+        <button type="button" aria-label="关闭详情" onClick={() => dialog.current.close()}><X /></button>
+        <h2 id="productName">{share.name}</h2>
+        <small>{share.label} · v{share.version}{share.updated > 0 && ` · ${date(share.updated)} 更新`}</small>
+        {paragraphs.map((line,i) => <p key={i}>{line}</p>)}
+      </div>
+    </dialog>
+  </div>
+}
 
 async function call(path, body) {
   let r
@@ -102,11 +127,7 @@ export default function Customer() {
     <section className="stage">
       <Sculpture light={light} />
       <div className="brand"><svg viewBox="212.5 194 600 600" aria-hidden="true"><path d={mark} /></svg>棱镜</div>
-      {share && <div className="title">
-        <h1>{share.name}</h1>
-        {share.text && <p>{share.text}</p>}
-        <small>{share.label}，v{share.version}{share.updated > 0 && `，${date(share.updated)} 更新`}</small>
-      </div>}
+      {share && <ProductTitle share={share} />}
     </section>
 
     <main>
@@ -116,16 +137,21 @@ export default function Customer() {
           : !share ? <p className="wait" role="status">正在打开…</p>
           : shut ? <div className="granted"><h2>{closed[share.state][0]}</h2><p>{closed[share.state][1]}</p></div>
           : !open ? <form onSubmit={submit} noValidate>
-            <h2>凭{share.mode === 'key' ? ' key ' : '提取码'}领取</h2>
+            <div className="lockIcon"><LockKeyhole/></div><h2>领取{share.label}</h2><p>输入分享者提供的{name}，解锁后即可{share.mode==='key'?'查看可用的接入方式':'下载安装包'}。</p>
             <label htmlFor="key">{name}</label>
             <div className={'field' + (error ? ' bad' : '')}>
-              <input id="key" ref={input} value={typed} maxLength={200} onChange={e => { setTyped(e.target.value); setError('') }} placeholder="粘贴到这里" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!error} aria-describedby="hint" />
-              <button disabled={busy}>解锁<ArrowRight /></button>
+              <input id="key" ref={input} value={typed} maxLength={200} onChange={e => { setTyped(e.target.value); setError('') }} placeholder={'输入'+name} type={share.mode==='key'?'password':'text'} autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!error} aria-describedby="hint" />
+              <button disabled={busy}><LockOpen />解锁</button>
             </div>
-            <p id="hint" className={error ? 'error' : ''} role={error ? 'alert' : undefined}>{error || '由把这个链接发给你的人提供。'}</p>
+            <p id="hint" className={error ? 'error' : ''} role={error ? 'alert' : undefined}>{error}</p>
           </form> : <div className="granted">
-            <h2 ref={heading} tabIndex={-1}>{share.client ? `已授权给${share.client}` : '已解锁'}</h2>
-            <p>{share.client ? `有效期至 ${date(share.ends)}。` : share.left === null ? `${date(share.ends)} 前可以下载。` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次。` : '下载次数已用完，需要再次下载请联系发送方。'}</p>
+            <div className="status">
+              <span className="statusIcon"><BadgeCheck /></span>
+              <div>
+                <h2 ref={heading} tabIndex={-1}>{share.client ? `已授权给${share.client}` : '已解锁'}</h2>
+                <p><CalendarDays />{share.client ? `有效期至 ${date(share.ends)}` : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
+              </div>
+            </div>
             {ways.length > 1 && <div className="ways" role="group" aria-label="使用方式">
               <button type="button" aria-pressed={way === 'online'} onClick={() => setChosen('online')}><b>在线使用</b><span>配置一次就能用，内容自动更新</span></button>
               <button type="button" aria-pressed={way === 'download'} onClick={() => setChosen('download')}><b>下载</b><span>装到你自己的电脑或服务器</span></button>
@@ -137,6 +163,7 @@ export default function Customer() {
             </div>}
           </div>}
 
+        {share&&!shut&&<History base={base} items={items} open={open}/>}
         {manual && <div className="manual"><label htmlFor="manual">浏览器不允许自动复制，请手动复制下面的内容：</label><textarea id="manual" readOnly rows={6} value={manual} onFocus={e => e.target.select()} /></div>}
 
         {share && !shut && many && <section className="items">
@@ -152,11 +179,12 @@ export default function Customer() {
         </section>}
         {files && <section className="how">
           <h3>怎么安装</h3>
-          <dl>
-            <div><dt>让 AI 装</dt><dd>点「复制给 AI 安装」，粘贴到你正在用的 AI 客户端并发送，它会下载并装好。</dd></div>
-            <div><dt>自己装</dt><dd>下载 ZIP 并解压，按包里的说明放到客户端指定的目录，再重新打开客户端。</dd></div>
-            {items.some(i => i.type === 'MCP') && <div><dt>MCP</dt><dd>由你自己运行：按包里的说明启动，再填到 AI 客户端。</dd></div>}
-          </dl>
+          <p>{share.mode==='key'?'Guard 授权包需要 Node.js 22+。请保留完整目录，不要转发。每次运行需联网确认授权，并上报任务编号、耗时和结果。':'提取码提供普通安装包，下载后不受在线授权控制。'}</p>
+          <ul className="steps">
+            <li><span><Bot /></span><div><b>让 AI 装</b><p>点「复制给 AI 安装」，粘贴到你正在用的 AI 客户端并发送，它会下载并装好。</p></div></li>
+            <li><span><FolderArchive /></span><div><b>自己装</b><p>下载 ZIP 并解压，按包里的说明放到客户端指定的目录，再重新打开客户端。</p></div></li>
+            {items.some(i => i.type === 'MCP') && <li><span><Plug /></span><div><b>MCP</b><p>由你自己运行：按包里的说明启动，再填到 AI 客户端。</p></div></li>}
+          </ul>
         </section>}
 
         {share && !shut && share.ask && <section className="example">

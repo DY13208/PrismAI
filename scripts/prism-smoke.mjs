@@ -14,7 +14,7 @@ const s='test_'+randomUUID().replaceAll('-','')
 const db=knex({client:'pg',connection:{host:cfg.host,user:cfg.username,password:cfg.password,database:cfg.database}})
 const client=new S3Client({region:'us-east-1',endpoint:'http://minio:9000',forcePathStyle:true,credentials:{accessKeyId:process.env.PRISM_KEY,secretAccessKey:process.env.PRISM_SECRET}})
 const org='t'+s.slice(-12),here='/app/dist/prismtest/'
-for(const f of await readdir(here))if(/^prism(-(?!smoke|storage)\w+)*\.mjs$/.test(f))await writeFile(here+f.replace(/^prism/,'demo'),(await readFile(here+f,'utf8')).replaceAll('prism.',s+'.').replace("org='prism'","org='"+org+"'").replace(/'\.\/prism-(?!storage)/g,"'./demo-"))
+for(const f of await readdir(here))if(/^prism(-(?!smoke|storage|guardkit)\w+)*\.mjs$/.test(f))await writeFile(here+f.replace(/^prism/,'demo'),(await readFile(here+f,'utf8')).replaceAll('prism.',s+'.').replace("org='prism'","org='"+org+"'").replace(/'\.\/prism-(?!storage|guardkit)/g,"'./demo-"))
 process.env.PRISM_GIT_URL='http://127.0.0.1:13002'
 const {default:r}=await import(here+'demo.mjs')
 const person={id:'u1',name:'冒烟',username:'smoke.'+s.slice(-10),email:s.slice(-10)+'@smoke.invalid',disabledAt:null,kind:'person'}
@@ -38,7 +38,7 @@ async function change(op,b){
 try{
  await db.raw((await readFile('/scripts/prism.sql','utf8')).replaceAll('prism',s).replace('SET LOCAL ROLE core;',''))
  await call('state')
- await change('customers',{rows:[{id:0,name:s,type:4}]})
+ await change('customers',{rows:[{id:0,name:s,type:4},{id:1,name:s+'-2',type:4}]})
  for(const type of [1,2,3]){
  const zip=new JSZip()
  zip.file(['','AGENT.md','SKILL.md','server.js'][type],type===2?'---\nname: test\ndescription: '+s+'\n---\nHello':'# '+s)
@@ -48,8 +48,14 @@ try{
  assert.equal(res.hash,h)
  const id=type-1,identifier=s+type
  repos.add('product-'+hash(identifier).slice(0,20))
- const {product}=await change('product',{id,row:{type,id,identifier,name:s,version:'1.0.0',pack:{hash:h,file:'test.zip'},status:'草稿'}})
+ const {product}=await change('product',{id,row:{type,id,identifier,name:s,customerIds:[0,1],version:'1.0.0',pack:{hash:h,file:'test.zip'},status:'草稿'}})
  assert(product.mirror.commit)
+ const evaluation=await call('evaluation/'+id+'/1.0.0')
+ assert.equal(evaluation.review.checks.length,5)
+ assert.deepEqual((await call('state')).catalog.tools[id].customerIds,[0,1])
+ await call('change',{revision,op:'product',id,row:{...product,customerIds:[99]}},'',400)
+ await change('product',{id,row:{...product,customerIds:[1]}})
+ assert.deepEqual((await call('state')).catalog.tools[id].customerIds,[1])
  await change('dev',{id,action:'scan',version:'1.0.0',text:'scan'})
  // Reading a repository fills the form: the skill's folder is found on its own, several are offered as choices.
  const repo={url:product.mirror.url,ref:'',commit:'',path:type===2?'':product.mirror.path}
@@ -72,7 +78,23 @@ try{
  await change('dev',{id,action:'grants',grants:[key.id],text:'add'})
  await call('verify',req,secret)
  await call('report',req,secret)
- assert.deepEqual(await call('package',req,secret),bytes)
+ const issued=await JSZip.loadAsync(await call('package',req,secret))
+ assert(issued.file('prism.dat')&&issued.file('prism.mjs'))
+ const proof=JSON.parse(await issued.file('prism.json').async('string'))
+ assert.equal(proof.license,key.id)
+ assert(proof.ticket&&!JSON.stringify(proof).includes(secret))
+ const version='1.0.0'
+ for(const status of ['草稿','已停用','草稿']){
+  const result=await change('dev',{id,action:'status',status,version})
+  assert.equal(result.product.status,status)
+  assert(!result.dev.active)
+  assert.deepEqual(result.dev.grants,[key.id])
+  await call('verify',req,secret,403)
+  await call('guard/check',{ticket:proof.ticket},secret,403)
+  if(status==='已停用')await call('change',{revision,op:'dev',id,action:'release',version,text:'release'},'',400)
+ }
+ await change('dev',{id,action:'release',version,text:'republish'})
+ await call('guard/check',{ticket:proof.ticket},secret)
  await change('license',{key:{...key,paused:true}})
  await call('verify',req,secret,403)
  await change('license',{key:{...key,end:Date.now()-1}})

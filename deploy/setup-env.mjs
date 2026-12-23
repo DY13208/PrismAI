@@ -16,7 +16,8 @@ const current = first ? new Map() : parse(text)
 
 // What an existing database was created with: generating new values would lock the applications out of their data.
 const bound = ['CORE_DB_PASSWORD', 'STUDIO_DB_PASSWORD', 'CORE_SECRET_KEY', 'STUDIO_SECRET_KEY']
-const missing = bound.filter(key => !current.get(key))
+const placeholder = '自动生成'
+const missing = bound.filter(key => !current.get(key) || current.get(key) === placeholder)
 if (database === 'existing' && missing.length) {
   console.error(`已有数据库，但 .env 缺少 ${missing.join('、')}。`)
   console.error('请从备份恢复原来的 .env，不要重新生成，否则无法读取原有数据。')
@@ -25,9 +26,9 @@ if (database === 'existing' && missing.length) {
 
 const added = []
 for (const [key, value] of parse(template)) {
-  if (current.get(key)) continue
+  if (current.get(key) && current.get(key) !== placeholder) continue
   // A key that is present but blank stays blank unless the template marks it as generated.
-  const generated = value === '自动生成'
+  const generated = value === placeholder
   if (current.has(key) && !generated) continue
   const next = generated ? randomBytes(key.endsWith('SECRET_KEY') ? 32 : 16).toString('hex') : value
   const line = new RegExp(`^${key}=.*$`, 'm')

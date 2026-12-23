@@ -55,6 +55,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 10
+      start_period: 120s
   core:
     image: nocobase-platform-core:local
     build:
@@ -178,7 +179,8 @@ services:
       - ./runners/start.sh:/usr/local/bin/runner-start.sh:ro
     command: ["sh", "/usr/local/bin/runner-start.sh"]
   grist:
-    image: gristlabs/grist@sha256:b2e78d472f5fee27a95b0bb96c849af537069c8e8941491fc323bc11423dc7ad
+    image: gristlabs/grist:local
+    pull_policy: never
     restart: unless-stopped
     networks: [sheets]
     volumes: [grist:/persist]
@@ -189,7 +191,7 @@ services:
       GRIST_IGNORE_SESSION: "true"
       GRIST_SESSION_SECRET: ${GRIST_SESSION_SECRET:?missing}
       GRIST_TELEMETRY_LEVEL: "off"
-      GRIST_SANDBOX_FLAVOR: gvisor
+      GRIST_SANDBOX_FLAVOR: ${GRIST_SANDBOX_FLAVOR:-unsandboxed}
       GRIST_HIDE_UI_ELEMENTS: billing,multiSite,createSite,sendToDrive
       GRIST_WIDGET_LIST_URL: ""
       APP_HOME_URL: http://127.0.0.1:13003

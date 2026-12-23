@@ -2,12 +2,13 @@ import {parse} from 'yaml'
 // An expert package for WorkBuddy, CodeBuddy or Claude Code: the manifest sits in its own folder.
 const manifest=/^(.*\/)?\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i
 export function priority(type,f){
- const rules=type===1?['expert.json','agent.json','expert.yaml','agent.yaml','agent.md','agents.md','expert.md','soul.md','prompt.md','readme.md','skill.md']:['server.json','mcp.json','package.json','pyproject.toml','server.py','server.ts','index.ts','index.js','main.py']
- if(type===1&&manifest.test(f))return 20*(f.split('/').length-2)-1
+ const rules=type===1?['expert.json','agent.json','expert.yaml','agent.yaml','agent.md','agents.md','expert.md','soul.md','prompt.md','skill.md','readme.md']:['server.json','mcp.json','package.json','pyproject.toml','server.py','server.ts','index.ts','index.js','main.py']
+ if(type===1&&manifest.test(f))return -1-1/f.split('/').length
  const base=f.split('/').pop().toLowerCase()
  const n=rules.indexOf(base)
  const fallback=type===1?/\.(md|txt|ya?ml|json)$/i:/\.(py|ts|js|mjs|cjs)$/i
  if(n<0&&!fallback.test(f))return Infinity
+ if(type===1&&n>=0)return n+1-1/f.split('/').length
  return (n<0?1000:n)+20*(f.split('/').length-1)
 }
 // Files worth reading besides the main one: the README for wording, and MCP sources for the name and transport.
@@ -29,7 +30,14 @@ export function prose(md=''){
 /** The product identifier: the declared name when it is plain ASCII, otherwise the file or folder name. */
 export function identify(type,info,fallback){
  const slug=[info.slug||'',info.name,fallback].map(s=>s.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^[._-]+|[._-]+$/g,'').slice(0,60)).find(Boolean)
- return slug?['','expert.','skill.','mcp.'][type]+slug:''
+ const fallbackId=Array.from(info.name||fallback||'new').slice(0,8).map(c=>c.codePointAt(0).toString(36)).join('-')
+ return ['','expert.','skill.','mcp.'][type]+(slug||fallbackId)
+}
+export function availableIdentifier(base,entries){
+ const taken=new Set(entries.map(x=>x.identifier.toLowerCase()))
+ let id=base
+ for(let n=2;taken.has(id.toLowerCase());n++)id=base+'-'+n
+ return id
 }
 const zh=v=>String((v&&typeof v==='object'?v.zh||v.en:v)||'').trim()
 /** What WorkBuddy would reject or show wrongly. The package can still be stored, so these are reminders. */
@@ -78,7 +86,7 @@ export function projectMeta(file,files,path,body,type,docs=[],paths=[]){
  const [key,server]=Object.entries(meta?.mcpServers||{})[0]||[]
  const coded=type===3?code.match(/FastMCP\(\s*(?:name\s*=\s*)?["']([^"'\r\n]{1,80})["']/)?.[1]||code.match(/new\s+(?:Mcp)?Server\(\s*\{\s*["']?name["']?\s*:\s*["']([^"'\r\n]{1,80})["']/)?.[1]:''
  const name=(plugin&&zh(meta.displayName)||text(meta?.name).replace(/^@[^/]+\//,'')||text(key)||text(coded)||own.title||guide.title||file.name.replace(/\.zip$/i,'')).slice(0,80)
- const version=text(meta?.version||meta?.metadata?.version).replace(/^v/,'')
+ const version=String(meta?.version||meta?.metadata?.version||'').trim().replace(/^v/,'')
  const described=plugin&&zh(meta.displayDescription)||text(meta?.description)||own.text
  const known={'streamable-http':'Streamable HTTP','streamable_http':'Streamable HTTP',stdio:'stdio',sse:'SSE',WorkBuddy:'WorkBuddy','Claude Code':'Claude Code',Codex:'Codex'}
  let runtime

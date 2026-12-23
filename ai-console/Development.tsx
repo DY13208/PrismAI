@@ -12,6 +12,8 @@ import {sourceLabel,Version,type Snapshot} from './Source'
 import {inspect} from './inspect.mjs'
 import {storePackage,downloadFile} from './Packages'
 import './development.css'
+import VersionHistory from './VersionHistory.jsx'
+import Evaluation from './Evaluation.jsx'
 
 const tabs=['基本信息','源代码','版本管理','合规检查','客户授权','使用统计','操作日志']
 const tabIcons=[Info,FileCode2,History,ShieldCheck,KeyRound,Activity,ScrollText]
@@ -19,9 +21,13 @@ type Key={id:string,c:number,paused:boolean,end:number,plan:string}
 type Log={c:number,t:number,ok:boolean,ms:number,p:number}
 type Test={date:number,result:string,reason:string,source:string}
 type Audit={date:number,text:string}
-type RecordInfo={tests:Record<string,Test>,grants:string[],active?:string,audit:Audit[]}
+type RecordInfo={releases?:Record<string,{date:number,note:string}>,tests:Record<string,Test>,grants:string[],active?:string,audit:Audit[]}
 type State=Record<string,RecordInfo>
 const fresh=():RecordInfo=>({tests:{},grants:[],audit:[]})
+export function canPublish(r:Entry){
+ const test=testOf(read()[identity(r)]||fresh(),r)
+ return test?.result==='通过'||(!live&&!!r.repo?.commit&&test?.result==='待人工复核')
+}
 export function publication(r:Entry){
  const active=read()[identity(r)]?.active
  return active===r.version?'已发布':active?'待发布':r.status
@@ -33,9 +39,10 @@ const signature=(v:Snapshot)=>v.pack?.hash||JSON.stringify(v.repo)||'-'
 const time=(n?:number)=>n?new Date(n).toLocaleString('zh-CN',{hour12:false}):'—'
 const size=(n:number)=>n>1048576?(n/1048576).toFixed(1)+' MB':(n/1024).toFixed(1)+' KB'
 const mark=(s:string)=><span className={'pill '+(['通过','已发布','已绑定','正常'].includes(s)?'good':s==='未通过'?'bad':'warn')}>{s}</span>
-export function logProduct(r:Entry,text:string,previous?:Entry){
+export function logProduct(r:Entry,text:string,previous?:Entry,statusChange=false){
  const data=read(),key=identity(r),d=data[key]||fresh()
- if(r.status==='已停用')delete d.active
+ if(statusChange&&r.status==='已发布')d.active=r.version
+ else if(statusChange||r.status==='已停用')delete d.active
  else if(previous?.status==='已发布'&&previous.version!==r.version&&!d.active)d.active=previous.version
  d.audit.unshift({text,date:Date.now()})
  data[key]=d
@@ -58,13 +65,14 @@ export function Development(props:Props){
   catch{say('未能生成示例，请检查本机存储。')}finally{wait(false)}
  }
  const data=read()
- async function change(r:Entry,text:string,mutate:(d:RecordInfo)=>void){
+ async function change(r:Entry,text:string,mutate:(d:RecordInfo)=>void,note=''){
   const db=read(),k=identity(r),d=db[k]||fresh()
   const before=d.active
   mutate(d);
+  if(before!==d.active&&d.active){d.releases??={};d.releases[d.active]={date:Date.now(),note}}
   if(live){
    try{
-    const out=await persist('dev',{id:r.id,text,action:before!==d.active?'release':'grants',version:d.active,grants:d.grants})
+    const out=await persist('dev',{id:r.id,text,note,action:before!==d.active?'release':'grants',version:d.active,grants:d.grants})
     S(read());say(text);props.refresh()
    }catch(e){say((e as Error).message)}
    return
@@ -153,7 +161,7 @@ export function Development(props:Props){
  <footer><D.Close>取消</D.Close></footer></D.Content></D.Portal></D.Root>
  </div>
 }
-type DetailProps=Props&{route:NonNullable<Props['route']>,r:Entry,d:RecordInfo,change:(r:Entry,s:string,fn:(d:RecordInfo)=>void)=>void,check:(r:Entry,v:Snapshot)=>void,busy:boolean,notice:React.ReactNode}
+type DetailProps=Props&{route:NonNullable<Props['route']>,r:Entry,d:RecordInfo,change:(r:Entry,s:string,fn:(d:RecordInfo)=>void,note?:string)=>void,check:(r:Entry,v:Snapshot)=>void,busy:boolean,notice:React.ReactNode}
 function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,busy,notice,days}:DetailProps){
  const {tab}=route,vs=versions(r),v=vs.find(x=>x.version===route.version)||r
  const t=testOf(d,v),ls=logs.filter(l=>l.p===r.id)
@@ -170,20 +178,23 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  <div className="grow"/>{mark(active?'已发布':r.status)}{!r.deleted&&<button className="editProduct" onClick={()=>edit(r)}><Pencil size={14}/>编辑产品</button>}</div>
  <div className="devTabs">{tabs.map((n,i)=>{const Icon=tabIcons[i];return <button key={n} aria-current={i===tab?'page':undefined} onClick={()=>open(r,i,v.version)}><Icon size={15}/>{n}</button>})}</div>
  {notice}
- {tab===0&&<div className="devSplit"><section><header>产品资料</header><dl>{[['产品标识',r.identifier],['产品负责人',r.owner],['当前版本',r.version],['发布版本',active],['运行环境',r.runtime],['来源',sourceLabel(r)],['绑定时间',time(r.saved)],['功能说明',r.description]].map(([k,val])=><div key={k}><dt>{k}</dt><dd>{val||'—'}</dd></div>)}</dl></section>
+ {tab===0&&<div className="devSplit"><section><header>产品资料</header><dl>{[['产品标识',r.identifier],['所属客户',r.customerIds?.map(id=>clients[id]).join('、')||'未分配'],['产品负责人',r.owner],['当前版本',r.version],['发布版本',active],['运行环境',r.runtime],['来源',sourceLabel(r)],['绑定时间',time(r.saved)],['功能说明',r.description]].map(([k,val])=><div key={k}><dt>{k}</dt><dd>{val||'—'}</dd></div>)}</dl></section>
  <section><header>研发与交付</header>{[['源代码',sourceLabel(r)],['版本管理',vs.length+' 个版本'],['合规检查',testOf(d,r)?.result||'未检查'],['客户授权',d.grants.length+' 条关联']].map(([n,val],i)=><button className="row" key={n} onClick={()=>open(r,i+1,r.version)}>{n}<span>{val}　→</span></button>)}</section></div>}
  {tab===1&&<section><header>源代码与文件 {selector}</header>{v.pack||v.repo?<Version key={v.version} v={v}/>:<button className="drop" disabled={r.deleted} onClick={()=>edit(r)}><FolderGit2 size={17}/>绑定 ZIP 或代码仓库</button>}</section>}
- {tab===2&&<section><header>版本管理<button className="primary" disabled={r.deleted} onClick={()=>edit(r)}>新建版本</button></header>
- {vs.map(s=><button className="row" key={s.version} onClick={()=>open(r,2,s.version)}><b>v{s.version} {s===v?'✓':''}</b>{sourceLabel(s)}<span>{active===s.version?'发布中':s===r?'当前版本':'历史版本'} · {time(s.saved)}</span></button>)}
+ {tab===2&&<section><header>版本历史<button className="primary" disabled={r.deleted} onClick={()=>edit(r)}>新建版本</button></header>
+ <VersionHistory versions={vs} selected={v} active={active} releases={d.releases} onSelect={(s:Snapshot)=>open(r,2,s.version)}>
  <div className="devHint">选择要管理的版本。{live?'发布或回滚将切换授权下载版本，已安装的副本不会自动更新。':'发布或回滚仅更新演示记录。'}</div>
  <div className="devButtons"><button onClick={()=>open(r,1,v.version)}>查看来源</button><button onClick={()=>open(r,3,v.version)}>检查此版本</button>
  {active!==v.version&&!r.deleted&&<button className="primary" disabled={!allowed||r.status==='已停用'} onClick={()=>set(true)}>{v===r?'发布':'回滚至'} v{v.version}</button>}</div>
- {r.status==='已停用'&&<p>请先编辑产品并恢复为草稿。</p>}{!allowed&&active!==v.version&&<p>请先完成 ZIP 检查，或登记仓库提交并检查后人工复核。</p>}</section>}
- {tab===3&&<section><header>合规检查 {selector}</header>
- <div className="devHint">本机静态检查 · 不执行脚本，不代替安全审计</div>
+ {r.status==='已停用'&&<p>请先编辑产品并恢复为草稿。</p>}{!allowed&&active!==v.version&&<p>请先完成 ZIP 检查，或登记仓库提交并检查后人工复核。</p>}</VersionHistory></section>}
+ {tab===3&&<section><header>评测报告 {selector}</header>
+ {live&&t?.result==='通过'&&<Evaluation url={window.origin+'/main/api/prism/admin/evaluation/'+r.id+'/'+encodeURIComponent(v.version)} version={v.version}/>}
+ <h3>合规检查</h3>
+ <div className="devHint">归档检查 · 校验文件指纹、压缩包结构及入口</div>
  <div className="row">版本来源 {sourceLabel(v)} {mark(t?.result||'未检查')}</div>
  <p>{t?.reason||'点击下方按钮检查当前所选版本。'}</p>{t&&<p>{time(t.date)}</p>}
- <div className="devButtons">{!v.pack&&!v.repo?<button disabled={r.deleted} onClick={()=>edit(r)}>绑定来源</button>:<button disabled={busy} className="primary" onClick={()=>check(r,v)}>{busy?'检查中…':t?'重新检查':'开始检查'}</button>}<button onClick={()=>open(r,2,v.version)}>版本管理</button></div></section>}
+ <div className="devButtons">{!v.pack&&!v.repo?<button disabled={r.deleted} onClick={()=>edit(r)}>绑定来源</button>:<button disabled={busy} className="primary" onClick={()=>check(r,v)}>{busy?'检查中…':t?'重新检查':'开始检查'}</button>}<button onClick={()=>open(r,2,v.version)}>版本管理</button></div>
+ </section>}
  {tab===4&&<section><header>客户授权</header><p>{live?'关联后，客户可通过棱镜 MCP 使用已发布版本。暂停、到期或解除关联后，下一次使用就会被拒绝。':'关联已有演示密钥。'}</p>
  <div className="devButtons"><select aria-label="选择客户授权" value={keyId} onChange={e=>choose(e.target.value)}><option value="">选择客户授权</option>{keys.filter(k=>!d.grants.includes(k.id)&&!k.paused&&k.end>Date.now()).map(k=><option key={k.id} value={k.id}>{clients[k.c]} · {k.plan} · {k.id.slice(-4)}</option>)}</select>
  <button className="primary" disabled={!grant||r.deleted} onClick={()=>{if(grant){change(r,'关联授权 · '+clients[grant.c],x=>x.grants.push(grant.id));choose('')}}}>关联</button></div>
@@ -195,7 +206,7 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  {clients.map((name,c)=>({name,c,n:ls.filter(l=>l.c===c).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,10).map(x=><button className="row" key={x.c} onClick={()=>go(6,x.c,r.id)}>{x.name}<span>{x.n} 次</span></button>)}
  {!ls.length&&<p>此期间没有调用记录。</p>}</section></>}
  {tab===6&&<section><header>操作日志</header>{d.audit.length?d.audit.map((a,i)=><div className="row" key={i}>{a.text}<span>{time(a.date)}</span></div>):<p>暂无操作记录。</p>}</section>}
- <D.Root open={confirm} onOpenChange={set}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}><D.Title>{v===r?'发布':'回滚'} v{v.version}</D.Title><p>{live?'确认切换客户可下载的版本？':v.repo?'请确认已人工核对仓库提交和实际代码。':'此操作仅更新本机发布版本。'}</p><input placeholder="填写变更说明" value={note} onChange={e=>setNote(e.target.value)}/><footer><D.Close>取消</D.Close><button className="primary" disabled={!note.trim()} onClick={()=>{change(r,(v===r?'发布':'回滚至')+' v'+v.version+' · '+note,x=>x.active=v.version);set(false);setNote('')}}>确认{v.repo?'已复核并':''}{v===r?'发布':'回滚'}</button></footer></D.Content></D.Portal></D.Root>
+ <D.Root open={confirm} onOpenChange={set}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}><D.Title>{v===r?'发布':'回滚'} v{v.version}</D.Title><p>{live?'确认切换客户可下载的版本？':v.repo?'请确认已人工核对仓库提交和实际代码。':'此操作仅更新本机发布版本。'}</p><input placeholder="填写变更说明" value={note} onChange={e=>setNote(e.target.value)}/><footer><D.Close>取消</D.Close><button className="primary" disabled={!note.trim()} onClick={()=>{change(r,(v===r?'发布':'回滚至')+' v'+v.version+' · '+note,x=>x.active=v.version,note);set(false);setNote('')}}>确认{v.repo?'已复核并':''}{v===r?'发布':'回滚'}</button></footer></D.Content></D.Portal></D.Root>
  </div>
 }
 function Connections(){

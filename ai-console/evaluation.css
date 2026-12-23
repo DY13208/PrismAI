@@ -1,0 +1,30 @@
+.prEval{color:#181a33;font:14px/1.75 "Inter","Microsoft Yahei",sans-serif;container-type:inline-size;min-width:0;text-align:left}
+.prWaiting{padding:30px 0;color:#656982}.prWaiting button{color:#6253e5}
+.prEval .prSummary{display:grid;grid-template-columns:46% 1fr;align-items:center;gap:14px;padding:20px 26px 20px 8px;background:linear-gradient(105deg,#fafaff,white 64%);border:1px solid #e2e3f0;border-radius:18px}
+.prEval svg.prRadar{width:100%;height:auto;display:block;max-width:355px;margin:auto}
+.prEval .prCaption{font-size:13px;font-weight:500;color:#616782}
+.prEval .prCaption span{padding:0 4px}
+.prEval .prScore{display:flex;align-items:baseline;gap:7px;color:#80859e;margin:4px 0 10px}
+.prEval .prScore strong{font-size:44px;line-height:1.14;font-weight:700;letter-spacing:-1.5px;color:#171933}
+.prEval .prScore b{font-size:12px;align-self:center;margin-left:6px;padding:3px 10px;color:#5c4bd4;background:#efedff;border-radius:7px}
+.prEval .prVerdict p,.prEval .prReason{font:inherit;color:#515873;margin:0;overflow-wrap:anywhere}
+.prEval .prMethod{display:flex;align-items:flex-start;gap:9px;margin:14px 0 26px;font-size:12px;color:#737992}
+.prEval .prMethod svg{flex:none;margin-top:3px;color:#7467dc}
+.prEval .prLabel,.prEval .prMetricHead{display:flex;align-items:center;gap:10px}
+.prEval .prLabel{font-size:18px;font-weight:650;margin:0 0 12px}
+.prEval small{font-size:12px;color:#7c819b;font-weight:400}
+.prEval .prMetric{background:#fff;border:1px solid #e5e6f0;border-radius:14px;margin:0 0 12px;overflow:hidden}
+.prEval .prMetric summary{cursor:pointer;list-style:none;padding:17px 20px}
+.prEval summary::-webkit-details-marker{display:none}
+.prEval summary:hover{background:#fcfcff}
+.prEval .prMetricHead i{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;color:#6553e8;background:#efedff}
+.prEval .prMetricHead b{font-size:15px}
+.prEval .prMetricHead strong{margin-left:auto;font-size:16px}
+.prEval .prMetricHead>svg{color:#868ba2}
+.prEval [open] .prMetricHead>svg{transform:rotate(180deg)}
+.prEval .prReason{margin:8px 0 0 41px;font-size:13px}
+.prEval .prMetric ul{border-top:1px solid #eff0f6;list-style:none;margin:0;padding:10px 20px}
+.prEval .prMetric li{display:flex;align-items:center;gap:8px;font-size:13px;padding:5px 0}
+.prEval .prMetric li svg{width:16px;height:16px;flex:none}
+.prEval .prMetric li span{margin-left:auto;color:#737992;white-space:nowrap}
+@container(max-width:540px){.prEval .prSummary{grid-template-columns:1fr;padding:16px;gap:10px}.prEval svg.prRadar{max-width:280px}.prEval .prReason{margin-left:0}.prEval .prMetric summary{padding:14px}.prEval .prMetricHead>small{display:none}}

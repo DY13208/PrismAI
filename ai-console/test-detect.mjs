@@ -18,4 +18,10 @@ await has('mcp, client config',read(3,{'mcp.json':'{"mcpServers":{"weather":{"ty
 await has('mcp, two transports stay open',read(3,{'server.py':'# demo','README.md':'# 双模式\n\n同时支持 stdio 与 SSE 接入。'}),{name:'双模式',runtime:undefined})
 await has('mcp, readme naming one transport',read(3,{'main.py':'print(1)','README.md':'# 天气服务\n\n通过 stdio 启动。'}),{name:'天气服务',description:'通过 stdio 启动。',runtime:'stdio'})
 await assert.rejects(read(2,{'a/SKILL.md':'x','b/SKILL.md':'y'}),/多个 SKILL/)
+const basic='---\nname: example-skill\ndescription: 示例用途\n---\n# Example\n'
+const sparse=await read(2,{'SKILL.md':basic+'仅供演示。'})
+const detailed=await read(2,{'SKILL.md':basic+'请在授权后脱敏，注意事项。输入文件，输出结果。异常时重试并检查。预期结果示例。','tests/private.test.py':'private-test-body'})
+assert.deepEqual(detailed.review.checks.map(a=>a.length),[5,5,5,5,5])
+assert(detailed.review.checks.flat().filter(Boolean).length>sparse.review.checks.flat().filter(Boolean).length)
+assert(!JSON.stringify(detailed.review).includes('private'))
 console.log('detect passed')
