@@ -1,3 +1,4 @@
+import {packageHash} from './package-hash'
 import {live,api} from './live'
 import {storageKey} from './scope'
 import {blankRepo,RepoFields,LiveRepo,type Repo} from './Source'
@@ -68,7 +69,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
   original.current=empty(type,r.id)
   switchType(type)
  }
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('')
+ const hash=await packageHash(file)
  set({...fill(info,file.name.replace(/\.zip$/i,''),type),repo:undefined,link:'',pack:{name:info.name,path:info.path,file:file.name,size:file.size,files:info.files,hash,version:info.version}})
  found(info);update(file,false)
  }catch(e){set({...r,pack:original.current.pack});warn(e instanceof Error?e.message:'无法读取 ZIP');update(null,false,true)}

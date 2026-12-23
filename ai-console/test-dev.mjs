@@ -1,5 +1,5 @@
 import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
+import {openPreview} from './test-preview.mjs'
 import {ZipWriter,TextReader,Uint8ArrayWriter} from '@zip.js/zip.js'
 import assert from 'node:assert/strict'
 let b=await chromium.launch({channel:'chrome'})
@@ -7,7 +7,7 @@ try{
 let p=await b.newPage({viewport:{width:1440,height:940}})
 p.setDefaultTimeout(6000)
 p.on('pageerror',e=>console.log(e.message))
-await p.goto(pathToFileURL('preview.html').href)
+await openPreview(p)
 const tap=(s,r=p)=>r.getByRole('button',{name:s,exact:true}).first().click()
 const d=p.getByRole('dialog'),side=p.locator('aside'),main=p.locator('main')
 await tap('Skills 技能',side)

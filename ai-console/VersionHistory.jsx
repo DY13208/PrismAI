@@ -1,3 +1,4 @@
+import {packageHash} from './package-hash'
 import React,{useEffect,useMemo,useState} from 'react'
 import {ChevronLeft,ChevronRight,ArrowLeftRight,Download,GitCompare,History} from 'lucide-react'
 import {BlobReader,ZipReader,Uint8ArrayWriter} from '@zip.js/zip.js'
@@ -21,7 +22,7 @@ async function index(v){
    if(!name)continue
    if((size+=entry.uncompressedSize)>64*1024*1024)throw Error('解压内容过大')
    const bytes=await entry.getData(new Uint8ArrayWriter())
-   hashes.set(name,new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.'))
+   hashes.set(name,await packageHash(bytes))
    if(bytes.length>200000){texts.set(name,null);continue}
    try{const text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);texts.set(name,text.includes('\0')?null:text)}
    catch{texts.set(name,null)}

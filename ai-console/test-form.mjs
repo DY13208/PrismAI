@@ -1,14 +1,15 @@
 // The add form for all three products: source first, then a summary of what was read, then the full form on request.
 import {chromium} from 'playwright'
-import {pathToFileURL} from 'node:url'
+import {openPreview} from './test-preview.mjs'
 import {ZipWriter,TextReader,Uint8ArrayWriter} from '@zip.js/zip.js'
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const b=await chromium.launch({channel:'chrome',ignoreDefaultArgs:['--hide-scrollbars']})
 try{
  const p=await b.newPage({viewport:{width:1366,height:760}})
  p.setDefaultTimeout(5000)
  p.on('pageerror',e=>{throw e})
- await p.goto(pathToFileURL('preview.html').href)
+ await openPreview(p)
  const d=p.getByRole('dialog'),tap=(s,r=p)=>r.getByRole('button',{name:s,exact:true}).first().click()
  const pack=async files=>{const z=new ZipWriter(new Uint8ArrayWriter());for(const [k,v] of Object.entries(files))await z.add(k,new TextReader(v));return Buffer.from(await z.close())}
  const choose=async(name,files)=>d.locator('input[type=file]').setInputFiles({name,mimeType:'application/zip',buffer:files instanceof Buffer?files:await pack(files)})
@@ -78,13 +79,16 @@ try{
   await tap(from===2?'Skills 技能':kinds[from],p.locator('aside'));await tap('新增'+kinds[from])
   await tap('所属客户',d);await p.getByRole('checkbox').first().click();await p.getByText('完成 · 已选 1 家').click()
   const selected=await d.getByLabel('所属客户').innerText()
-  await choose('demo.zip',filesByType[to])
+  const archive=await pack(filesByType[to])
+  await choose(from===1&&to===2?'费用报销单.zip':'demo.zip',archive)
   await tap('切换为'+kinds[to],d)
   await d.locator('.found').waitFor()
   assert((await d.locator('.found').innerText()).includes(['','expert.','skill.','mcp.'][to]))
   assert.equal(await d.getByLabel('所属客户').innerText(),selected)
   await tap('确认新增',d);await d.waitFor({state:'hidden'})
   await p.locator('main h1').getByText(to===2?'Skills 技能':kinds[to],{exact:true}).waitFor()
+  const hash=createHash('sha256').update(archive).digest('hex')
+  assert(await p.evaluate(h=>Object.values(localStorage).some(data=>data.includes(h)),hash),'saved ZIP must match the server digest')
   console.log('switch',from,to)
  }
 }finally{await b.close()}

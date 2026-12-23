@@ -1,3 +1,4 @@
+import {packageHash} from './package-hash'
 import {ZipWriter,Uint8ArrayWriter,TextReader} from '@zip.js/zip.js'
 import {storePackage} from './Packages'
 import {empty,type Entry} from './Catalog'
@@ -10,7 +11,7 @@ export async function makeExample(id:number):Promise<Entry>{
  await zip.add('references/columns.md',new TextReader('# 字段说明\n渠道、成交金额、退款金额'+(version==='1.1.0'?'、退款原因':'')))
  const file=new File([new Uint8Array(await zip.close())],name+'-'+version+'.zip',{type:'application/zip'})
  const info=await inspect(file,2)
- const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('')
+ const hash=await packageHash(file)
  await storePackage(hash,file)
  return {name:'销售周报 · 示例 '+id,identifier:'skill.'+name,owner:'演示管理员',saved:Date.now(),version,pack:{name,version,hash,files:info.files,size:file.size,path:info.path,file:file.name}}
  }

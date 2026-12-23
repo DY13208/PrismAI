@@ -1,3 +1,4 @@
+import {packageHash} from './package-hash'
 import {live,api,readDev,change as persist,cloud,gitShown} from './live'
 import {storageKey} from './scope'
 import {makeExample} from './sample'
@@ -92,7 +93,7 @@ export function Development(props:Props){
   try{
    if(v.pack){
     const file=await storePackage(v.pack.hash).catch(()=>{throw Error('找不到本机 ZIP，请在原浏览器检查。')})
-    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('')
+    const hash=await packageHash(file)
     if(hash!==v.pack.hash)throw Error('文件指纹与绑定时不一致。')
     const report=await inspect(file,r.type)
     if(report.version&&report.version!==v.version)throw Error('配置版本与绑定版本不一致。')
