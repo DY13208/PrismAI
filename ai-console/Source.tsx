@@ -90,7 +90,7 @@ export function Version({v,compact=false}:{v:Snapshot,compact?:boolean}){
  {pack&&<><div>{pack.file} · {(pack.size/1024).toFixed(1)} KB · {pack.files} 个文件</div>
  {compact?<details onToggle={e=>setOpened(e.currentTarget.open)}><summary>查看文件树</summary>{opened&&<FileTree key={pack.hash} hash={pack.hash}/>}</details>:<FileTree key={pack.hash} hash={pack.hash}/>}
  <details><summary>SHA-256 文件指纹</summary>{pack.hash}</details>
- <div className="packButtons"><button onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file)}catch{say('文件不可用')}}}><Download size={14}/>下载 ZIP</button>
+ <div className="packButtons"><button onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file)}catch{say('文件不可用')}}}><Download size={14}/>下载压缩包</button>
  {live&&<button onClick={async()=>{try{const url=await share(pack.hash);try{await navigator.clipboard.writeText(url);say('已复制，持链接者 24 小时内可下载')}catch{say(url)}}catch(e){say((e as Error).message)}}}><Link2 size={14}/>复制 24 小时下载链接</button>}
  {!live&&v.link&&<button onClick={async()=>{try{await navigator.clipboard.writeText(v.link!);say('已复制托管链接')}catch{say(v.link!)}}}><Link2 size={14}/>复制下载链接</button>}</div>{msg}</>}
  {live&&(v as any).mirror&&<p>Gitea 归档 · <a href={gitOpen((v as any).mirror.url+'/src/commit/'+(v as any).mirror.commit+'/'+(v as any).mirror.path)} target="_blank" rel="noopener noreferrer">{(v as any).mirror.commit.slice(0,12)} ↗</a></p>}

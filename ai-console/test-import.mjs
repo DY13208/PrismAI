@@ -41,7 +41,7 @@ await p.screenshot({path:'zip-import.png',clip:{x:450,y:0,width:540,height:920}}
 await tap('确认新增')
 await p.locator('tbody').getByRole('button',{name:'order-demo',exact:true}).waitFor()
 await p.reload();await tap('Skills 技能',p.locator('aside'));await tap('order-demo');await tap('源代码')
-const [original]=await Promise.all([p.waitForEvent('download'),tap('下载 ZIP')])
+const [original]=await Promise.all([p.waitForEvent('download'),tap('下载压缩包')])
 assert(buffer.equals(fs.readFileSync(await original.path())))
 console.log('zip passed')
 }finally{await b.close()}

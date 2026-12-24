@@ -6,17 +6,37 @@
 .ft-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .ft-size{font-size:12px;color:#80838d;white-space:nowrap;flex:none;margin-left:auto;font-variant-numeric:tabular-nums}
 .ft-list,.ft-preview{max-height:min(62vh,670px);overflow:auto;overscroll-behavior:contain;padding:8px}
-.ft-list ul,.ft-list li{list-style:none;padding:0;margin:0}
-.ft-list ul ul{margin-left:15px;padding-left:4px;border-left:1px solid #ebedf1}
-.ft-list button{width:100%;height:34px;text-align:left;padding:0 10px 0 8px;justify-content:flex-start;border-radius:5px;font-size:14px;transition:background .15s;color:#202126}
-.ft-list button:hover{background:#f5f5f6}
-.ft-list button[aria-current=true]{background:#eff4ff;color:#3268ee}
-.ft-panel button:focus-visible{outline:2px solid #89abff;outline-offset:-2px}
-.ft-panel svg,.ft-space{flex:none;color:#8b8d97}
-.ft-space{width:14px}
-.ft-list [aria-expanded] svg:nth-child(2){color:#4278ff}
-.ft-arrow{transition:transform .18s}
-.ft-list [aria-expanded=true] .ft-arrow{transform:rotate(90deg)}
+.ft-explorer{--ft-muted:#71717a;--ft-folder:#4576da;--ft-primary:#3769da;padding:12px;background:#fafafc;font:14px/20px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.ft-header,.ft-header span{display:flex;align-items:center;gap:6px}
+.ft-header{gap:16px;padding-bottom:12px;margin-bottom:8px;border-bottom:1px solid #e9e9ef;color:var(--ft-muted);font-size:12px;line-height:16px}
+.ft-header i{width:10px;height:10px;border-radius:50%;background:oklch(.65 .2 25)}
+.ft-header i:nth-child(2){background:oklch(.75 .18 85)}
+.ft-header i:last-child{background:oklch(.65 .18 150)}
+.ft-list{padding:0}
+.ft-list ul,.ft-list li{list-style:none;padding:0;margin:0;min-width:0}
+.ft-list>ul>li+li{margin-top:2px}
+.ft-list li>button{position:relative;width:100%;padding:4px 22px 4px 8px;text-align:left;justify-content:flex-start;border-radius:6px;font:inherit;transition:background .2s ease-out;user-select:none}
+.ft-list li>button:is(:hover,:focus-visible){background:#eceef4}
+.ft-list .ft-name{color:var(--ft-muted);transition:color .2s}
+.ft-list [aria-expanded] .ft-name{color:#25252be6}
+.ft-list button:is(:hover,:focus-visible) .ft-name{color:#18181b}
+.ft-list button[aria-current] .ft-name{color:var(--ft-primary)}
+.ft-line{position:absolute;inset-block:0;width:1px;background:#e4e4e780;transition:background .2s}
+.ft-list button:hover .ft-line{background:#3769da66}
+.ft-mark,.ft-icon{display:grid;place-items:center;flex:none;transition:transform .2s ease-out,opacity .2s,color .2s}
+.ft-mark{width:16px;height:16px;font-size:12px;line-height:16px}
+.ft-icon{width:20px;height:20px;opacity:.7}
+.ft-list [aria-expanded] .ft-icon{opacity:.8}
+.ft-list [aria-expanded] .ft-mark{color:var(--ft-muted)}
+.ft-list [aria-expanded=true] .ft-mark{transform:rotate(90deg)}
+.ft-list [aria-expanded]:hover .ft-mark{color:var(--ft-primary)}
+.ft-list button:hover .ft-icon{transform:scale(1.1);opacity:1}
+.ft-list button::after{content:"";position:absolute;right:8px;width:6px;height:6px;background:var(--ft-primary);border-radius:50%;transform:scale(0);opacity:0;transition:all .2s}
+.ft-list button:hover::after{opacity:1;transform:scale(1)}
+.ft-children{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease-out,opacity .3s ease-out}
+.ft-children>ul{min-height:0;overflow:hidden}
+.ft-children[inert]{grid-template-rows:0fr;opacity:0}
+@media(prefers-reduced-motion:reduce){.ft-list *{transition:none!important}}
 .ft-panel [role=status]{padding:22px;text-align:center;color:#727682}
 .ft-panel [role=status] button{justify-content:center;color:#3268ee}
 .ft-preview{padding:18px;line-height:1.75}
@@ -31,4 +51,4 @@
 .ft-doc code,.ft-panel .ft-doc pre{background:#f6f7f9;border-radius:6px;padding:3px 5px}
 .ft-panel .ft-doc pre{margin:10px 0;padding:12px}
 .ft-doc>:first-child{margin-top:0}
-@media(max-width:600px){.ft-bar{gap:7px;padding:5px 8px}.ft-list{padding:4px}.ft-preview{padding:12px}.ft-list ul ul{margin-left:8px}.ft-list button{gap:5px;padding:0 5px}}
+@media(max-width:600px){.ft-bar{gap:7px;padding:5px 8px}.ft-preview{padding:12px}}

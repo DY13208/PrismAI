@@ -1,6 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {BlobReader,BlobWriter,TextWriter,ZipReader,type Entry,type FileEntry} from '@zip.js/zip.js'
-import {ChevronLeft,ChevronRight,FileText,Folder,FolderOpen,Files} from 'lucide-react'
+import {ChevronLeft} from 'lucide-react'
 import {storePackage} from './Packages'
 import './file-tree.css'
 
@@ -30,22 +30,60 @@ function size(bytes:number){
  return bytes<1048576?(bytes/1024).toFixed(1)+' KB':(bytes/1048576).toFixed(1)+' MB'
 }
 type Open=(file:FileEntry,button:HTMLButtonElement)=>void
-function Branch({node,open,selected}:{node:Node,open:Open,selected?:FileEntry}){
- const rows=[...node.children.entries()].sort(([,a],[,b])=>Number(!!a.file)-Number(!!b.file)||a.name.localeCompare(b.name,'zh-CN',{numeric:true}))
- return <ul>{rows.map(([key,child])=><FileItem key={key} node={child} open={open} selected={selected}/>)}</ul>
+const getFileIcon = (extension?: string) => {
+  const iconMap: Record<string, { color: string; icon: string }> = {
+    tsx: { color: "oklch(0.65 0.18 220)", icon: "⚛" },
+    ts: { color: "oklch(0.6 0.15 230)", icon: "◆" },
+    jsx: { color: "oklch(0.7 0.2 200)", icon: "⚛" },
+    js: { color: "oklch(0.8 0.18 90)", icon: "◆" },
+    css: { color: "oklch(0.65 0.2 280)", icon: "◈" },
+    json: { color: "oklch(0.75 0.15 85)", icon: "{}" },
+    md: { color: "var(--ft-muted)", icon: "◊" },
+    svg: { color: "oklch(0.7 0.15 160)", icon: "◐" },
+    png: { color: "oklch(0.65 0.12 160)", icon: "◑" },
+    default: { color: "var(--ft-muted)", icon: "◇" },
+  }
+  return extension && Object.hasOwn(iconMap,extension) ? iconMap[extension] : iconMap.default
 }
-function FileItem({node,open,selected}:{node:Node,open:Open,selected?:FileEntry}){
- const [expanded,toggle]=useState(false)
+
+function Branch({node,open,selected,depth=0}:{node:Node,open:Open,selected?:FileEntry,depth?:number}){
+ const rows=[...node.children.entries()].sort(([,a],[,b])=>Number(!!a.file)-Number(!!b.file)||a.name.localeCompare(b.name,'zh-CN',{numeric:true}))
+ return <ul>{rows.map(([key,child])=><FileItem key={key} node={child} depth={depth} open={open} selected={selected}/>)}</ul>
+}
+function FileItem({node,open,selected,depth}:{node:Node,open:Open,selected?:FileEntry,depth:number}){
+ const [expanded,toggle]=useState(true)
  const {file,name}=node
- const Icon=file?FileText:expanded?FolderOpen:Folder
+ const icon=getFileIcon(name.split('.').pop()?.toLowerCase())
  return <li>
   <button type="button" aria-label={name} title={file?.filename||name} aria-expanded={file?undefined:expanded}
+   style={{paddingLeft:depth*16+8,color:file?icon.color:'var(--ft-folder)'}}
    aria-current={file&&file===selected?'true':undefined} onClick={e=>file?open(file,e.currentTarget):toggle(!expanded)}>
-   {file?<span className="ft-space"/>:<ChevronRight className="ft-arrow" size={14}/>}
-   <Icon size={17}/><span className="ft-name">{name}</span>
-   {file&&<span className="ft-size">{size(file.uncompressedSize)}</span>}
+   {depth>0&&<span className="ft-line" style={{left:depth*16}}/>}
+   <span className="ft-mark" aria-hidden="true">{file?icon.icon:<svg
+              width="6"
+              height="8"
+              viewBox="0 0 6 8"
+              fill="none"
+                          >
+              <path
+                d="M1 1L5 4L1 7"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>}</span>
+   <span className="ft-icon" aria-hidden="true">{file?<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" opacity="0.8">
+              <path d="M1.5 0C0.671573 0 0 0.671573 0 1.5V14.5C0 15.3284 0.671573 16 1.5 16H12.5C13.3284 16 14 15.3284 14 14.5V4.5L9.5 0H1.5Z" />
+              <path d="M9 0V4.5H14" fill="currentColor" fillOpacity="0.5" />
+            </svg>:<svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor">
+              <path d="M1.5 1C0.671573 1 0 1.67157 0 2.5V11.5C0 12.3284 0.671573 13 1.5 13H14.5C15.3284 13 16 12.3284 16 11.5V4.5C16 3.67157 15.3284 3 14.5 3H8L6.5 1H1.5Z" />
+            </svg>}</span>
+   <span className="ft-name">{name}</span>
   </button>
-  {expanded&&<Branch node={node} open={open} selected={selected}/>}
+  {!file&&node.children.size>0&&<div className="ft-children" inert={!expanded}>
+   <Branch node={node} depth={depth+1} open={open} selected={selected}/>
+  </div>}
  </li>
 }
 
@@ -59,16 +97,16 @@ function Preview({file,back}:{file:FileEntry,back:()=>void}){
   const ext=file.filename.split('.').pop()!.toLowerCase()
   const mime=Object.hasOwn(images,ext)?images[ext]:undefined
   async function read(){
-   if(file.uncompressedSize>(mime?5*1024:256)*1024)return {message:'文件较大，请下载 ZIP 后查看。'}
+   if(file.uncompressedSize>(mime?5*1024:256)*1024)return {message:'文件较大，请下载压缩包后查看。'}
    if(mime){
     const blob=await file.getData(new BlobWriter(mime),{checkSignature:true})
     if(active)url=URL.createObjectURL(blob)
     return {image:url}
    }
-   if(!/\.(md|markdown|txt|jsonl?|toml|[cm]?[tj]sx?|py|css|html?|sh|ya?ml|xml|svg|csv|ini|sql|go|rs|java|rb|ps1|bat|vue|log|cfg|conf|tsv|properties|gitignore)$|(^|\/)(Dockerfile|LICENSE|README|Makefile)$/i.test(file.filename))return {message:'此文件类型暂不支持预览，请下载 ZIP 后查看。'}
+   if(!/\.(md|markdown|txt|jsonl?|toml|[cm]?[tj]sx?|py|css|html?|sh|ya?ml|xml|svg|csv|ini|sql|go|rs|java|rb|ps1|bat|vue|log|cfg|conf|tsv|properties|gitignore)$|(^|\/)(Dockerfile|LICENSE|README|Makefile)$/i.test(file.filename))return {message:'此文件类型暂不支持预览，请下载压缩包后查看。'}
    return {text:await file.getData(new TextWriter(),{checkSignature:true})}
   }
-  read().then(value=>{if(active)set(value)}).catch(()=>{if(active)set({message:'无法读取文件，请下载 ZIP 后检查。'})})
+  read().then(value=>{if(active)set(value)}).catch(()=>{if(active)set({message:'无法读取文件，请下载压缩包后检查。'})})
   return ()=>{active=false;if(url)URL.revokeObjectURL(url)}
  },[file])
  return <>
@@ -120,10 +158,10 @@ export function FileTree({hash}:{hash:string}){
   show(true)
  }
  return <div className="ft-panel">
-  <div hidden={preview}>
-   <div className="ft-bar"><Files size={16}/>{root?.name||'文件树'}</div>
+  <div className="ft-explorer" hidden={preview}>
+   <div className="ft-header"><span aria-hidden="true"><i/><i/><i/></span>文件目录</div>
    <div className="ft-list" ref={list}>
-    {error?<div role="status">读取 ZIP 失败，请检查文件是否可用。<button type="button" onClick={()=>{fail(false);retry(attempt+1)}}>重试</button></div>:
+    {error?<div role="status">读取压缩包失败，请检查文件是否可用。<button type="button" onClick={()=>{fail(false);retry(attempt+1)}}>重试</button></div>:
      !root?<div role="status">正在读取目录…</div>:!root.children.size?<div role="status">目录为空</div>:
      <Branch node={root} open={open} selected={selected}/>}
    </div>
