@@ -1,7 +1,8 @@
 import {Sources,bind,type Snapshot,type Repo} from './Source'
 import {PackageInput,storePackage,type Pack,type Info} from './Packages'
 import React,{useState} from 'react'
-import {Rocket,Undo2,PowerOff} from 'lucide-react'
+import {motion} from 'motion/react'
+import {Rocket,Undo2,PowerOff,X} from 'lucide-react'
 import * as Pop from '@radix-ui/react-popover'
 import {Check,ChevronDown,Ellipsis, Pencil, Trash2, Activity, KeyRound, ChevronRight, AlertTriangle, ArchiveRestore, CircleCheck} from 'lucide-react'
 import {live} from './live'
@@ -117,18 +118,39 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
 }
 function CustomerPicker({people,selected,disabled,update}:{people:Entry[],selected:number[],disabled:boolean,update:(ids:number[])=>void}){
  const [query,search]=useState('')
- const options=people.filter(p=>(!p.deleted||selected.includes(p.id))&&p.name.toLowerCase().includes(query.trim().toLowerCase()))
+ const [open,setOpen]=useState(false)
+ const tags=React.useRef<HTMLDivElement>(null)
+ const options=people.filter(p=>!p.deleted&&!selected.includes(p.id)&&p.name.toLowerCase().includes(query.trim().toLowerCase()))
+ function add(id:number){
+  update([...selected,id])
+  search('')
+  requestAnimationFrame(()=>{if(tags.current)tags.current.scrollTop=tags.current.scrollHeight})
+ }
  return <div className="entrySelect customerPicker">所属客户
- <Pop.Root onOpenChange={()=>search('')}><Pop.Trigger type="button" aria-label="所属客户" disabled={disabled}>
- <span>{selected.length?selected.map(id=>people[id]?.name).join('、'):'选择客户（可多选）'}</span><ChevronDown size={15}/></Pop.Trigger>
- <Pop.Portal><Pop.Content className="tableMenu customerOptions" align="start" sideOffset={4} collisionPadding={12}>
- <input aria-label="搜索客户" placeholder="搜索客户" value={query} onChange={e=>search(e.target.value)}/>
- {options.map(p=>{
- const checked=selected.includes(p.id)
- return <button type="button" key={p.id} role="checkbox" aria-checked={checked} onClick={()=>update(checked?selected.filter(id=>id!==p.id):[...selected,p.id])}><Check size={14} style={{opacity:checked?1:0}}/>{p.name}{p.deleted?'（已删除）':''}</button>
- })}
- {!options.length&&<p>{people.some(p=>!p.deleted)?'未找到客户':'请先在企业客户中新增客户'}</p>}
- <Pop.Close type="button" className="clear">完成 · 已选 {selected.length} 家</Pop.Close>
- </Pop.Content></Pop.Portal></Pop.Root>
- <small>仅用于归类，使用权限由授权 Key 控制。</small></div>
+ <Pop.Root open={open} onOpenChange={next=>{setOpen(next);search('')}}>
+  <Pop.Anchor className="customerField">
+   <Pop.Trigger type="button" aria-label="所属客户" disabled={disabled}>
+    {!selected.length&&'选择客户（可多选）'}<ChevronDown size={16}/>
+   </Pop.Trigger>
+   {!!selected.length&&<div className="customerTags" ref={tags} onClick={()=>{if(!disabled)setOpen(true)}}>
+    {selected.map(id=>{
+     const name=people[id]?.name||'未知客户'
+     return <motion.div layout="position" key={id} className="customerTag" initial={{opacity:0,scale:.94}} animate={{opacity:1,scale:1}} transition={{duration:.14}}>
+      <span title={name}>{name}</span>
+      <button type="button" disabled={disabled} aria-label={'移除'+name} title={'移除'+name} onClick={e=>{e.stopPropagation();update(selected.filter(n=>n!==id))}}><X size={13}/></button>
+     </motion.div>
+    })}
+   </div>}
+  </Pop.Anchor>
+  <Pop.Portal><Pop.Content className="customerOptions" aria-label="可选客户" align="start" sideOffset={5} collisionPadding={12}
+   onInteractOutside={e=>{if(tags.current?.contains(e.detail.originalEvent.target as Node))e.preventDefault()}}>
+   <input aria-label="搜索客户" placeholder="搜索客户" value={query} onChange={e=>search(e.target.value)}/>
+   <div className="customerChoices">
+    {options.map(p=><button type="button" key={p.id} title={p.name} disabled={disabled} onClick={()=>add(p.id)}><span>{p.name}</span></button>)}
+    {!options.length&&<p>{!people.some(p=>!p.deleted)?'请先新增企业客户':query.trim()?'没有匹配的未选客户':'已选择全部客户'}</p>}
+   </div>
+   <Pop.Close type="button">完成 · 已选 {selected.length} 家</Pop.Close>
+  </Pop.Content></Pop.Portal>
+ </Pop.Root>
+ <small>仅用于归类，使用权限由授权密钥控制。</small></div>
 }

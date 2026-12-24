@@ -14,9 +14,9 @@
 .productTitle small{margin:6px 0 0;color:#758094;overflow-wrap:anywhere}
 .productMark{height:48px;width:48px;display:grid;place-items:center;border:1px solid #e4e8ed;border-radius:13px;background:#f8f9fa}
 .editProduct,.devButtons button{border:1px solid #e3e6eb;border-radius:8px;height:34px;padding:0 13px}
-.devTabs{border-bottom:1px solid #e1e5eb;gap:22px;margin:0 0 22px;overflow:auto}
-.devTabs button{height:45px;border-bottom:2px solid transparent;white-space:nowrap;color:#687385}
-.devTabs button[aria-current=page]{color:#131722;border-color:#131722;font-weight:600}
+.dev .devTabs{margin:0 0 22px;overflow-x:auto;scrollbar-width:none;scroll-padding-inline:5px}
+.dev .devTabs::-webkit-scrollbar{display:none}
+.dev .devTabs button{flex:none;height:35px}
 .devSplit{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
 .app .dev section{padding:0 20px 20px;background:white;border-color:#e4e8ee}
 .dev header{padding:0;font-size:15px}
@@ -35,4 +35,44 @@
 .side .txt{overflow:hidden;text-overflow:ellipsis}
 @media(max-height:950px){.side .news{display:none}.side small{margin-top:14px}}
 @media(max-height:750px){.side button{min-height:29px;height:29px}.side .logo{min-height:46px}.side small{margin:11px 8px 4px}.side .spacer{min-height:10px}}
-@media(max-width:800px){.devSplit{grid-template-columns:1fr}.devNumbers{grid-template-columns:1fr 1fr}.devTabs{gap:15px}.productTitle h2{font-size:18px}.app .dev section{padding:0 12px 14px}.dev .row{flex-wrap:wrap}}
+@media(max-width:800px){.devSplit{grid-template-columns:1fr}.devNumbers{grid-template-columns:1fr 1fr}.dev .devTabs button{padding-inline:10px;font-size:13px}.productTitle h2{font-size:18px}.app .dev section{padding:0 12px 14px}.dev .row{flex-wrap:wrap}}
+
+.dev .deliveryLink{
+ position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;
+ width:calc(100% + 20px);margin-inline:-10px;min-height:47px;padding:10px;
+ border-radius:10px;font-size:13px;text-align:left;transition:background-color .16s,color .16s
+}
+.deliveryLink span{display:flex;align-items:center;gap:8px;color:#747e90}
+.deliveryLink svg{color:#969eab;transition:transform .16s,color .16s}
+.deliveryLink+.deliveryLink::before{
+ content:"";position:absolute;inset:0 10px auto;height:1px;background:#edf1f7;transition:opacity .16s
+}
+.dev .deliveryLink:is(:hover,:focus-visible){background:#f3f6fc;color:#345aca}
+.deliveryLink:is(:hover,:focus-visible)::before,
+.deliveryLink:is(:hover,:focus-visible)+.deliveryLink::before{opacity:0}
+.deliveryLink:is(:hover,:focus-visible) svg{color:#4565bc;transform:translateX(2px)}
+.deliveryLink:focus-visible{outline:2px solid #afc3f8;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){.dev .deliveryLink,.deliveryLink svg,.deliveryLink::before{transition:none}}
+
+.productGrants{container-type:inline-size;min-width:0}
+.grantHead,.grantForm,.grantHead h3,.grantEmpty{display:flex;align-items:center;gap:9px}
+.grantHead{justify-content:space-between;gap:16px;margin:0 0 20px}
+.grantHead h3{font-size:16px;margin:0;color:#191c22}
+.grantHead h3 span{font-size:12px;font-weight:500;line-height:20px;background:#f1f3f6;color:#576173;padding:0 7px;border-radius:8px}
+.grantHead p{margin:5px 0 0;font-size:13px}
+.grantForm{flex:none}
+.grantForm select{width:clamp(220px,30cqw,340px);min-width:0}
+.grantForm .primary{gap:6px;white-space:nowrap;height:36px}
+.grantNotice .devNote{width:fit-content;max-width:100%;padding:0;gap:10px;margin:5px 0 0;border:0;background:none;color:#47596f;line-height:1.65;overflow-wrap:anywhere}
+.grantEmpty{flex-direction:column;justify-content:center;height:160px;border:1px dashed #dce1ea;border-radius:12px;color:#788291;background:#fcfcfd}
+.grantClient,.unlinkGrant{gap:7px;white-space:nowrap}
+.grantClient svg{color:#778398}
+.grantClient span{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.grantClient:hover{color:#345aca}
+.productGrants code{font:13px ui-monospace,Consolas,monospace;color:#586274}
+.unlinkGrant{color:#626d7f;padding:6px 8px;border-radius:7px}
+.unlinkGrant:hover{background:#fff1f1;color:#b33838}
+@container(max-width:760px){
+ .grantHead{align-items:stretch;flex-direction:column;gap:12px}
+ .grantForm select{flex:1;width:0}
+}

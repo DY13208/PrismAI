@@ -120,6 +120,42 @@ export default defineApiRoutes(app=>{
  }))
  router.get(base+'/repos',c=>guarded(c,async()=>c.json(await sync.list())))
  router.get(base+'/repos/:id/members',c=>guarded(c,async()=>c.json(await repos.members(Number(c.req.param('id'))))))
+// Only explicitly enrolled people may use the portal's downstream identities.
+ const members=()=>db('prism.portal_members')
+ router.get(api+'/portal',auth.required(),c=>guarded(c,async()=>{
+  const a=c.get('auth')
+  check(a?.user&&!a.credential&&!c.req.header('x-api-key')&&!await auth.isScopedSession(a,c.req.raw),'请使用工作台登录',403)
+  const u=await users.get(a.user.id)
+  check(u?.kind==='person'&&!u.disabledAt,'账号不可用',403)
+  await accounts.ready()
+  const admin=await root(u.id)
+  check(admin||await members().where({person:u.id}).first(),'尚未开通统一账号',403)
+  return c.json({id:u.id,name:u.name,admin,verifiedEmail:u.emailVerified?u.email:null})
+ }))
+ router.get(base+'/accounts',c=>guarded(c,async()=>{
+  await accounts.ready()
+  const page=Math.max(1,parseInt(c.req.query('page'),10)||1)
+  const result=await users.list({kind:'person',page,pageSize:15,search:(c.req.query('q')||'').trim().slice(0,100)})
+  const ids=result.items.map(u=>u.id)
+  const enrolled=new Set(await members().whereIn('person',ids).pluck('person'))
+  const synced=new Set(await db('prism.git_accounts').whereIn('person',ids).pluck('person'))
+  const items=await Promise.all(result.items.map(async u=>({
+   id:u.id,name:u.name,username:u.username,email:u.email,disabled:!!u.disabledAt,
+   admin:await root(u.id),managed:enrolled.has(u.id),git:synced.has(u.id)
+  })))
+  return c.json({items,total:result.total})
+ }))
+ router.post(base+'/accounts',c=>guarded(c,async()=>{
+  const {id}=await c.req.json()
+  check(typeof id==='string'&&/^(?:[0-9]{1,24}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(id),'账号编号无效')
+  const u=await users.get(id)
+  check(u?.kind==='person'&&!await root(id),'仅支持普通成员')
+  await accounts.ready()
+  if(!u.disabledAt)await members().insert({person:id}).onConflict('person').ignore()
+  await accounts.ensure(id)
+  return c.json({ok:true})
+ }))
+
  router.get(base+'/developers',c=>guarded(c,async()=>c.json(await repos.developers(c.req.query('q')||''))))
  router.post(base+'/repos',c=>guarded(c,async()=>{
  const b=await c.req.json()

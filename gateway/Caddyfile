@@ -2,6 +2,7 @@
     handle /apps.json {
         root * /srv/portal
         header Cache-Control no-store
+        header X-Portal-Host "{$PUBLIC_HOST}"
         header X-Core-Url "{$CORE_URL}"
         file_server
     }

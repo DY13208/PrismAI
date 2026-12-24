@@ -37,7 +37,8 @@
 .repoChoices button:hover{background:#f3f5f8}
 .repoMore{margin:0 0 10px;font-size:13px}
 .repoMore summary{cursor:pointer;color:#485366;margin-bottom:10px}
-.dialog.catalog{scrollbar-width:thin;scrollbar-color:#d5dae2 transparent}
+.dialog.dialog.catalog{scrollbar-width:none}
+.dialog.catalog::-webkit-scrollbar{display:none}
 @keyframes spin{to{transform:rotate(1turn)}}
 @keyframes foundIn{from{opacity:0;transform:translateY(6px)}}
 @media(prefers-reduced-motion:reduce){.entry .found,.spin{animation:none}}

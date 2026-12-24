@@ -16,7 +16,8 @@ const slug=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,m=>/^[._-]$/.tes
 export function createAccounts(db,{users,root}){
  const running=new Map()
  let setup
- const ready=()=>setup??=db.raw('CREATE TABLE IF NOT EXISTS prism.git_accounts(person text primary key, login text unique not null, state text not null)').catch(e=>{setup=undefined;throw e})
+ const ready=()=>setup??=db.raw('CREATE TABLE IF NOT EXISTS prism.git_accounts(person text primary key, login text unique not null, state text not null)')
+  .then(()=>db.raw('CREATE TABLE IF NOT EXISTS prism.portal_members(person text primary key)')).catch(e=>{setup=undefined;throw e})
  const wanted=async u=>({name:u.name||'',email:u.email,admin:await root(u.id),off:!!u.disabledAt})
  /** False when the account no longer exists in Gitea. */
  async function update(login,w){
@@ -80,12 +81,12 @@ export function createAccounts(db,{users,root}){
   return next
  }
  return {
-  ensure,
+  ensure,ready,
   async known(){await ready();return new Map((await db('prism.git_accounts')).map(r=>[r.login,r.person]))},
   /** Disabling someone in Core also has to stop the access tokens they made in Gitea. */
   async tick(){
    const skipped=e=>console.error('Prism accounts skipped',e.name,e.code,e.message?.slice(0,150))
-   try{await ready();for(const {person} of await db('prism.git_accounts').select('person'))await ensure(person).catch(skipped)}
+   try{await ready();for(const {person} of await db('prism.git_accounts').select('person').union(db('prism.portal_members').select('person')))await ensure(person).catch(skipped)}
    catch(e){skipped(e)}
   },
  }

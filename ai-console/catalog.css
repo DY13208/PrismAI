@@ -30,13 +30,28 @@
 @media(max-width:520px){.catalog .entry footer button{padding:0 9px}.quick div{padding:8px}.app main nav:has(.addEntry) .actions button:first-child{display:none}.app main nav:has(.addEntry) .actions button:last-child{border-radius:8px}}
 .entrySelect{font-size:13px;color:#475569;min-width:0}.entrySelect>button{justify-content:space-between;color:#151d2c;border:1px solid #dce2eb;border-radius:8px;height:36px;font-size:14px;width:100%;margin:7px 0 16px;padding:0 10px;box-shadow:0 1px 2px #00000008}.entryMenu{min-width:var(--radix-popover-trigger-width)}
 .customerPicker{margin:12px 0 18px}
-.customerPicker>button{margin-bottom:5px}
-.customerPicker small,.catalogName small{display:block;color:#64748b;font-size:12px;font-weight:400}
-.customerOptions{width:var(--radix-popover-trigger-width);max-height:min(300px,var(--radix-popover-content-available-height));overflow:auto}
-.customerOptions input{width:100%;padding:8px 10px;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:4px}
-.customerOptions p{padding:10px;color:#64748b}
-.customerOptions button[aria-checked=true]{color:#2563eb}
-.customerPicker span,.catalogClients,.catalogName small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.customerField{position:relative;min-height:42px;padding:6px 36px 6px 6px;margin:7px 0 6px;border:1px solid #dfe3ea;border-radius:10px;background:#f8f9fb}
+.customerField:focus-within,.customerField:has([data-state=open]){border-color:#aab8d1;box-shadow:0 0 0 3px #536fb810}
+.customerField>button{position:absolute;inset:0;width:100%;padding:0 11px;justify-content:space-between;font-size:14px;color:#64748b}
+.customerField>button svg{margin-left:auto;transition:transform .18s}
+.customerField>button[data-state=open] svg{transform:rotate(180deg)}
+.customerTags,.customerChoices{display:flex;gap:6px;flex-wrap:wrap;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.customerTags{max-height:103px;padding:1px 2px 2px;position:relative;cursor:pointer}
+.customerField:has(.customerTags)>button{left:auto;width:36px;padding:0 10px}
+.customerTag{display:flex;align-items:center;gap:3px;pointer-events:auto;min-width:0;max-width:calc(50% - 4px);height:29px;padding:0 4px 0 9px;border-radius:7px;background:white;color:#222834;box-shadow:0 1px 3px #11182718,0 0 0 1px #1118270d}
+.customerTag button{flex:none;justify-content:center;width:20px;height:20px;border-radius:5px;color:#757e8b}
+.customerTag button:hover{background:#f1f2f5;color:#17191c}
+.customerPicker small{display:block;color:#64748b;font-size:12px;font-weight:400;margin:0}
+.customerOptions{display:flex;flex-direction:column;width:var(--radix-popover-trigger-width);max-height:min(290px,var(--radix-popover-content-available-height));background:white;border:1px solid #e1e5ec;box-shadow:0 8px 26px #11182718;border-radius:12px;padding:6px;z-index:20;color:#313946;font-size:13px;overflow:auto}
+.customerOptions input{width:100%;padding:8px;border:0;border-bottom:1px solid #edf0f5;border-radius:0;margin:0;flex:none;outline-offset:-2px}
+.customerChoices{padding:9px 3px;min-height:48px;align-content:flex-start}
+.customerChoices button{max-width:calc(50% - 3px);padding:6px 9px;font-size:13px;border-radius:7px;background:#f2f3f6}
+.customerChoices button:hover{background:#e9effe;color:#3658b5}
+.customerChoices p{margin:5px;color:#64748b}
+.customerOptions>button{justify-content:center;border-top:1px solid #edf0f5;padding:9px 0 4px;flex:none;color:#4157ac}
+.customerChoices span,.customerTag span,.catalogClients,.catalogName small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.catalogName small{color:#64748b;font-size:12px;font-weight:400}
+@media(max-width:460px){.customerChoices button,.customerTag{max-width:100%}}
 .catalogClients,.catalogName small{max-width:165px;text-align:left}
 .paged .item{max-width:100%}
 .catalogName{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:2px;text-align:left;line-height:1.35}

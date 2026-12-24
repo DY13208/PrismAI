@@ -1,3 +1,4 @@
+import {Accounts} from './Accounts'
 import {live,api,change as persist,cloud,load,reload,dated,gitShown} from './live'
 import {storageKey} from './scope'
 import {Development,logProduct,publication,canPublish} from './Development'
@@ -13,7 +14,7 @@ import {Customers} from './customers'
 import './packages.css'
 import {EntryPanel,Actions,empty,labels,type Entry,type Mode,type StatusAction} from './Catalog'
 import PagedTable from './PagedTable'
-import React,{useState as state,useEffect} from 'react'
+import React,{useState as state,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
@@ -21,10 +22,11 @@ import {AreaChart,Area,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer} fr
 import {Layers,LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,Search,Bell,PanelLeft,ChevronRight,CalendarDays,Download,Plus,X,ArrowUpRight,ArrowDownRight,Users,CheckCheck,Workflow,Cloud,FileSpreadsheet,ShoppingBag,ChartPie,Radio,Database,ChevronDown,ShieldCheck,ArrowRight} from 'lucide-react'
 import './style.css'
 import './efferd.css'
+import './select.css'
 import Overview from './overview'
 import {BookOpen,CircleHelp,ChevronsUpDown,Sparkles} from 'lucide-react'
-const pages=['运营概览','AI 专家','Skills 技能','MCP 服务','企业客户','授权管理','调用记录','使用分析','代码仓库','版本发布','合规检查','安装包管理','系统设置','组合包','分享管理']
-const icons=[LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,FolderGit2,Tags,Shield,Package,Settings,Layers,Share2]
+const pages=['运营概览','AI 专家','Skills 技能','MCP 服务','企业客户','授权管理','调用记录','使用分析','代码仓库','版本发布','合规检查','安装包管理','系统设置','组合包','分享管理','账号管理']
+const icons=[LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,FolderGit2,Tags,Shield,Package,Settings,Layers,Share2,Users]
 const types=['','专家','Skill','MCP']
 const names=['订单数据分析','电商运营专家','抖音数据查询','商品定价分析','广告投放复盘','供应链专家','ERP 数据同步','财务分析专家','百度网盘','团队销售分析']
 const kind=[2,1,3,2,2,1,3,1,3,2], glyph=[FileSpreadsheet,Bot,Radio,ShoppingBag,ChartPie,Workflow,Database,Bot,Cloud,Users]
@@ -188,7 +190,7 @@ const product=(p:number)=><button className="item" aria-label={productLabels[p]}
 const badge=(s:string)=><span className={'pill '+(['成功','正常','活跃','已发布'].includes(s)?'good':s==='失败'?'bad':'warn')}>{s}</span>
 function exportData(){if(page===6||page===7)return download.current();writeLogs(current)}
 function writeLogs(filtered:typeof logs){const quote=(v:string|number)=>typeof v==='number'?v:'"'+(/^[=+@-]/.test(v)?"'":"")+v.replaceAll('"','""')+'"';let csv=['时间,客户,产品,类型,任务编号,耗时ms,状态',...filtered.map(l=>[stamp(l.t),clients[l.c],productLabels[l.p],types[kind[l.p]],'T'+l.task,l.ms,l.ok?'成功':'失败'].map(quote).join(','))].join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));a.download='调用记录.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
-const toolActions=<>{!route&&page===5&&<button className="primary addEntry" onClick={()=>(A(''),M('新增授权'))}><Plus size={16}/>新增授权</button>}{page===4&&<button onClick={()=>{setStorageError('');M('导入企业客户')}}>导入表格</button>}{entryPage&&<button className="primary addEntry" onClick={()=>edit(empty(page,entries.length),'新增')}><Plus size={16}/>新增{labels[page]}</button>}</>
+const toolActions=<>{!route&&(page===6||page===7)&&<button className="primary" onClick={exportData}><Download size={16}/>导出记录</button>}{!route&&page===5&&<button className="primary addEntry" onClick={()=>(A(''),M('新增授权'))}><Plus size={16}/>新增授权</button>}{page===4&&<button onClick={()=>{setStorageError('');M('导入企业客户')}}>导入表格</button>}{entryPage&&<button className="primary addEntry" onClick={()=>edit(empty(page,entries.length),'新增')}><Plus size={16}/>新增{labels[page]}</button>}</>
 const shared={download,range,setRange,toolActions,bin,id:page,days,setDays:N,index:idx,size,jump:J,resize:setSize}
 const initialFilters:Record<string,string[]>={}
 if(cust>=0)initialFilters['企业客户']=[clients[cust]]
@@ -222,20 +224,61 @@ useEffect(()=>{
 },[])
 useEffect(()=>{if(modal)setDrawer(false)},[modal])
 const compact=!mobile&&collapsed
+const rail=useRef<HTMLElement>(null)
+useEffect(()=>{
+ const side=rail.current,mark=side?.querySelector<HTMLElement>('.sideMark')
+ if(!side||!mark)return
+ const place=(btn:HTMLElement|null)=>{
+  if(!btn){mark.style.opacity='0';return}
+  mark.style.opacity='1'
+  mark.style.width=btn.offsetWidth+'px'
+  mark.style.height=btn.offsetHeight+'px'
+  mark.style.transform='translate('+btn.offsetLeft+'px,'+btn.offsetTop+'px)'
+ }
+ const active=()=>side.querySelector<HTMLElement>('.navItem.on')
+ const itemAt=(node:EventTarget|null)=>node instanceof Element?node.closest<HTMLElement>('.navItem'):null
+ const hover=()=>side.querySelector<HTMLElement>('.navItem:hover')
+ let last:HTMLElement|null=null
+ const move=(e:PointerEvent)=>{
+  const btn=itemAt(e.target)
+  if(!btn)return
+  last=btn
+  place(btn)
+ }
+ const leave=()=>{last=null;place(active())}
+ const sync=()=>place(hover()||itemAt(document.activeElement)||last||active())
+ place(active())
+ side.classList.add('tracking')
+ side.addEventListener('pointermove',move)
+ side.addEventListener('pointerleave',leave)
+ side.addEventListener('scroll',sync)
+ side.addEventListener('focusin',sync)
+ const watch=new ResizeObserver(sync)
+ watch.observe(side)
+ return ()=>{
+  side.classList.remove('tracking')
+  side.removeEventListener('pointermove',move)
+  side.removeEventListener('pointerleave',leave)
+  side.removeEventListener('scroll',sync)
+  side.removeEventListener('focusin',sync)
+  watch.disconnect()
+ }
+},[mobile,drawer,compact,page])
 function item(i:number){
  const Icon=icons[i]
- return <button key={i} aria-label={pages[i]} aria-current={page===i?'page':undefined} title={compact?pages[i]:undefined} className={page===i?'on':''} onClick={()=>{setDrawer(false);go(i)}}><Icon size={19}/><span className="txt">{pages[i]}</span></button>
+ return <button key={i} aria-label={pages[i]} aria-current={page===i?'page':undefined} title={compact?pages[i]:undefined} className={page===i?'navItem on':'navItem'} onClick={()=>{setDrawer(false);go(i)}}><Icon size={19}/><span className="txt">{pages[i]}</span></button>
 }
 const toggle=()=>{if(mobile)setDrawer(v=>!v);else{localStorage.setItem(storageKey('rail'),String(!collapsed));B(!collapsed)}}
 const search=()=>{M('全局搜索')}
 const account=(active:string)=><Account modal={active} open={M} count={tools.filter(t=>t.pack&&!t.deleted).length}/>
-const sidebar=<aside className="side" aria-label="主导航">
+const sidebar=<aside ref={rail} className="side" aria-label="主导航">
+<i className="sideMark" aria-hidden="true"/>
 <div className="logo"><button aria-label="首页" onClick={()=>go(0)}><svg viewBox="221 202 583 583" fill="currentColor" aria-hidden="true"><path d="M470 235H555L673 442L565 572L527 547L507 403H375zM496 416V544Q496 547 493 549L407 610L485 753H293Q286 753 282 747L235 665Q231 657 235 649L345 456zM695 482L575 578L637 628L633 633L528 577Q515 571 502 577L424 613L534 753H731Q738 753 742 747L790 665Q794 657 790 649z"/></svg><span className="txt">棱镜 AI</span></button>
 <button aria-label={mobile?'关闭导航':compact?'展开菜单':'折叠菜单'} onClick={toggle}><PanelLeft/></button></div>
 <button className="query" title="搜索" onClick={search}><Search/><span className="txt">搜索…</span><kbd>Ctrl K</kbd></button>
 <small>工作平台</small>{[0,4,1,2,3,13,7].map(item)}
 <small>研发中心</small>{[8,9,10,11].map(item)}
-<small>管理</small>{[5,14,6,12].map(item)}
+<small>管理</small>{[5,14,6,15,12].map(item)}
 <div className="spacer"/>
 <div className="news"><div><Sparkles/>工作提醒</div><button onClick={()=>M('到期提醒')}>即将到期 · {due.length}</button><button onClick={()=>go(4)}>客户跟进</button><button onClick={()=>go(6)}>全部调用记录</button></div>
 <button title="帮助中心" onClick={()=>M('帮助中心')}><CircleHelp/><span className="txt">帮助中心</span></button>
@@ -245,9 +288,10 @@ const sidebar=<aside className="side" aria-label="主导航">
 if(sessionStorage.getItem(storageKey('prism-exit'))==='1')return account('入口')
 return <div className={compact?'app small':'app'}>
 {mobile?<D.Root open={drawer} onOpenChange={setDrawer}><D.Portal><D.Overlay className="drawer-bg"/><D.Content aria-describedby={undefined} asChild><div><D.Title style={{position:'absolute',clipPath:'inset(100%)'}}>导航菜单</D.Title>{sidebar}</div></D.Content></D.Portal></D.Root>:sidebar}
-<main><nav><button className="mobileToggle" aria-label="打开导航" onClick={toggle}><PanelLeft size={18}/></button><h1>{route?'产品详情':pages[page]}</h1><div className="grow"/>{!route&&((analytics&&!reportTool)||page===6)&&<button className="primary" onClick={exportData}><Download size={16}/>导出记录</button>}<div className="actions"><button onClick={()=>M('AI 运营简报')}><Sparkles size={16}/>AI 简报</button><button aria-label="更多操作" onClick={()=>M('更多操作')}><ChevronDown size={14}/></button></div></nav>
+<main><nav><button className="mobileToggle" aria-label="打开导航" onClick={toggle}><PanelLeft size={18}/></button><h1>{route?'产品详情':pages[page]}</h1><div className="grow"/><div className="actions"><button onClick={()=>M('AI 运营简报')}><Sparkles size={16}/>AI 简报</button><button aria-label="更多操作" onClick={()=>M('更多操作')}><ChevronDown size={14}/></button></div></nav>
 <article>
-{!route&&page>12&&<Shares key={page} page={page} keys={keys} clients={clients} go={go} refresh={()=>{reread().catch(()=>{})}}/>}
+{!route&&page===15&&<Accounts/>}
+{!route&&(page===13||page===14)&&<Shares key={page} page={page} keys={keys} clients={clients} go={go} refresh={()=>{reread().catch(()=>{})}}/>}
 {(route||page>=8&&page<=12)&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
 <div hidden={!!route}>{page===0?<Overview clients={clients} live={people.map(r=>!r.deleted)} logs={logs} go={go} detail={detail} open={M} people={people} licenses={keys}/>:null}
 {analytics&&!route&&live&&<div className="vh vhAnalysis"><div className="vhTabs"><button aria-pressed={!reportTool} onClick={()=>showReport(null)}>用量概览</button><button disabled={!products.length} aria-pressed={!!reportTool} onClick={()=>{if(!reportTool||reportTool.deleted)inspectReport(products[0].p)}}>评测报告</button></div>

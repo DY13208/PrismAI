@@ -3,6 +3,8 @@ import {pathToFileURL} from 'node:url'
 import {ZipWriter,TextReader,Uint8ArrayWriter} from '@zip.js/zip.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import Excel from 'exceljs'
+import {Uint8ArrayReader} from '@zip.js/zip.js'
 let b=await chromium.launch({channel:'chrome'})
 try{
 let p=await b.newPage({viewport:{width:1440,height:1050}})
@@ -21,6 +23,12 @@ for(const [title,label,name,path,content] of [
  await zip.add(path,new TextReader(content))
  await zip.add('scripts/utils/read.py',new TextReader('print(42)'))
  await zip.add('scripts/main.py',new TextReader('# demo source'))
+ if(label==='技能'){
+  const book=new Excel.Workbook()
+  book.addWorksheet('订单').addRows([['订单号','商品名称','数量'],['001','样品',2]])
+  book.addWorksheet('说明').addRow(['核对订单'])
+  await zip.add('references/订单信息模板.xlsx',new Uint8ArrayReader(await book.xlsx.writeBuffer()))
+ }
  const buffer=Buffer.from(await zip.close())
  await d.locator('input[type=file]').setInputFiles({name:name+'.zip',mimeType:'application/zip',buffer})
  await d.getByText(/基础检查通过/).waitFor()
@@ -28,8 +36,14 @@ for(const [title,label,name,path,content] of [
  await tap('确认新增',d)
  await tap(name)
  await tap('源代码');await p.locator('.ft-list button').first().waitFor()
- assert.equal(await p.locator('.ft-header').innerText(),'文件目录')
+ assert.equal(await p.locator('.ft-header b').innerText(),'文件目录')
  assert.equal(await p.locator('.ft-preview').count(),0)
+ if(label==='技能'){
+  await tap('订单信息模板.xlsx')
+  await p.getByText('商品名称',{exact:true}).waitFor()
+  await tap('说明',p.locator('.ft-sheets'));await p.getByText('核对订单').waitFor()
+  await tap('返回文件树')
+ }
  await tap('scripts');assert.equal(await p.locator('.ft-children[inert]').count(),1)
  await tap('scripts');await tap('read.py')
  await p.getByText('print(42)').waitFor();await tap('返回文件树')

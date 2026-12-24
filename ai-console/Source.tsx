@@ -80,17 +80,22 @@ export function RepoFields({r,set}:{r:Entry;set:(next:Entry)=>void}){
  {field('commit','提交 SHA（可选）','完整的 Git 提交哈希')}
  <p>{live?'保存时会锁定提交并归档 ZIP。请授予 prism-bot 仓库读取权限。':'仅登记来源，请勿填写令牌。'}</p></>
 }
-export function Version({v,compact=false}:{v:Snapshot,compact?:boolean}){
+export function Version({v,compact=false,selector}:{v:Snapshot,compact?:boolean,selector?:React.ReactNode}){
  const [opened,setOpened]=useState(false)
  const [msg,say]=useState('')
  const {pack,repo}=v
+ const download=pack&&<button type="button" onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file);say('')}catch{say('文件不可用')}}}><Download size={14}/>下载压缩包</button>
+ if(pack&&!compact)return <>
+  <FileTree key={pack.hash} hash={pack.hash} actions={<div className="ft-actions">{selector}{download}</div>}/>
+  {msg&&<div role="alert">{msg}</div>}
+ </>
  return <div className="versionInfo">
  <b>{v.identifier} · v{v.version}</b>
  {v.saved&&<small>{new Date(v.saved).toLocaleString()} · {v.owner||'未指定负责人'}</small>}
  {pack&&<><div>{pack.file} · {(pack.size/1024).toFixed(1)} KB · {pack.files} 个文件</div>
- {compact?<details onToggle={e=>setOpened(e.currentTarget.open)}><summary>查看文件树</summary>{opened&&<FileTree key={pack.hash} hash={pack.hash}/>}</details>:<FileTree key={pack.hash} hash={pack.hash}/>}
+ <details onToggle={e=>setOpened(e.currentTarget.open)}><summary>查看文件树</summary>{opened&&<FileTree key={pack.hash} hash={pack.hash}/>}</details>
  <details><summary>SHA-256 文件指纹</summary>{pack.hash}</details>
- <div className="packButtons"><button onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file)}catch{say('文件不可用')}}}><Download size={14}/>下载压缩包</button>
+ <div className="packButtons">{download}
  {live&&<button onClick={async()=>{try{const url=await share(pack.hash);try{await navigator.clipboard.writeText(url);say('已复制，持链接者 24 小时内可下载')}catch{say(url)}}catch(e){say((e as Error).message)}}}><Link2 size={14}/>复制 24 小时下载链接</button>}
  {!live&&v.link&&<button onClick={async()=>{try{await navigator.clipboard.writeText(v.link!);say('已复制托管链接')}catch{say(v.link!)}}}><Link2 size={14}/>复制下载链接</button>}</div>{msg}</>}
  {live&&(v as any).mirror&&<p>Gitea 归档 · <a href={gitOpen((v as any).mirror.url+'/src/commit/'+(v as any).mirror.commit+'/'+(v as any).mirror.path)} target="_blank" rel="noopener noreferrer">{(v as any).mirror.commit.slice(0,12)} ↗</a></p>}

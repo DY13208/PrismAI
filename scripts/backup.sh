@@ -9,6 +9,7 @@ docker exec nocobase-platform-postgres-1 pg_dump -U nocobase -d core -Fc -f /tmp
 docker cp nocobase-platform-postgres-1:/tmp/studio.dump "$dest/studio.dump"
 docker cp nocobase-platform-postgres-1:/tmp/core.dump "$dest/core.dump"
 docker run --rm -v nocobase-platform_studio:/data -v "$dest:/backup" alpine tar czf /backup/studio-storage.tgz -C /data .
+docker run --rm -v nocobase-platform_portal-identities:/data -v "$dest:/backup" alpine tar czf /backup/portal-identities.tgz -C /data .
 docker run --rm -v nocobase-platform_core:/data -v "$dest:/backup" alpine tar czf /backup/core-storage.tgz -C /data .
 docker run --rm -v nocobase-platform_git:/data -v "$dest:/backup" alpine tar czf /backup/gitea.tgz -C /data .
 docker run --rm -v nocobase-platform_minio:/data -v "$dest:/backup" alpine tar czf /backup/minio.tgz -C /data .

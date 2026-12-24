@@ -20,6 +20,11 @@ nav .actions{display:flex;gap:1px;border:1px solid white;border-radius:10px;over
 .side .query{background:white;box-shadow:0 1px 3px #0001,0 0 0 1px #00000005;padding-right:8px}
 .side kbd{background:#f5f5f5;border:0;padding:4px 6px;border-radius:5px}
 .side .on{background:#ebebeb;font-weight:500;color:#151515}
+.sideMark{position:absolute;left:0;top:0;border-radius:8px;background:#ebebeb;pointer-events:none;opacity:0;z-index:0;transition:transform .16s ease,width .16s ease,height .16s ease,opacity .12s ease}
+.side .navItem{position:relative;z-index:1}
+.side.tracking .navItem,.side.tracking .navItem:hover,.side.tracking .navItem.on{background:transparent}
+.side.tracking .navItem:hover{color:#111}
+@media (prefers-reduced-motion:reduce){.sideMark{transition:none}}
 .side small{font-size:12px;margin:24px 8px 8px;line-height:16px;color:#777}
 .side .spacer{flex:auto;min-height:32px}
 .side .news{background:white;border-radius:11px;box-shadow:0 1px 3px #0001,0 0 0 1px #00000005;padding:8px;margin-bottom:6px}

@@ -135,7 +135,7 @@ try{
    await d.locator('input[type=file]').setInputFiles({name:id+'.zip',mimeType:'application/zip',buffer})
    await d.getByText(expected,{exact:true}).waitFor()
    await tap('所属客户',d)
-   for(const name of ['验收测试客户','验收客户二'])await f.getByRole('checkbox',{name,exact:true}).click()
+   for(const name of ['验收测试客户','验收客户二'])await f.locator('.customerChoices').getByRole('button',{name,exact:true}).click()
    await f.getByText('完成 · 已选 2 家').click()
    await tap('确认新增',d);await d.waitFor({state:'hidden',timeout:60000})
    const product=(await state()).catalog.tools.at(-1)

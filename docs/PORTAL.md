@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 在 NocoBase 3 中构建 | 由 Core 应用或官方插件注册客户端页面、服务端接口与权限，发布后在 apps 添加 source 为 core、route 为页面相对路径的条目 | 由同一 Core 管理登录和数据权限 |
 | 在 NocoBase 无代码版中搭建 | 仅在已有独立无代码实例时填写 sources.nocobaseLowCode.base，例如该实例的 HTTPS 根地址。在实例内建表和设计页面，复制页面相对路径及必要的菜单标识到 route | 独立实例管理登录、角色及数据库。尚未安装或连接该实例 |
-| 使用 Grist 搭建表格、表单、图表 | 本机选择数据与页面，用已绑定的 Core 管理员登录。导入 Excel 或 CSV，在文档里添加页面和组件。用 source 为 grist、route 为文档相对路径添加快捷入口 | 本机单设计账号，独立卷。导入内容不自动进入 Core |
+| 使用 Grist 搭建表格、表单、图表 | 本机选择在线表格，用已开通的 Core 账号登录。导入 Excel 或 CSV，在文档里添加页面和组件。用 source 为 grist、route 为文档相对路径添加快捷入口 | 每名成员有独立身份，文档另行授权。导入内容不自动进入 Core |
 | 嵌入已有 ERP、WMS 或 MES | 将对应条目设为 url，去掉 source 与 route，填入可信 HTTPS 地址，启用前检查系统自身允许嵌入 | 系统保留原登录和授权，未配置单点登录或数据同步 |
 
 例如已上线的知识库在目录中使用以下配置。业务模块同样可以只写相对路由，无需独立服务器。
@@ -27,12 +27,17 @@
 
 顶部仅显示应用级入口。已有原生菜单的页面可设置 `"parent":"biz"`，保留原有深链接并高亮业务入口。例如 #knowledge 和 #projects。
 
-## 本机管理员统一登录
+## 统一账号管理
 
-在 http://127.0.0.1:13000/ 使用 admin@core.local 和 .env 中的 CORE_PASSWORD 登录。工作台检查 Core 会话，成功后会显示开发、数据与页面。请使用同一主机名。普通用户只见业务侧授权页面。
+超级管理员在「棱镜 AI → 管理 → 账号管理」开通普通成员。已有人员可直接点「开通」，不必重复建号。支持搜索、同步、停用和启用。授权密钥与员工账号分开管理。
 
-- 仅为本机工作台配置。业务身份按固定 UUID 绑定，检查账号已验证且未停用。Studio 的登录凭据通过 Docker Compose secret 从 STUDIO_PASSWORD 传给 login 服务。代理使用 Studio 官方密码登录并校验目标用户 ID，子会话保存在内存。更改 Studio 初始管理员密码时需同步更新 .env 并重新创建 login 容器。未使用企业 OIDC。
-- Grist 1.7.23 只监听本机 13003，Caddy 通过 login 校验绑定后向 Grist 转发 designer@platform.local。旧版 Grist 独立密码登录已停用。旧脚本 grist-auth.py 不再适用。
+- 工作台、业务应用与棱镜使用 Core 身份。棱镜管理接口和账号管理仅限 root。新成员不自动获得私有仓库、业务数据或管理权限。
+- 代码仓库使用 Core 用户名或邮箱及密码。开通时同步，后台每分钟重试。若提示账号已保存但未同步，请在原记录中重试。
+- 同一主机名的工作台通过 Core 会话进入开发环境。普通成员第一次访问时自动创建独立的 Studio 账号，系统按 Core ID 绑定。在线表格入口仅在本机提供，首次访问加入 Grist 工作区，默认没有文档权限。成员的内部邮箱是 p 加去掉连字符的 Core ID 加 @portal.invalid，可用来授予文档权限。
+- 系统设置的主账号需同时满足 root、已验证邮箱和 CORE_ADMIN_EMAIL 匹配，才能沿用原 Studio 管理员与表格设计账号。部署前核对现有数据库管理员邮箱和 .env 里的 CORE_ADMIN_EMAIL、STUDIO_ADMIN_EMAIL、STUDIO_PASSWORD。更改初始变量不会更改已建账号。
+- 统一登录不复制 Core 密码。Studio 桥接凭据在 portal-identities 卷中，备份文件 portal-identities.tgz 必须保密，与 Studio 和 Core 数据一起还原。首次升级需重新构建 Core 并更新 login、gateway、grist。未接入系统及独立域名不共享会话。
+- 从 http://127.0.0.1:13000/ 进入。表格入口可通过同一台机器的本地端口 13003 使用。
+
 - 绑定票据为 8 小时的 HttpOnly 严格同站 Cookie。业务会话失效时受保护的新请求会被拒绝。请使用顶部退出登录，关闭页面前先保存改动。当前浏览器以外的其他设备、独立登录的 CLI/API、已有长连接不保证同时注销。独立服务的原生登录仍保留。
 - 只在受信任开发机使用，避免同一主机名上运行不可信服务，端口无法隔离 Cookie。局域网单点登录须另行部署 HTTPS、独立域名和正式企业身份服务。不要将管理密码、.env 或备份提交到 Git。
 - 登录桥接源码位于 gateway/login.mjs。重新部署需同步 compose.yml、gateway、config/grist 及私有环境变量。测试命令为 python check-login.py 和 python scripts/check-grist.py。

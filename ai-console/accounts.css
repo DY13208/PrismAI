@@ -1,0 +1,25 @@
+.acct{font-size:13px;color:#192232;min-width:0}
+.acctTools,.acctTools label,.acct button,.acct footer{display:flex;gap:8px;align-items:center}
+.acctTools{justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
+.acctTools label{padding:0 10px;border:1px solid #dce2ea;border-radius:8px;color:#737b88}
+.acct .acctTools input{width:214px;border:0;box-shadow:none;padding:0;height:32px}
+.acct button{display:inline-flex;justify-content:center;border-radius:8px;padding:7px 10px}
+.acct button:hover{background:#f3f5f8}
+.acct button.acctPrimary{background:#19191b;color:white;padding:8px 14px}
+.acct button:disabled{opacity:.45;cursor:default}
+.acctGrid{border:1px solid #dfe4ed;overflow:auto;border-radius:10px}
+.acctGrid table{border-collapse:collapse;width:100%;min-width:740px;text-align:left;font-size:13px}
+.acctGrid :is(td,th){padding:12px 16px;text-align:left;white-space:nowrap}
+.acctGrid th{background:#fafbfc;color:#626b7b;font-weight:500}
+.acctGrid td{border-top:1px solid #edf0f5}
+.acctGrid small{display:block;margin-top:4px;color:#747c89}
+.acctGrid td span{border-radius:20px;padding:4px 9px;font-size:12px;background:#f1f2f4}
+.acctGrid td span.on{background:#eaf8f2;color:#22785d}
+.acctGrid p{text-align:center;padding:32px}
+.acct footer{margin-top:12px;justify-content:flex-end}
+.acct p{font-size:13px;color:#657083;line-height:1.65;margin:14px 0}
+.acct [role=alert]{color:#b63937}
+.acct [role=status]{color:#22785d}
+.acct form label{display:grid;gap:5px;margin-bottom:12px}
+.acct form input{border:1px solid #dce2ea;border-radius:8px;padding:9px 10px;width:100%;font:inherit}
+.acct form button{width:100%;height:38px}

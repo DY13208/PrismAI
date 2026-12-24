@@ -61,10 +61,10 @@ function armPrismWait(){
    if(current==='prism'&&!entries.get('prism')?.focused)document.documentElement.dataset.prismReady='1';
  },4000);
 }
-const local=['127.0.0.1','localhost'].includes(location.hostname);
+let local=['127.0.0.1','localhost'].includes(location.hostname);
 const exitButton=document.querySelector('#logout');
-const linked=new Set(['dev','data','prism']);
-let granted=false, exiting=false, pending;
+const linked=new Set(['dev','data','prism','sheets']);
+let admin=false, granted=false, exiting=false, pending;
 const handshake=async(path='')=>fetch('/main/_sso'+path,{method:'POST',headers:{'X-Portal':'1'},cache:'no-store'});
 async function syncLogin(){
  if(!local||exiting)return;
@@ -73,17 +73,18 @@ async function syncLogin(){
    const response=await handshake();
    if(![200,401].includes(response.status))throw Error('身份验证暂不可用');
    if(exiting)return;
-   const previous=granted;
+   const previous=granted,wasAdmin=admin;
+   admin=response.ok&&await response.text()==='linked';
    granted=response.ok;
    exitButton.hidden=!granted;
    for(const id of linked){
      const item=entries.get(id);
      if(!item)continue;
-     item.button.hidden=!granted;
-     if(!granted&&item.frame.hasAttribute('src'))item.frame.removeAttribute('src');
+     item.button.hidden=!granted||(!admin&&['data','prism'].includes(id));
+     if(item.button.hidden&&item.frame.hasAttribute('src'))item.frame.removeAttribute('src');
    }
    if(previous&&!granted){location.replace('/#'+home);location.reload();return}
-   if(granted!==previous)show();
+   if(granted!==previous||admin!==wasAdmin)show();
  })().finally(()=>{pending=null});
  return pending;
 }
@@ -98,7 +99,7 @@ exitButton.onclick=async()=>{
 };
 function show(){
  const requested=location.hash.slice(1)||home;
- const key=local&&linked.has(requested)&&!granted?'biz':requested;
+ const key=local&&linked.has(requested)&&(!granted||entries.get(requested)?.button.hidden)?'biz':requested;
  const active=entries.get(key)?.parent||key;
  header.hidden=key==='prism'||!!entries.get(key)?.focused;
  if(key==='prism')document.documentElement.dataset.boot='prism';
@@ -121,6 +122,9 @@ try{
  const response=await fetch('/apps.json',{cache:'no-store'});
  const coreOrigin=(response.headers.get('X-Core-Url')||'').trim().replace(/\/+$/,'');
  const {sources,apps}=await response.json();
+ // Only a same-host deployment can share the Core session cookie.
+ const configuredHost=response.headers.get('X-Portal-Host');
+ if(location.hostname===configuredHost&&(!coreOrigin||new URL(coreOrigin).hostname===location.hostname))local=true;
  if(coreOrigin&&!['localhost','127.0.0.1'].includes(location.hostname)&&!/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)){sources.core={...sources.core,base:coreOrigin+'/main'};}
  for(const item of apps){
    const {id,title,icon}=item, source=sources[item.source];

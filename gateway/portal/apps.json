@@ -11,6 +11,7 @@
     {"id":"projects","title":"项目","source":"core","route":"projects","parent":"biz"},
     {"id":"prism","title":"棱镜 AI","source":"core","route":"prism","icon":"layers"},
     {"id":"data","title":"数据与页面","source":"core","route":"designer","icon":"table"},
+    {"id":"sheets","title":"在线表格","source":"grist","icon":"table"},
     {"id":"dev","title":"开发","source":"studio","icon":"code"},
     {"id":"erp","title":"ERP","source":"core","route":"erp","enabled":false},
     {"id":"wms","title":"WMS","source":"nocobaseLowCode","route":"","enabled":false},

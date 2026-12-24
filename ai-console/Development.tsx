@@ -3,7 +3,7 @@ import {live,api,readDev,change as persist,cloud,gitShown} from './live'
 import {storageKey} from './scope'
 import {makeExample} from './sample'
 import React,{useState} from 'react'
-import {GitBranch,Package,ShieldCheck,CloudOff,Box,ArrowLeft,ArrowRight,FileArchive,Download,Pencil,Plus,Check,Clock3,KeyRound,Settings2,FolderGit2,ScrollText,Activity,History,FileCode2,Info} from 'lucide-react'
+import {GitBranch,Package,ShieldCheck,CloudOff,Box,Building2,Link2,Unlink,ArrowLeft,ArrowRight,ChevronRight,FileArchive,Download,Pencil,Plus,Check,Clock3,KeyRound,Settings2,FolderGit2,ScrollText,Activity,History,FileCode2,Info} from 'lucide-react'
 import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import Sync from './Sync'
@@ -166,10 +166,29 @@ export function Development(props:Props){
 type DetailProps=Props&{route:NonNullable<Props['route']>,r:Entry,d:RecordInfo,change:(r:Entry,s:string,fn:(d:RecordInfo)=>void,note?:string)=>void,check:(r:Entry,v:Snapshot)=>void,busy:boolean,notice:React.ReactNode}
 function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,busy,notice,days}:DetailProps){
  const {tab}=route,vs=versions(r),v=vs.find(x=>x.version===route.version)||r
+ const activeTab=React.useRef<HTMLButtonElement>(null)
+ React.useLayoutEffect(()=>{
+  const item=activeTab.current,bar=item?.parentElement
+  if(!item||!bar)return
+  const reveal=()=>{
+   const bounds=bar.getBoundingClientRect(),button=item.getBoundingClientRect()
+   if(button.right>bounds.right-4)bar.scrollLeft+=button.right-bounds.right+4
+   else if(button.left<bounds.left+4)bar.scrollLeft+=button.left-bounds.left-4
+  }
+  reveal()
+  const observer=new ResizeObserver(reveal)
+  observer.observe(bar)
+  return ()=>observer.disconnect()
+ },[tab])
  const t=testOf(d,v),ls=logs.filter(l=>l.p===r.id)
  const [confirm,set]=useState(false),[note,setNote]=useState('')
  const [keyId,choose]=useState('')
- const grant=keys.find(k=>k.id===keyId)
+ const [grantPage,setGrantPage]=useState(0),[grantSize,setGrantSize]=useState(10)
+ const grantStatus=(k:Key)=>k.paused?'已暂停':k.end!==null&&k.end<=Date.now()?'已到期':'正常'
+ const maskedKey=(k:Key)=>'•••• '+k.id.slice(-4)
+ const linked=keys.filter(k=>d.grants.includes(k.id))
+ const available=keys.filter(k=>!d.grants.includes(k.id)&&grantStatus(k)==='正常')
+ const grant=available.find(k=>k.id===keyId)
  const active=d.active||(!live&&r.status==='已发布'?r.version:'')
  const allowed=t?.result==='通过'||(!live&&v.repo?.commit&&t?.result==='待人工复核')
  const counts=[['调用次数',ls.length],['活跃客户',new Set(ls.map(l=>l.c)).size],['成功率',ls.length?(ls.filter(l=>l.ok).length/ls.length*100).toFixed(1)+'%':'—'],['平均耗时',ls.length?Math.round(ls.reduce((n,l)=>n+l.ms,0)/ls.length)+' ms':'—']]
@@ -178,11 +197,11 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  <button className="back" onClick={back}><ArrowLeft size={15}/>返回列表</button>
  <div className="productTitle"><span className="productMark"><Box size={24}/></span><div><h2>{r.name}</h2><small>{labels[r.type]}　·　{r.identifier}　·　v{r.version}</small></div>
  <div className="grow"/>{mark(active?'已发布':r.status)}{!r.deleted&&<button className="editProduct" onClick={()=>edit(r)}><Pencil size={14}/>编辑产品</button>}</div>
- <div className="devTabs">{tabs.map((n,i)=>{const Icon=tabIcons[i];return <button key={n} aria-current={i===tab?'page':undefined} onClick={()=>open(r,i,v.version)}><Icon size={15}/>{n}</button>})}</div>
- {notice}
+ <div className="devTabs" role="group" aria-label="产品详情导航">{tabs.map((n,i)=>{const Icon=tabIcons[i];return <button key={n} aria-current={i===tab?'page':undefined} ref={i===tab?activeTab:null} onClick={()=>open(r,i,v.version)}><Icon size={15}/>{n}</button>})}</div>
+ {tab!==4&&notice}
  {tab===0&&<div className="devSplit"><section><header>产品资料</header><dl>{[['产品标识',r.identifier],['所属客户',r.customerIds?.map(id=>clients[id]).join('、')||'未分配'],['产品负责人',r.owner],['当前版本',r.version],['发布版本',active],['运行环境',r.runtime],['来源',sourceLabel(r)],['绑定时间',time(r.saved)],['功能说明',r.description]].map(([k,val])=><div key={k}><dt>{k}</dt><dd>{val||'—'}</dd></div>)}</dl></section>
- <section><header>研发与交付</header>{[['源代码',sourceLabel(r)],['版本管理',vs.length+' 个版本'],['合规检查',testOf(d,r)?.result||'未检查'],['客户授权',d.grants.length+' 条关联']].map(([n,val],i)=><button className="row" key={n} onClick={()=>open(r,i+1,r.version)}>{n}<span>{val}　→</span></button>)}</section></div>}
- {tab===1&&<section><header>源代码与文件 {selector}</header>{v.pack||v.repo?<Version key={v.version} v={v}/>:<button className="drop" disabled={r.deleted} onClick={()=>edit(r)}><FolderGit2 size={17}/>绑定 ZIP 或代码仓库</button>}</section>}
+ <section><header>研发与交付</header>{[['源代码',sourceLabel(r)],['版本管理',vs.length+' 个版本'],['合规检查',testOf(d,r)?.result||'未检查'],['客户授权',d.grants.length+' 条关联']].map(([n,val],i)=><button className="deliveryLink" key={n} onClick={()=>open(r,i+1,r.version)}>{n}<span>{val}<ChevronRight aria-hidden="true" size={16} strokeWidth={1.8}/></span></button>)}</section></div>}
+ {tab===1&&<div className="sourceBrowser">{!v.pack&&<div className="ft-actions">{selector}</div>}{v.pack||v.repo?<Version key={v.version} v={v} selector={selector}/>:<button className="drop" disabled={r.deleted} onClick={()=>edit(r)}><FolderGit2 size={17}/>绑定 ZIP 或代码仓库</button>}</div>}
  {tab===2&&<section><header>版本历史<button className="primary" disabled={r.deleted} onClick={()=>edit(r)}>新建版本</button></header>
  <VersionHistory versions={vs} selected={v} active={active} releases={d.releases} onSelect={(s:Snapshot)=>open(r,2,s.version)}>
  <div className="devHint">选择要管理的版本。{live?'发布或回滚将切换授权下载版本，已安装的副本不会自动更新。':'发布或回滚仅更新演示记录。'}</div>
@@ -197,11 +216,29 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  <p>{t?.reason||'点击下方按钮检查当前所选版本。'}</p>{t&&<p>{time(t.date)}</p>}
  <div className="devButtons">{!v.pack&&!v.repo?<button disabled={r.deleted} onClick={()=>edit(r)}>绑定来源</button>:<button disabled={busy} className="primary" onClick={()=>check(r,v)}>{busy?'检查中…':t?'重新检查':'开始检查'}</button>}<button onClick={()=>open(r,2,v.version)}>版本管理</button></div>
  </section>}
- {tab===4&&<section><header>客户授权</header><p>{live?'关联后，客户可通过棱镜 MCP 使用已发布版本。暂停、到期或解除关联后，下一次使用就会被拒绝。':'关联已有演示密钥。'}</p>
- <div className="devButtons"><select aria-label="选择客户授权" value={keyId} onChange={e=>choose(e.target.value)}><option value="">选择客户授权</option>{keys.filter(k=>!d.grants.includes(k.id)&&!k.paused&&(k.end===null||k.end>Date.now())).map(k=><option key={k.id} value={k.id}>{clients[k.c]} · {k.plan} · {k.id.slice(-4)}</option>)}</select>
- <button className="primary" disabled={!grant||r.deleted} onClick={()=>{if(grant){change(r,'关联授权 · '+clients[grant.c],x=>x.grants.push(grant.id));choose('')}}}>关联</button></div>
- {keys.filter(k=>d.grants.includes(k.id)).map(k=><div className="row" key={k.id}><button onClick={()=>go(5,k.c)}>{clients[k.c]} · {k.id.slice(-4)}</button>{mark(k.paused?'暂停':k.end!==null&&k.end<=Date.now()?'到期':'正常')}<button onClick={()=>change(r,'解除关联 · '+clients[k.c],x=>x.grants=x.grants.filter(i=>i!==k.id))}>解除关联</button></div>)}
- {!d.grants.length&&<p>尚未关联客户授权。</p>}</section>}
+ {tab===4&&<div className="productGrants">
+  <div className="grantHead">
+   <div><h3>已关联授权 <span>{linked.length}</span></h3>
+    {notice?<div className="grantNotice" role="status">{notice}</div>:<p>{live?'客户可使用已发布版本。密钥暂停、到期或解除关联后，下一次调用将被拒绝。':'选择已有演示密钥，关联到当前产品。'}</p>}
+   </div>
+   <div className="grantForm">
+    <select aria-label="选择客户授权" disabled={!available.length||r.deleted||busy} value={grant?.id||''} onChange={e=>choose(e.target.value)}>
+     <option value="">{available.length?'选择客户授权':'暂无可关联的密钥'}</option>
+     {available.map(k=><option key={k.id} value={k.id}>{clients[k.c]} · {k.plan} · {k.id.slice(-4)}</option>)}
+    </select>
+    <button className="primary" disabled={!grant||r.deleted||busy} onClick={()=>{if(grant){change(r,'关联授权 · '+clients[grant.c],x=>x.grants.push(grant.id));choose('')}}}><Link2 size={15}/>关联</button>
+   </div>
+  </div>
+  {linked.length?<PagedTable id={54} days={days} range={[]} setRange={()=>{}} setDays={()=>{}} index={grantPage} jump={setGrantPage} size={grantSize} resize={setGrantSize}
+   heads="企业客户 授权密钥 套餐 到期日期 状态 操作" data={linked} identity={k=>k.id} initial={{}}
+   facets={{套餐:k=>k.plan,状态:grantStatus}}
+   values={k=>[clients[k.c],maskedKey(k),k.plan,k.end??Number.MAX_SAFE_INTEGER,grantStatus(k)]}
+   cells={k=>[
+    <button className="grantClient" title={clients[k.c]} onClick={()=>go(5,k.c)}><Building2 size={15}/><span>{clients[k.c]}</span></button>,
+    <code>{maskedKey(k)}</code>,k.plan,k.end===null?'永久有效':new Date(k.end).toLocaleDateString(),mark(grantStatus(k)),
+    <button className="unlinkGrant" disabled={busy} onClick={()=>change(r,'解除关联 · '+clients[k.c],x=>x.grants=x.grants.filter(i=>i!==k.id))}><Unlink size={14}/>解除关联</button>
+   ]}/>:<div className="grantEmpty"><KeyRound size={23}/>尚未关联客户授权</div>}
+ </div>}
  {live&&tab===4&&r.type===3&&<Service id={r.id} disabled={!!r.deleted}/>}
  {tab===5&&<><div className="devNumbers">{counts.map(([n,value])=><div key={n}>{n}<b>{value}</b></div>)}</div>
  <section><header>近 {days} 天客户用量<button className="more" onClick={()=>go(6,-1,r.id)}>全部记录 <ArrowRight size={14}/></button></header>

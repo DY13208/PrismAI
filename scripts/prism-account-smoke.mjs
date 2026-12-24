@@ -25,6 +25,20 @@ try{
  await login(admin,'admin@core.local',env.CORE_PASSWORD)
  const made=await call(admin,api+'users',{method:'POST',headers:origin,body:{name:'冒烟测试',username,email:mail,password}}),user=await made.json()
  assert(made.ok,JSON.stringify(user));id=(user.data||user).id;assert(id)
+ const member=jar()
+ await login(member,username,password)
+ assert.equal((await call(member,api+'prism/portal')).status,403)
+ for(const method of ['GET','POST']){
+  const res=await call(member,api+'prism/admin/accounts',{method,headers:{...origin,'x-prism':'1'},body:method==='POST'?{id}:undefined})
+  assert.equal(res.status,403)
+ }
+ await prism('accounts',{id})
+ await prism('accounts',{id})
+ const account=(await prism('accounts?q='+username)).items.find(u=>u.id===id)
+ assert(account?.managed&&account.git&&!account.admin)
+ const identity=await (await call(member,api+'prism/portal')).json()
+ assert.equal(identity.id,id);assert.equal(identity.admin,false)
+ step('only root can enroll a person, and retrying keeps the same identity')
  assert((await prism('developers?q='+username)).some(p=>p.id===id&&p.account===username))
  const got=await prism('repos',{op:'create',name,description:'',members:[{id,name:'冒烟测试',permission:'write'}]});assert.deepEqual(got.failed,[])
  repo=got.list.find(r=>r.url.endsWith('/'+name)).id
@@ -66,6 +80,7 @@ try{
  const token=/\b[0-9a-f]{40}\b/.exec(await (await call(j,git+'/user/settings/applications',{headers:page})).text())?.[0]
  assert(token,'token shown');assert.equal(run(dir,'ls-remote',as(username,token)).status,0)
  assert((await call(admin,api+'users/'+id+'/disable',{method:'POST',headers:origin})).ok)
+ assert([401,403].includes((await call(member,api+'prism/portal')).status))
  let waited=0;for(;run(dir,'ls-remote',as(username,token)).status===0&&waited<150;waited+=5)await new Promise(f=>setTimeout(f,5000))
  assert(waited<150,'token still works');assert.notEqual(run(dir,'ls-remote',as(username,password)).status,0);assert.equal((await call(j,git+'/',{headers:page})).status,302)
  step('disabling the account ends the session, the password and the token, after '+waited+' s')
@@ -78,8 +93,8 @@ try{
   await fetch(git+'/api/v1/admin/users/'+username+'?purge=true',{method:'DELETE',headers:{Authorization:root}}).then(r=>r.status===204||console.log('cleanup account',r.status))
  }
  // Core offers no deletion of people, so the ones made here, known by their address, leave through the database.
- const those="(select id from \"user\" where email like '%@smoke.invalid')"
- const sql=['prism.git_accounts where person','session where user_id','account where user_id','user_preferences where user_id','"user" where id'].map(t=>'delete from '+t+' in '+those+';').join('\n')
+ const those=`(select id from "user" where email = '${mail}')`
+ const sql=['prism.portal_members where person','prism.git_accounts where person','session where user_id','account where user_id','user_preferences where user_id','"user" where id'].map(t=>'delete from '+t+' in '+those+';').join('\n')
  const r=spawnSync('docker',['exec','-i','nocobase-platform-postgres-1','psql','-v','ON_ERROR_STOP=1','-1','-q','-U','nocobase','-d','core'],{input:sql,encoding:'utf8'})
  if(r.status)console.log('cleanup person',r.stderr||r.error)
 }

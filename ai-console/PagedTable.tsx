@@ -98,7 +98,7 @@ export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,se
  }
  return <div className="paged" ref={top}>
  <div className="tools">
- <input type="search" aria-label="搜索列表" placeholder={id===4?'搜索客户':id===5?'搜索客户或密钥尾号':id===6?'搜索客户、产品或任务编号':'搜索产品、版本或来源'} value={query} onChange={e=>{setQuery(e.target.value);resetPage()}}/>
+ <input type="search" aria-label="搜索列表" placeholder={id===4?'搜索客户':id===5||id===54?'搜索客户或密钥尾号':id===6?'搜索客户、产品或任务编号':'搜索产品、版本或来源'} value={query} onChange={e=>{setQuery(e.target.value);resetPage()}}/>
  {Object.entries(facets).map(([name,fn])=>{
   const counts=new Map<string,number>()
   for(const {item} of matched)if(passes(item,name))for(const v of [fn(item)].flat())counts.set(v,(counts.get(v)||0)+1)
@@ -140,7 +140,7 @@ export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,se
 <div className="pager" role="navigation" aria-label="表格分页">
       <label><span className="size-select"><select aria-label="每页条数" value={size} onChange={e=>{resize(Number(e.target.value));move(1)}}>
         {[10,20,30,40,50].map(n=><option key={n} value={n}>{n}</option>)}
-      </select><ChevronDown size={15}/></span>条 / 页</label>
+      </select></span>条 / 页</label>
       {!!selection.length&&<div className="selected">已选 {selection.length} 条<button aria-label="取消选择" onClick={()=>setPicked([])}><X size={14}/></button></div>}
       <span className="position" aria-live="polite">共 {data.length.toLocaleString('en-US')} 条{data.length>0&&<>　第 {page} / {last} 页</>}</span>
       <div className="steps">

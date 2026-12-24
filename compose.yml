@@ -137,6 +137,7 @@ services:
     environment:
       GIT_AUTH_HEADER: X-Prism-${PRISM_GIT_PASSWORD:?missing PRISM_GIT_PASSWORD}
       CORE_URL: ${CORE_URL:-}
+      PUBLIC_HOST: ${PUBLIC_HOST:-127.0.0.1}
       CORE_HOST: ${CORE_HOST:-core.invalid}
       GIT_HOST: ${GIT_HOST:-git.invalid}
       SHARE_HOST: ${SHARE_HOST:-share.invalid}
@@ -189,6 +190,7 @@ services:
     networks: [sheets]
     volumes: [grist:/persist]
     environment:
+      GRIST_IN_SERVICE: "true"
       GRIST_SINGLE_ORG: workspace
       GRIST_DEFAULT_EMAIL: designer@platform.local
       GRIST_FORWARD_AUTH_HEADER: X-Forwarded-User
@@ -220,6 +222,7 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    networks: [default, sheets]
     command: [node, /login.mjs]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:-127.0.0.1}
@@ -227,7 +230,7 @@ services:
       CORE_URL: ${CORE_URL:-}
       CORE_ADMIN_EMAIL: ${CORE_ADMIN_EMAIL:-admin@core.local}
       STUDIO_ADMIN_EMAIL: ${STUDIO_ADMIN_EMAIL:-admin@studio.local}
-    volumes: ["./gateway/login.mjs:/login.mjs:ro"]
+    volumes: ["./gateway/login.mjs:/login.mjs:ro","portal-identities:/home/node"]
     secrets: [studio_password]
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(+!r.ok))"]
@@ -239,6 +242,7 @@ networks:
   sheets: {internal: true}
 
 volumes:
+  portal-identities:
   grist:
     name: ${GRIST_VOLUME:-nocobase-platform_grist}
   pgdata: {external: true, name: "${PGDATA_VOLUME:-nocobase-platform_pgdata}"}

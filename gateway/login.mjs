@@ -1,6 +1,6 @@
 import http from "node:http";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 const password=readFileSync('/run/secrets/studio_password','utf8').trim();
 // The two administrators the portal links, by the addresses compose.yml creates them with.
 const coreAdmin=process.env.CORE_ADMIN_EMAIL||'admin@core.local', studioAdmin=process.env.STUDIO_ADMIN_EMAIL||'admin@studio.local';
@@ -19,18 +19,72 @@ async function auth(app,path,c='',data){
  const r=await fetch(base+'/main/api/auth/'+path,{method:data?'POST':'GET',redirect:'error',signal:AbortSignal.timeout(8000),headers:{cookie:c,'content-type':'application/json',...(data?{origin:app==='core'?coreOrigin:studioOrigin}:{})},body:data?JSON.stringify(data):undefined});
  return r;
 }
-async function valid(app,c,email){
+async function valid(app,c,email,verified=true){
  if(!c)return false;
  const r=await auth(app,'get-session',c);
  if(!r.ok)return false;
  const info=await r.json(), u=info?.user;
- return !!u&&u.email===email&&info.session?.userId===u.id&&u.emailVerified===true&&!u.disabledAt&&!u.deletedAt&&Date.parse(info.session.expiresAt)>Date.now();
+ return !!u&&u.email===email&&info.session?.userId===u.id&&(!verified||u.emailVerified===true)&&!u.disabledAt&&!u.deletedAt&&Date.parse(info.session.expiresAt)>Date.now();
 }
-async function studioLogin(){
- const r=await auth('studio','sign-in/email','',{email:studioAdmin,password});
- const c=r.headers.getSetCookie().find(v=>v.startsWith(studioName+'='))?.split(';')[0];
- if(!r.ok||!await valid('studio',c,studioAdmin))throw Error('Studio sign in unavailable');
- return c;
+async function profile(c){
+ if(!c)return
+ const r=await fetch('http://core:13001/main/api/prism/portal',{headers:{cookie:c},redirect:'error',signal:AbortSignal.timeout(8000)})
+ if(!r.ok)return
+ const u=await r.json()
+ if(!/^(?:[0-9]{1,24}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(u.id))return
+ const owner=u.admin&&u.verifiedEmail===coreAdmin
+ return {...u,owner,email:owner?studioAdmin:'p'+u.id.replaceAll('-','')+'@portal.invalid'}
+}
+async function signStudio(email,pw){
+ const r=await auth('studio','sign-in/email','',{email,password:pw})
+ const c=r.headers.getSetCookie().find(v=>v.startsWith(studioName+'='))?.split(';')[0]
+ if(!r.ok||!c)return
+ return c
+}
+async function studioLogin(u){
+ if(u.owner){
+  const c=await signStudio(studioAdmin,password)
+  if(!c||!await valid('studio',c,studioAdmin))throw Error('Studio sign in unavailable')
+  return c
+ }
+ // A private, per-ID Studio credential never goes to the browser.
+ const file='/home/node/portal-'+u.id
+ let first=true
+ try{writeFileSync(file,randomBytes(24).toString('hex')+'Aa1!',{flag:'wx',mode:0o600})}
+ catch(e){if(e.code!=='EEXIST')throw e;first=false}
+ const pw=readFileSync(file,'utf8')
+ if(pw.length!==52)throw Error('Invalid portal credential')
+ let c=!first&&await signStudio(u.email,pw)
+ if(c)return c
+ const admin=await studioLogin({owner:true})
+ try{
+  const r=await fetch('http://studio:13000/main/api/users',{
+   method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+   headers:{cookie:admin,origin:studioOrigin,'content-type':'application/json'},
+   body:JSON.stringify({name:u.name||'工作台成员',email:u.email,password:pw})
+  })
+  if(!r.ok&&r.status!==409)throw Error('Studio provisioning failed '+r.status)
+ }finally{await auth('studio','sign-out',admin,{}).catch(()=>{})}
+ c=await signStudio(u.email,pw)
+ if(!c)throw Error('Studio identity unavailable')
+ return c
+}
+async function joinSheets(email){
+ const request=(user,path,options={})=>fetch('http://grist:8484/api/'+path,{
+  ...options,redirect:'error',signal:AbortSignal.timeout(8000),
+  headers:{'X-Forwarded-User':user,'X-Requested-With':'XMLHttpRequest','Content-Type':'application/json'}
+ })
+ const current=await request(email,'session/access/active')
+ if(!current.ok)throw Error('Sheets profile unavailable')
+ const {user,org,orgError}=await current.json()
+ if(user?.email!==email)throw Error('Sheets identity mismatch')
+ if(org)return
+ if(orgError?.status!==403)throw Error('Sheets workspace unavailable')
+ // Membership alone does not grant read access to any document.
+ const r=await request('designer@platform.local','orgs/current/access',{
+  method:'PATCH',body:JSON.stringify({delta:{users:{[email]:'members'}}})
+ })
+ if(!r.ok)throw Error('Sheets provisioning failed')
 }
 function revoke(k){
  const entry=sessions.get(k);sessions.delete(k);
@@ -52,30 +106,35 @@ async function handle(req,res){
      res.setHeader('Set-Cookie',[ticket(''),...[coreName,studioName].map(n=>n+'=; HttpOnly; Path=/main; Max-Age=0; SameSite=Lax')]);
      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end('{"success":true}');
    }
-   if(!await valid('core',c,coreAdmin)){
+   const u=await profile(c);if(!u){
      if(entry)revoke(key);
      res.setHeader('Set-Cookie',ticket(''));return send(401);
    }
-   if(!entry||entry.core!==c){
+   if(!entry||entry.core!==c||entry.email!==u.email){
      if(entry)revoke(key);
      if(sessions.size>=100)return send(429);
      const t=randomBytes(32).toString('hex');
-     sessions.set(t,{core:c,until:Date.now()+28800000});
+     sessions.set(t,{core:c,email:u.email,until:Date.now()+28800000});
      res.setHeader('Set-Cookie',ticket(t));
    }
-   return send(200,'linked');
+   return send(200,u.admin?'linked':'member');
  }
  if(req.method!=='GET'||!['/studio','/sheets'].includes(path))return send(404);
  if(!entry||(path==='/studio'&&c!==entry.core))return send(401,'请先登录工作台的业务账号');
- if(!await valid('core',entry.core,coreAdmin)){revoke(key);return send(401,'业务会话已过期')}
+ const u=await profile(entry.core);if(!u||entry.email!==u.email){revoke(key);return send(401,'业务会话已过期')}
  if(path==='/studio'){
-   if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,studioAdmin))entry.studio=null;
-   entry.studio??=studioLogin().catch(err=>{entry.studio=null;throw err});
+   if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,u.email,u.owner))entry.studio=null;
+   entry.studio??=studioLogin(u).catch(err=>{entry.studio=null;throw err});
    const sc=await entry.studio;
    if(!sessions.has(key))return send(401);
    res.setHeader('X-Portal-Session',sc);
  }else{
-   res.setHeader('X-Forwarded-User','designer@platform.local');
+   if(!u.owner){
+     entry.sheets??=joinSheets(u.email).catch(err=>{entry.sheets=null;throw err})
+     await entry.sheets
+     if(!sessions.has(key))return send(401)
+   }
+   res.setHeader('X-Forwarded-User',u.owner?'designer@platform.local':u.email);
  }
  return send(200);
 }

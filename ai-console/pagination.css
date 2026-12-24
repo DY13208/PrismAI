@@ -2,7 +2,7 @@
 .pager,.pager label,.steps,.steps button{display:flex;align-items:center;gap:8px}
 .pager{border-top:1px solid #eee;flex-wrap:wrap;padding:22px 20px;row-gap:14px;color:#15171c;font-size:13px;font-variant-numeric:tabular-nums}
 .size-select{position:relative}
-.size-select svg{position:absolute;top:11px;right:10px;pointer-events:none;color:#9099a6}
+
 .size-select select,.steps button{appearance:none;background:white;border:1px solid #e1e5eb;border-radius:8px;box-shadow:0 1px 2px #00000009;cursor:pointer}
 .size-select select{width:70px;padding:0 12px;font-size:14px}
 .position{margin-left:auto;margin-right:24px}
@@ -14,4 +14,4 @@
 .steps button[aria-current=page],.steps button[aria-current=page]:hover{background:#101727;color:white;border-color:#101727}
 .pager :focus-visible{outline:2px solid #8795ac;outline-offset:2px}
 @container(max-width:840px){.position{margin-right:0}.steps{width:100%;justify-content:center}}
-@container(max-width:510px){.pager{padding:16px 10px;font-size:12px}.steps{gap:5px}.steps span,.steps .page-num:not([aria-current]){display:none}.size-select select{width:58px;padding-left:8px}.size-select svg{right:5px}}
+@container(max-width:510px){.pager{padding:16px 10px;font-size:12px}.steps{gap:5px}.steps span,.steps .page-num:not([aria-current]){display:none}.size-select select{width:62px;padding-left:8px}}

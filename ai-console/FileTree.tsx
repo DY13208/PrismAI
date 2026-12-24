@@ -1,6 +1,7 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import Excel from 'exceljs'
 import {BlobReader,BlobWriter,TextWriter,ZipReader,type Entry,type FileEntry} from '@zip.js/zip.js'
-import {ChevronLeft} from 'lucide-react'
+import {ArrowLeft,FolderTree} from 'lucide-react'
 import {storePackage} from './Packages'
 import './file-tree.css'
 
@@ -88,8 +89,8 @@ function FileItem({node,open,selected,depth}:{node:Node,open:Open,selected?:File
 }
 
 const images:Record<string,string>={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp'}
-function Preview({file,back}:{file:FileEntry,back:()=>void}){
- const [result,set]=useState<{text?:string,image?:string,message?:string}>({})
+function Preview({file,back,actions}:{file:FileEntry,back:()=>void,actions?:React.ReactNode}){
+ const [result,set]=useState<{book?:Excel.Workbook,text?:string,image?:string,message?:string}>({})
  const [raw,showRaw]=useState(false)
  const md=/\.(md|markdown)$/i.test(file.filename)
  useEffect(()=>{
@@ -97,6 +98,7 @@ function Preview({file,back}:{file:FileEntry,back:()=>void}){
   const ext=file.filename.split('.').pop()!.toLowerCase()
   const mime=Object.hasOwn(images,ext)?images[ext]:undefined
   async function read(){
+   if(ext==='xlsx'||ext==='xltx')return readWorkbook(file)
    if(file.uncompressedSize>(mime?5*1024:256)*1024)return {message:'文件较大，请下载压缩包后查看。'}
    if(mime){
     const blob=await file.getData(new BlobWriter(mime),{checkSignature:true})
@@ -109,23 +111,29 @@ function Preview({file,back}:{file:FileEntry,back:()=>void}){
   read().then(value=>{if(active)set(value)}).catch(()=>{if(active)set({message:'无法读取文件，请下载压缩包后检查。'})})
   return ()=>{active=false;if(url)URL.revokeObjectURL(url)}
  },[file])
+ const path=file.filename.split(/[\\/]/).filter(Boolean)
+ const name=path.pop()
  return <>
   <div className="ft-bar">
-   <button autoFocus type="button" onClick={back}><ChevronLeft size={16}/>返回文件树</button>
-   <span className="ft-name" title={file.filename}>{file.filename}</span>
-   {md&&!!result.text&&<button type="button" onClick={()=>showRaw(!raw)}>{raw?'预览':'原文'}</button>}
-   <span className="ft-size">{size(file.uncompressedSize)}</span>
+   <button autoFocus type="button" className="ft-back" onClick={back} title="返回文件树" aria-label="返回文件树"><ArrowLeft size={17}/></button>
+   <div className="ft-identity" title={file.filename}>
+    <b className="ft-name">{name}</b>
+    <div className="ft-meta"><span className="ft-name">{path.join(' / ')||'根目录'}</span><span className="ft-size">{size(file.uncompressedSize)}</span></div>
+   </div>
+   {md&&!!result.text&&<button type="button" className="ft-raw" onClick={()=>showRaw(!raw)}>{raw?'预览':'原文'}</button>}
+   {actions}
   </div>
   <div className="ft-preview" tabIndex={0}>
-   {result.image?<img src={result.image} alt={file.filename} onError={()=>set({message:'图片读取失败'})}/>:
+   {result.book?<SheetView book={result.book}/>:result.image?<img src={result.image} alt={file.filename} onError={()=>set({message:'图片读取失败'})}/>:
     result.text===undefined?<div role="status">{result.message||'正在读取文件…'}</div>:
     !result.text?<div role="status">空文件</div>:md&&!raw?<DocumentView text={result.text}/>:<pre>{result.text}</pre>}
   </div>
  </>
 }
 
-export function FileTree({hash}:{hash:string}){
+export function FileTree({hash,actions}:{hash:string,actions?:React.ReactNode}){
  const [root,setRoot]=useState<Node>()
+ const [count,setCount]=useState(0)
  const [error,fail]=useState(false)
  const [attempt,retry]=useState(0)
  const [selected,select]=useState<FileEntry>()
@@ -140,7 +148,7 @@ export function FileTree({hash}:{hash:string}){
    if(!active)return
    zip=new ZipReader(new BlobReader(blob),{useWebWorkers:false})
    const entries=await zip.getEntries()
-   if(active)setRoot(tree(entries))
+   if(active){setRoot(tree(entries));setCount(entries.filter(e=>!e.directory).length)}
   }
   load().catch(()=>{if(active)fail(true)})
   return ()=>{active=false;void zip?.close()}
@@ -159,14 +167,19 @@ export function FileTree({hash}:{hash:string}){
  }
  return <div className="ft-panel">
   <div className="ft-explorer" hidden={preview}>
-   <div className="ft-header"><span aria-hidden="true"><i/><i/><i/></span>文件目录</div>
+   <div className="ft-bar ft-header">
+    <span className="ft-folderMark"><FolderTree size={18}/></span>
+    <b>文件目录</b>
+    {root&&<span className="ft-count">{count} 个文件</span>}
+    {!preview&&actions}
+   </div>
    <div className="ft-list" ref={list}>
     {error?<div role="status">读取压缩包失败，请检查文件是否可用。<button type="button" onClick={()=>{fail(false);retry(attempt+1)}}>重试</button></div>:
      !root?<div role="status">正在读取目录…</div>:!root.children.size?<div role="status">目录为空</div>:
      <Branch node={root} open={open} selected={selected}/>}
    </div>
   </div>
-  {preview&&selected&&<Preview file={selected} back={()=>show(false)}/>}
+  {preview&&selected&&<Preview actions={actions} file={selected} back={()=>show(false)}/>}
  </div>
 }
 
@@ -206,4 +219,47 @@ function DocumentView({text}:{text:string}){
   else blocks.push(<p key={i}>{inline(line)}</p>)
  }
  return <div className="ft-doc">{blocks}</div>
+}
+
+async function readWorkbook(file:FileEntry){
+ const large={message:'工作簿较大，请下载压缩包后查看。'}
+ if(file.uncompressedSize>5*1024*1024)return large
+ const blob=await file.getData(new BlobWriter(),{checkSignature:true})
+ const archive=new ZipReader(new BlobReader(blob),{useWebWorkers:false})
+ try{
+  const entries=await archive.getEntries()
+  if(entries.length>1000||entries.reduce((n,e)=>n+e.uncompressedSize,0)>20*1024*1024)return large
+ }finally{await archive.close()}
+ const book=new Excel.Workbook()
+ await book.xlsx.load(await blob.arrayBuffer())
+ return {book}
+}
+
+function cellText(cell:Excel.Cell){
+ if(cell.type===Excel.ValueType.Merge)return ''
+ const value=cell.value
+ if(value instanceof Date)return value.toISOString().replace('T',' ').replace(/( 00:00:00)?\.000Z$/,'')
+ if(cell.type===Excel.ValueType.Formula)return String(cell.result??('='+cell.formula))
+ return cell.text
+}
+
+function SheetView({book}:{book:Excel.Workbook}){
+ const sheets=book.worksheets.filter(s=>s.state==='visible')
+ const [index,choose]=useState(0)
+ const sheet=sheets[index]
+ if(!sheet)return <div role="status">没有可见的工作表</div>
+ const rows=Math.min(sheet.rowCount,200),cols=Math.min(sheet.columnCount,50)
+ const columns=Array.from({length:cols},(_,i)=>sheet.getColumn(i+1))
+ return <div className="ft-book">
+  <div className="ft-sheets">{sheets.map((s,i)=><button type="button" key={s.id} aria-pressed={i===index} onClick={()=>choose(i)}>{s.name}</button>)}</div>
+  {sheet.rowCount>rows||sheet.columnCount>cols?<div>仅显示前 {rows} 行、{cols} 列</div>:null}
+  {!rows||!cols?<div role="status">此工作表为空</div>:<div key={index} className="ft-grid">
+   <table aria-label={sheet.name}><thead><tr><th/>{columns.map(c=><th key={c.number}>{c.letter}</th>)}</tr></thead>
+    <tbody>{Array.from({length:rows},(_,i)=>{
+     const row=sheet.getRow(i+1)
+     return <tr key={i}><th>{i+1}</th>{columns.map(c=><td key={c.number}>{cellText(row.getCell(c.number))}</td>)}</tr>
+    })}</tbody>
+   </table>
+  </div>}
+ </div>
 }
