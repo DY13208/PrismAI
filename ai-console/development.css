@@ -28,8 +28,8 @@
 .dev dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .devButtons{margin:14px 0;flex-wrap:wrap}
 .devButtons select{max-width:100%}
-.dev .versionInfo{padding:18px}
-.dev .versionInfo pre{max-height:380px}
+.dev .versionInfo{padding:0;background:white}
+.dev .versionInfo>b,.dev .versionInfo>small{display:inline-block;margin:0 12px 4px 0}
 .devSplit input{width:100%;margin:9px 0 16px}
 .devHint svg{flex:none}
 .side .txt{overflow:hidden;text-overflow:ellipsis}

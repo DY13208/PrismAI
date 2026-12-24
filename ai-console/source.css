@@ -7,9 +7,6 @@
 .versionInfo{padding:13px;background:#f6f7fa;font-size:13px;line-height:1.65;border-radius:10px;overflow-wrap:anywhere}
 .versionInfo small{margin:2px 0 8px;color:#67758a}
 .versionInfo a{color:#274e90}
-.fileTree{max-height:115px;overflow:auto;margin:8px 0}
-.fileTree button{padding:4px;font-size:12px;text-align:left;overflow-wrap:anywhere}
-.fileTree button:hover{text-decoration:underline}
 .versionInfo pre{font:12px/1.6 Consolas,monospace;max-height:230px;white-space:pre-wrap;overflow:auto;background:white;border:1px solid #e6e9ee;padding:10px;border-radius:8px}
 .entry input[readonly]{background:#f6f7f9;color:#5b6676;cursor:default}
 

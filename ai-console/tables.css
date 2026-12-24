@@ -29,7 +29,7 @@
 .paged td:last-child,.paged th:last-child{width:82px}
 .paged tr[data-picked=true]{background:#f4f7fc}
 .paged .blue{color:#243552;font-weight:500}
-.paged .link:hover,.paged .blue:hover,.paged .item:hover{text-decoration:underline}
+.paged .link:hover,.paged .blue:hover,.paged .item:hover .catalogName>span{text-decoration:underline}
 .paged .item .tile{width:23px;height:23px}
 .paged .item svg{width:15px}
 .paged .pager{border:0;padding:20px 8px 8px}

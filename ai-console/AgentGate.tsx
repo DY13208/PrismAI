@@ -1,4 +1,5 @@
 import React,{useState} from 'react'
+import * as Pop from '@radix-ui/react-popover'
 import * as D from '@radix-ui/react-dialog'
 import {motion,useReducedMotion} from 'motion/react'
 import {KeyRound,Check,X,Pause,Clock3,Infinity as Forever,Copy,ChevronDown} from 'lucide-react'
@@ -8,10 +9,46 @@ import './AgentGate.css'
 // Adapted from React Bits AgentGate. A null end marks a permanent license.
 type Key={id:string,c:number,end:number|null,paused:boolean,plan:string}
 type Props={
- current?:Key, clients:React.ReactNode, customer:number, name:string, live:boolean,
+ current?:Key, clients:{name:string;deleted?:boolean}[], customer:number, name:string, live:boolean,
  secret:string, masked:string, notice:string, saving:boolean, save:(key:Key)=>void
 }
+
 const day=86400000
+const plans=['体验版','专业版','旗舰版'].map(value=>({label:value,value}))
+type ChoiceProps={label:string,name:string,initial:string,options:{label:string,value:string}[]}
+function GateChoice({label,name,initial,options}:ChoiceProps){
+ const [value,select]=useState(initial)
+ const [search,filter]=useState('')
+ const selected=options.find(o=>o.value===value)??options.find(o=>o.value===initial)
+ const matches=options.filter(o=>o.label.toLowerCase().includes(search.trim().toLowerCase()))
+ return <div className="ag-choice">
+  {label}
+  <input type="hidden" name={name} value={selected?.value}/>
+  <Pop.Root onOpenChange={()=>filter('')}>
+   <Pop.Trigger type="button" aria-label={label} title={selected?.label}>
+    <span>{selected?.label}</span><ChevronDown size={16}/>
+   </Pop.Trigger>
+   <Pop.Portal>
+    <Pop.Content className="ag-menu" align="end" sideOffset={5} collisionPadding={10} aria-label={label+'选项'}
+     onKeyDown={e=>{
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
+      e.preventDefault()
+      const rows=Array.from(e.currentTarget.querySelectorAll('button'))
+      const index=rows.indexOf(e.target as HTMLButtonElement)
+      const next=e.key==='ArrowDown'?index+1:index<=0?rows.length-1:index-1
+      rows[next%rows.length]?.focus()
+     }}>
+     {options.length>6&&<input placeholder="搜索客户" aria-label="搜索客户" value={search} onChange={e=>filter(e.target.value)}/>}
+     {matches.map(o=><Pop.Close key={o.value} type="button" aria-pressed={selected?.value===o.value} onClick={()=>select(o.value)}>
+      {o.label}{selected?.value===o.value&&<Check size={16}/>}
+     </Pop.Close>)}
+     {!matches.length&&<div role="status">未找到客户</div>}
+    </Pop.Content>
+   </Pop.Portal>
+  </Pop.Root>
+ </div>
+}
+
 export function AgentGate({current,clients,customer,name,live,secret,masked,notice,saving,save}:Props){
  const [permanent,choose]=useState(false)
  const [confirming,confirm]=useState(false)
@@ -43,8 +80,8 @@ export function AgentGate({current,clients,customer,name,live,secret,masked,noti
    save({id:live?'':'demo_'+crypto.randomUUID(),c:Number(data.get('c')),plan:String(data.get('plan')),paused:false,end:permanent?null:Date.now()+Number(data.get('days'))*day})
   }}>
    <div className="ag-fields">
-    <label>企业客户<select name="c" required defaultValue={customer}>{clients}</select><ChevronDown size={16}/></label>
-    <label>套餐<select name="plan"><option>体验版</option><option>专业版</option><option>旗舰版</option></select><ChevronDown size={16}/></label>
+    <GateChoice label="企业客户" name="c" initial={String(customer)} options={clients.flatMap((c,i)=>c.deleted?[]:[{label:c.name,value:String(i)}])}/>
+    <GateChoice label="套餐" name="plan" initial={plans[0].value} options={plans}/>
    </div>
    <div role="radiogroup" aria-label="授权期限" className="agent-gate__switch">
     <motion.div className="agent-gate__selection" initial={false} animate={{x:permanent?'100%':'0%'}} transition={spring}/>

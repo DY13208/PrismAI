@@ -1,7 +1,7 @@
 import {live,share,gitOpen,gitShown,gitStored} from './live'
 import React,{useState} from 'react'
 import {FileArchive,GitBranch,LoaderCircle,ScanText,ArrowUpRight,Download,Link2,History,FolderOpen} from 'lucide-react'
-import {ZipReader,BlobReader,TextWriter} from '@zip.js/zip.js'
+import {FileTree} from './FileTree'
 import {storePackage,downloadFile,type Pack} from './Packages'
 import type {Entry} from './Catalog'
 import './source.css'
@@ -80,37 +80,16 @@ export function RepoFields({r,set}:{r:Entry;set:(next:Entry)=>void}){
  {field('commit','提交 SHA（可选）','完整的 Git 提交哈希')}
  <p>{live?'保存时会锁定提交并归档 ZIP。请授予 prism-bot 仓库读取权限。':'仅登记来源，请勿填写令牌。'}</p></>
 }
-function Files({pack}:{pack:Pack}){
- const [files,list]=useState<string[]>([]),[message,show]=useState('')
- const pending=React.useRef(0)
- async function read(path?:string){
-  const seq=++pending.current
-  try{
-   const zip=new ZipReader(new BlobReader(await storePackage(pack.hash)),{useWebWorkers:false})
-   try{
-    const entries=await zip.getEntries()
-    list(entries.filter(f=>!f.directory).map(f=>f.filename))
-    if(!path)return
-    const file=entries.find(f=>f.filename===path)
-    if(!file||!("getData" in file)||file.uncompressedSize>256*1024||!/[.](md|txt|json|toml|tsx?|jsx?|mjs|cjs|py|css|html|sh|ya?ml)$/i.test(path))return show('此文件不支持在线预览，请下载原包查看。')
-    const text=await file.getData(new TextWriter(),{checkSignature:true})
-    if(seq===pending.current)show(path+'\n\n'+text)
-   }finally{await zip.close()}
-  }catch{show('本机未找到文件或读取失败，请重新导入。')}
- }
- return <details onToggle={e=>{if(e.currentTarget.open&&!files.length)read(pack.path)}}>
- <summary>查看文件清单和源码 · {pack.files} 个文件</summary>
- <div className="fileTree">{files.map(p=><button key={p} onClick={()=>read(p)}>{p}</button>)}</div>
- {message&&<pre>{message}</pre>}</details>
-}
-export function Version({v}:{v:Snapshot}){
+export function Version({v,compact=false}:{v:Snapshot,compact?:boolean}){
+ const [opened,setOpened]=useState(false)
  const [msg,say]=useState('')
  const {pack,repo}=v
  return <div className="versionInfo">
  <b>{v.identifier} · v{v.version}</b>
  {v.saved&&<small>{new Date(v.saved).toLocaleString()} · {v.owner||'未指定负责人'}</small>}
- {pack&&<><div>{pack.file} · {(pack.size/1024).toFixed(1)} KB</div>
- <Files pack={pack}/><details><summary>SHA-256 文件指纹</summary>{pack.hash}</details>
+ {pack&&<><div>{pack.file} · {(pack.size/1024).toFixed(1)} KB · {pack.files} 个文件</div>
+ {compact?<details onToggle={e=>setOpened(e.currentTarget.open)}><summary>查看文件树</summary>{opened&&<FileTree key={pack.hash} hash={pack.hash}/>}</details>:<FileTree key={pack.hash} hash={pack.hash}/>}
+ <details><summary>SHA-256 文件指纹</summary>{pack.hash}</details>
  <div className="packButtons"><button onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file)}catch{say('文件不可用')}}}><Download size={14}/>下载 ZIP</button>
  {live&&<button onClick={async()=>{try{const url=await share(pack.hash);try{await navigator.clipboard.writeText(url);say('已复制，持链接者 24 小时内可下载')}catch{say(url)}}catch(e){say((e as Error).message)}}}><Link2 size={14}/>复制 24 小时下载链接</button>}
  {!live&&v.link&&<button onClick={async()=>{try{await navigator.clipboard.writeText(v.link!);say('已复制托管链接')}catch{say(v.link!)}}}><Link2 size={14}/>复制下载链接</button>}</div>{msg}</>}
@@ -121,7 +100,7 @@ export function Version({v}:{v:Snapshot}){
 export function Sources({r,edit}:{r:Entry;edit:()=>void}){
  return <div className="sources">{!r.pack&&!r.repo?<button className="drop" disabled={r.deleted} onClick={edit}><FolderOpen size={16}/>绑定 ZIP 或代码仓库</button>:<>
  <h4>{r.repo?<GitBranch size={15}/>:<FileArchive size={15}/>}当前来源</h4>
- <Version v={r}/>
- {!!r.history?.length&&<><h4><History size={15}/>历史版本</h4>{r.history.map(h=><details key={h.version}><summary>v{h.version} · {sourceLabel(h)} · {h.name}</summary><Version v={h}/></details>)}</>}</>}
+ <Version compact v={r}/>
+ {!!r.history?.length&&<><h4><History size={15}/>历史版本</h4>{r.history.map(h=><details key={h.version}><summary>v{h.version} · {sourceLabel(h)} · {h.name}</summary><Version compact v={h}/></details>)}</>}</>}
  </div>
 }

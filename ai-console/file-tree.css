@@ -1,0 +1,34 @@
+.ft-panel{margin:14px 0;background:#fff;border:1px solid #e4e4e7;border-radius:9px;overflow:hidden;color:#202126;font-size:14px}
+.ft-bar,.ft-list button,.ft-bar button{display:flex;align-items:center;gap:8px}
+.ft-bar{min-height:43px;border-bottom:1px solid #e5e7eb;padding:6px 15px;color:#656974;gap:12px}
+.ft-bar button{color:#17181c;white-space:nowrap;gap:4px;flex:none;padding:5px 0;font-size:13px}
+.ft-bar button:hover{color:#3267ed}
+.ft-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ft-size{font-size:12px;color:#80838d;white-space:nowrap;flex:none;margin-left:auto;font-variant-numeric:tabular-nums}
+.ft-list,.ft-preview{max-height:min(62vh,670px);overflow:auto;overscroll-behavior:contain;padding:8px}
+.ft-list ul,.ft-list li{list-style:none;padding:0;margin:0}
+.ft-list ul ul{margin-left:15px;padding-left:4px;border-left:1px solid #ebedf1}
+.ft-list button{width:100%;height:34px;text-align:left;padding:0 10px 0 8px;justify-content:flex-start;border-radius:5px;font-size:14px;transition:background .15s;color:#202126}
+.ft-list button:hover{background:#f5f5f6}
+.ft-list button[aria-current=true]{background:#eff4ff;color:#3268ee}
+.ft-panel button:focus-visible{outline:2px solid #89abff;outline-offset:-2px}
+.ft-panel svg,.ft-space{flex:none;color:#8b8d97}
+.ft-space{width:14px}
+.ft-list [aria-expanded] svg:nth-child(2){color:#4278ff}
+.ft-arrow{transition:transform .18s}
+.ft-list [aria-expanded=true] .ft-arrow{transform:rotate(90deg)}
+.ft-panel [role=status]{padding:22px;text-align:center;color:#727682}
+.ft-panel [role=status] button{justify-content:center;color:#3268ee}
+.ft-preview{padding:18px;line-height:1.75}
+.ft-preview img{display:block;max-width:100%;margin:auto}
+.ft-panel .ft-preview pre{max-height:none;margin:0;border:none;padding:0;white-space:pre;overflow:auto;font:13px/1.7 Consolas,monospace;tab-size:4}
+.ft-doc :is(h1,h2,h3,h4,h5,h6){margin:1em 0 .5em;line-height:1.4;font-weight:650;color:#191a20}
+.ft-doc h1{font-size:24px}
+.ft-doc h2{font-size:20px}
+.ft-doc h3{font-size:17px}
+.ft-doc p,.ft-doc li{line-height:1.8;color:#373943;margin:.4em 0}
+.ft-doc summary{color:#707482;cursor:pointer;font-size:13px}
+.ft-doc code,.ft-panel .ft-doc pre{background:#f6f7f9;border-radius:6px;padding:3px 5px}
+.ft-panel .ft-doc pre{margin:10px 0;padding:12px}
+.ft-doc>:first-child{margin-top:0}
+@media(max-width:600px){.ft-bar{gap:7px;padding:5px 8px}.ft-list{padding:4px}.ft-preview{padding:12px}.ft-list ul ul{margin-left:8px}.ft-list button{gap:5px;padding:0 5px}}
