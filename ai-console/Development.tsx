@@ -12,6 +12,7 @@ import PagedTable from './PagedTable'
 import {type Entry,labels} from './Catalog'
 import {sourceLabel,Version,type Snapshot} from './Source'
 import {inspect} from './inspect.mjs'
+import {BlobReader,TextWriter,ZipReader} from '@zip.js/zip.js'
 import {storePackage,downloadFile} from './Packages'
 import './development.css'
 import VersionHistory from './VersionHistory.jsx'
@@ -267,6 +268,24 @@ function Services(){
  </div><Certs/><Connect secret=""/></div>
 }
 type CertHost={id:string,title:string,host:string,ready:boolean,expires?:string,names?:string[],error?:string}
+async function readCertZip(file:File){
+ if(file.size>1024*1024)throw Error('压缩包超过 1 MB')
+ const zip=new ZipReader(new BlobReader(file),{useWebWorkers:false,checkSignature:true})
+ const found:{name:string,text:string}[]=[]
+ try{
+  for await(const entry of zip.getEntriesGenerator()){
+   const name=entry.filename.split('/').pop()||''
+   if(entry.directory||entry.encrypted||!/\.(pem|crt|cer|key|txt)$/i.test(name))continue
+   if(entry.uncompressedSize>65536)throw Error('压缩包里的证书或私钥超过 64 KB')
+   found.push({name,text:await entry.getData!(new TextWriter())})
+  }
+ }finally{await zip.close()}
+ const key=found.find(x=>/BEGIN (?:RSA |EC )?PRIVATE KEY/.test(x.text)&&!/ENCRYPTED/.test(x.text))
+ const certs=found.filter(x=>x.text.includes('BEGIN CERTIFICATE'))
+ const cert=certs.find(x=>/bundle\.pem$/i.test(x.name))||certs.find(x=>/bundle\.crt$/i.test(x.name))||certs.find(x=>/\.pem$/i.test(x.name))||certs[0]
+ if(!cert||!key)throw Error('压缩包里没有找到证书和未加密私钥')
+ return {cert:new File([cert.text],cert.name),key:new File([key.text],key.name)}
+}
 function Certs(){
  const [info,set]=useState<{hosts:CertHost[],https:boolean,address:string}|null>(null)
  const [error,warn]=useState(''),[busy,wait]=useState('')
@@ -274,10 +293,17 @@ function Certs(){
  const [stamp,bump]=useState(0)
  function refresh(){warn('');api('certs').then(set).catch(e=>warn(e.message))}
  React.useEffect(refresh,[])
- function pick(id:string,kind:'cert'|'key',file?:File){setFiles(current=>({...current,[id]:{...current[id],[kind]:file}}));warn('')}
+ async function pick(id:string,kind:'cert'|'key',file?:File){
+  if(!file)return
+  warn('')
+  try{
+   if(/\.zip$/i.test(file.name)){const got=await readCertZip(file);setFiles(current=>({...current,[id]:got}));return}
+   setFiles(current=>({...current,[id]:{...current[id],[kind]:file}}))
+  }catch(e:any){warn(e.message||'压缩包无法读取')}
+ }
  async function upload(id:string){
   const picked=files[id]
-  if(!picked?.cert||!picked?.key){warn('请同时选择证书和私钥');return}
+  if(!picked?.cert||!picked?.key){warn('请选择证书和私钥，或直接选择 Nginx 压缩包');return}
   wait(id);warn('')
   try{
    set(await api('certs',{id,cert:await picked.cert.text(),key:await picked.key.text()}))
@@ -296,7 +322,7 @@ function Certs(){
  const waiting=hosts.filter(x=>x.host&&!x.ready).map(x=>x.title)
  const note=!info?'正在读取证书':info.https&&info.address?'13000 已改为 HTTPS。浏览器若不信任证书，点继续访问即可。':waiting.length?'还差 '+waiting.join('、')+'。齐了之后，13000 会一起改为 HTTPS。':!hosts.some(x=>x.host)?'先在 .env 填好域名，再上传证书和私钥。':!hosts.find(x=>x.id==='core')?.host?'已保存的证书会留着。Core 域名还没配置，13000 暂时保持 HTTP。':'已配置的地址都有证书了。13000 会一起改为 HTTPS。'
  return <section className="certs">
-  <header><div><b>HTTPS 证书</b><p>{note}{info?.https&&info.address&&<> 地址 <a href={info.address}>{info.address}</a></>}</p></div><span className={'certState'+(info?.https?' on':'')}><i/>{info?.https?'已启用':'未启用'}</span></header>
+  <header><div><b>HTTPS 证书</b><p>{note}{info?.https&&info.address&&<> 地址 <a href={info.address}>{info.address}</a></>}</p><p>可直接选择 Nginx 压缩包，会自动识别证书和私钥。</p></div><span className={'certState'+(info?.https?' on':'')}><i/>{info?.https?'已启用':'未启用'}</span></header>
   {error&&<p className="certError">{error}</p>}
   <div className="certRows">{hosts.map(host=>{
    const picked=files[host.id]||{}
@@ -305,8 +331,8 @@ function Certs(){
     <div className="certMeta"><strong>{host.title}</strong><code>{host.host||'未配置域名'}</code>{host.ready&&<small>至 {host.expires}{host.names?.length?' · '+host.names.join('、'):''}</small>}{host.error&&<small className="certError">{host.error}</small>}</div>
     <span className={'certMark'+(host.ready?' on':host.error?' bad':'')}>{state}</span>
     {host.host?<div className="certPicks">
-     <label className={'certPick'+(picked.cert?' picked':'')} title={picked.cert?.name||'选择证书'}><FileCode2 size={14}/><span>{picked.cert?.name||'选择证书'}</span><input key={stamp+host.id+'c'} type="file" accept=".pem,.crt,.cer,.txt" disabled={!!busy} onChange={e=>pick(host.id,'cert',e.target.files?.[0])}/></label>
-     <label className={'certPick'+(picked.key?' picked':'')} title={picked.key?.name||'选择私钥'}><KeyRound size={14}/><span>{picked.key?.name||'选择私钥'}</span><input key={stamp+host.id+'k'} type="file" accept=".pem,.key,.txt" disabled={!!busy} onChange={e=>pick(host.id,'key',e.target.files?.[0])}/></label>
+     <label className={'certPick'+(picked.cert?' picked':'')} title={picked.cert?.name||'选择证书或压缩包'}><FileCode2 size={14}/><span>{picked.cert?.name||'选择证书'}</span><input key={stamp+host.id+'c'} type="file" accept=".pem,.crt,.cer,.txt,.zip" disabled={!!busy} onChange={e=>pick(host.id,'cert',e.target.files?.[0])}/></label>
+     <label className={'certPick'+(picked.key?' picked':'')} title={picked.key?.name||'选择私钥或压缩包'}><KeyRound size={14}/><span>{picked.key?.name||'选择私钥'}</span><input key={stamp+host.id+'k'} type="file" accept=".pem,.key,.txt,.zip" disabled={!!busy} onChange={e=>pick(host.id,'key',e.target.files?.[0])}/></label>
      <button className="primary" disabled={!!busy} onClick={()=>upload(host.id)}>{busy===host.id?'保存中':'上传'}</button>
      {host.ready&&<button className="certQuiet" disabled={!!busy} onClick={()=>remove(host.id)}>移除</button>}
     </div>:<small className="certIdle">在 .env 填好域名后即可上传</small>}
