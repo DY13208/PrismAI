@@ -97,7 +97,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   const items=c.items.filter(i=>!key||i.grants.includes(link.license)).map(({grants,...i})=>({...i,online:i.online&&link.data.ways.includes('online')}))
   // A service may have been disconnected since the link was made.
   const ways=link.data.ways.filter(w=>w!=='online'||items.some(i=>i.online))
-  const ends=key?key.license.end:+link.ends,left=link.max===null?null:Math.max(0,link.max-link.uses)
+  const ends=key?key.license.end:link.ends==null?null:+link.ends,left=link.max===null?null:Math.max(0,link.max-link.uses)
   const state=link.stopped?'stopped':key&&(key.license.paused||key.customer.deleted)?'paused':ends!==null&&!(ends>Date.now())?'expired':!items.length||!ways.length?'empty':left===0?'used':'open'
   return {...c,items,ways,key,ends,left,state}
  }
@@ -268,10 +268,10 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
     await grant(tx,row.license,c.items,c.name)
    }else{
     check(b.mode==='code','请选择打开方式')
-    check(Number.isInteger(b.days)&&b.days>=1&&b.days<=365,'有效期为 1 至 365 天')
+    check(b.days===null||(Number.isInteger(b.days)&&b.days>=1&&b.days<=365),'有效期为 1 至 365 天，或永久')
     check(b.max===null||(Number.isInteger(b.max)&&b.max>=1&&b.max<=1000),'下载次数为 1 至 1000 次')
     code=newCode()
-    Object.assign(row,{digest:sha(plain(code)),max:b.max,ends:new Date(Date.now()+b.days*day)})
+    Object.assign(row,{digest:sha(plain(code)),max:b.max,ends:b.days===null?null:new Date(Date.now()+b.days*day)})
    }
    await tx('prism.links').insert({...row,data})
    return {id:row.id,code,event:'创建分享 · '+c.name+' · '+who}

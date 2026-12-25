@@ -161,7 +161,7 @@ export default function Customer() {
               <span className="statusIcon"><BadgeCheck /></span>
               <div>
                 <h2 ref={heading} tabIndex={-1}>{share.client ? `已授权给${share.client}` : '已解锁'}</h2>
-                <p><CalendarDays />{share.client ? share.ends === null ? "永久有效" : `有效期至 ${date(share.ends)}` : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
+                <p><CalendarDays />{share.client ? share.ends === null ? "永久有效" : `有效期至 ${date(share.ends)}` : share.ends === null ? share.left === null ? '可以下载，不限期' : share.left > 0 ? `还可以下载 ${share.left} 次，不限期` : '下载次数已用完，需要再次下载请联系发送方' : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
               </div>
             </div>
             {ways.length > 1 && <div className="ways" role="group" aria-label="使用方式">

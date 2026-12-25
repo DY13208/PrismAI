@@ -3,7 +3,7 @@ import {live,api,change as persist,cloud,load,reload,dated,gitShown} from './liv
 import {storageKey} from './scope'
 import {Development,logProduct,publication,canPublish} from './Development'
 import Evaluation from './Evaluation.jsx'
-import Shares from './Shares'
+import Shares,{ProductShare} from './Shares'
 import {FolderGit2,Package,Shield,Settings,Share2,Tags} from 'lucide-react'
 import {sourceLabel} from './Source'
 import {GlobalSearch,remember} from './GlobalSearch'
@@ -148,7 +148,8 @@ const isPanel=modal===(mode==='详情'?labels[entry.type]+'详情':mode+labels[e
 const [operation,chooseStatus]=state<StatusAction>('发布')
 const [reason,setReason]=state(''),[savingStatus,setSavingStatus]=state(false)
 const publishing=operation==='发布'
-const rowActions=(r:Entry)=><Actions status={r.type===4?'':publication(r)} change={op=>{
+const [sharing,setSharing]=state<Entry|null>(null)
+const rowActions=(r:Entry)=><Actions share={r.type!==4?()=>setSharing(r):undefined} status={r.type===4?'':publication(r)} change={op=>{
  setEntry(r);chooseStatus(op);setReason('');setStorageError('');M('更改发布状态')
 }} customer={r.type===4} open={m=>edit(r,m)} history={()=>r.type===4?go(5,r.id):go(6,-1,r.id)}/>
 async function applyStatus(){
@@ -291,6 +292,7 @@ return <div className={compact?'app small':'app'}>
 <main><nav><button className="mobileToggle" aria-label="打开导航" onClick={toggle}><PanelLeft size={18}/></button><h1>{route?'产品详情':pages[page]}</h1><div className="grow"/><div className="actions"><button onClick={()=>M('AI 运营简报')}><Sparkles size={16}/>AI 简报</button><button aria-label="更多操作" onClick={()=>M('更多操作')}><ChevronDown size={14}/></button></div></nav>
 <article>
 {!route&&page===15&&<Accounts/>}
+{sharing&&<ProductShare product={sharing} status={publication(sharing)} keys={keys} clients={clients} close={()=>setSharing(null)} refresh={()=>reread().catch(()=>{})}/>}
 {!route&&(page===13||page===14)&&<Shares key={page} page={page} keys={keys} clients={clients} go={go} refresh={()=>{reread().catch(()=>{})}}/>}
 {(route||page>=8&&page<=12)&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
 <div hidden={!!route}>{page===0?<Overview clients={clients} live={people.map(r=>!r.deleted)} logs={logs} go={go} detail={detail} open={M} people={people} licenses={keys}/>:null}

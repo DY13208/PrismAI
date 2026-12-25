@@ -228,6 +228,9 @@ try{
  v=await c(link+'/state');assert.equal(v.items.length,3);assert.equal(v.items[0].version,'1.1.0')
  await admin('bundles',{op:'delete',id:bundle.id},400)
  r=await admin('shares',{op:'create',target:'p2',mode:'code',days:1,max:null,ways:['online']});assert.deepEqual(r.links[0].ways,['download']);assert.equal(r.links[0].max,null)
+ const forever=await admin('shares',{op:'create',target:'p0',mode:'code',days:null,max:null})
+ assert.equal(forever.links.find(l=>l.id===forever.made.id).ends,null)
+ const open=visitor();assert.equal((await open(forever.made.id+'/state')).state,'open');assert.equal((await open(forever.made.id+'/open',{secret:forever.made.code})).ends,null)
  step('pause, revoke, upgrade')
 
  const g=visitor(),h=visitor(),guess=r.made

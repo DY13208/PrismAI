@@ -2,7 +2,7 @@ import {Sources,bind,type Snapshot,type Repo} from './Source'
 import {PackageInput,storePackage,type Pack,type Info} from './Packages'
 import React,{useState} from 'react'
 import {motion} from 'motion/react'
-import {Rocket,Undo2,PowerOff,X} from 'lucide-react'
+import {Share2,Rocket,Undo2,PowerOff,X} from 'lucide-react'
 import * as Pop from '@radix-ui/react-popover'
 import {Check,ChevronDown,Ellipsis, Pencil, Trash2, Activity, KeyRound, ChevronRight, AlertTriangle, ArchiveRestore, CircleCheck} from 'lucide-react'
 import {live} from './live'
@@ -21,11 +21,12 @@ export function empty(type:number,id:number):Entry{
 }
 export type Mode='新增'|'编辑'|'详情'|'删除'|'恢复'
 export type StatusAction='发布'|'撤回发布'|'停用'|'恢复为草稿'
-export function Actions({open,customer,history,status,change}:{open:(m:Mode)=>void,customer:boolean,history:()=>void,status:string,change:(action:StatusAction)=>void}){
+export function Actions({open,customer,history,status,change,share}:{share?:()=>void,open:(m:Mode)=>void,customer:boolean,history:()=>void,status:string,change:(action:StatusAction)=>void}){
  return <div className="entryActions"><button className="blue" onClick={()=>open('详情')}>详情</button>
  <Pop.Root><Pop.Trigger aria-label="更多行操作"><Ellipsis size={17}/></Pop.Trigger>
  <Pop.Portal><Pop.Content className="tableMenu" align="end" sideOffset={4} collisionPadding={10}>
  <Pop.Close onClick={()=>open('编辑')}><Pencil size={15}/>编辑</Pop.Close>
+ {share&&<Pop.Close onClick={share}><Share2 size={15}/>分享</Pop.Close>}
  {!customer&&(status==='已停用'?<Pop.Close onClick={()=>change('恢复为草稿')}><Undo2 size={15}/>恢复为草稿</Pop.Close>:<>
  {status!=='已发布'&&<Pop.Close onClick={()=>change('发布')}><Rocket size={15}/>{status==='待发布'?'发布新版本':'发布'}</Pop.Close>}
  {(status==='已发布'||status==='待发布')&&<Pop.Close onClick={()=>change('撤回发布')}><Undo2 size={15}/>撤回发布</Pop.Close>}

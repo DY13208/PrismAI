@@ -35,6 +35,8 @@
 .shareFoot span{flex:1}
 
 .dialog.catalog.shareDialog{width:min(560px,94vw)}
+.shareProduct{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin-bottom:18px;background:#f6f7f9;border-radius:10px;font-size:13px;color:#626b7a}
+.shareProduct strong{color:#181b23;overflow-wrap:anywhere;flex:1 1 140px;font-size:14px}
 .shareDialog h3{font-size:14px;margin:22px 0 8px}
 .dialog.shareDialog fieldset{border:0;padding:0;margin:0 0 18px;min-width:0}
 .dialog.shareDialog legend{display:block;height:auto;font-size:13px;color:#475569;padding:0;margin-bottom:8px}
@@ -42,11 +44,17 @@
 .shareDialog .shareTip.warn{background:#fff8e8;color:#7a5008;border-radius:8px;padding:10px 13px}
 .shareTip b{color:#141c2e;font-weight:600}
 .shareTip .link{display:inline;text-decoration:underline;color:inherit}
-.shareChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.shareChoices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shareDialog .shareChoices+.shareTip{margin:10px 0 0}
+.dialog.shareDialog .entry>label>select{appearance:none;min-width:0;height:38px;line-height:normal;overflow:hidden}
+@media(forced-colors:active){.dialog.shareDialog .entry>label>select{appearance:auto}}
+.shareDialog .entry>label>select:has(option[value=""]:checked){color:#747e90}
+.dialog.shareDialog .entry>label>select:focus{outline:none;border-color:#8198c6;box-shadow:0 0 0 3px #486fcc18}
 .shareDialog .shareChoice{position:relative;display:block;border:1px solid #dce2eb;border-radius:10px;padding:12px 14px;cursor:pointer;color:#5b6678;line-height:1.55}
 .shareDialog .shareChoice b{display:block;color:#141c2e;font-size:14px;font-weight:600}
 .shareChoice:hover{border-color:#a9b3c2}
-.shareChoice:has(:checked){border-color:#101727;box-shadow:inset 0 0 0 1px #101727}
+.shareDialog .shareChoice:has(:checked){border-color:#82b5a7;background:#f3faf7}
+.shareDialog .shareChoice:has(:checked) b{color:#236958}
 .shareDialog .shareChoice input,.sharePills input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:inherit}
 .shareChoice:has(:focus-visible),.sharePills label:has(:focus-visible) span{outline:2px solid #6c8fd6;outline-offset:2px}
 .sharePills{display:flex;flex-wrap:wrap;gap:8px}
