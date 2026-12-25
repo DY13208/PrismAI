@@ -8,10 +8,11 @@ import {createSync} from './prism-sync.mjs'
 import {createRepos} from './prism-repos.mjs'
 import {createAccounts} from './prism-accounts.mjs'
 import {addGate} from './prism-gate.mjs'
-import {createShares,shareUrl} from './prism-share.mjs'
+import {createShares,shareOrigin} from './prism-share.mjs'
 import {createMcp} from './prism-mcp.mjs'
 import {mountGuard,packageBytes} from './prism-guard.mjs'
-import {health,get,put,detect,source,scan,evaluate,sha,token,check,gitUrl} from './prism-storage.mjs'
+import {health,get,put,detect,source,scan,evaluate,sha,token,check,gitOrigin} from './prism-storage.mjs'
+import {certStatus,saveCert,removeCert} from './prism-certs.mjs'
 
 const versions=r=>[r,...r.history||[]]
 const fresh=()=>({tests:{},grants:[],audit:[]})
@@ -31,7 +32,7 @@ export default defineApiRoutes(app=>{
  const repos=createRepos(db,sync,{users,accounts})
  const shares=createShares(db,{versions})
  // On the same address as shared links, so that only one has to be reachable for customers.
- const mcp=createMcp(db,{versions,url:shareUrl})
+ const mcp=createMcp(db,{versions,url:shareOrigin})
  setInterval(()=>{repos.prepare();sync.tick();accounts.tick()},60000).unref()
  const guarded=async(c,fn)=>{
  c.header('Cache-Control','no-store')
@@ -64,7 +65,7 @@ export default defineApiRoutes(app=>{
  const v=versions(r).find(x=>x.version===d.active)
  check(v&&d.tests[v.version]?.source===v.pack.hash&&d.tests[v.version]?.result==='通过','版本未通过检查',403)
  if(op==='package'){
-  const bytes=await packageBytes({...r,pack:v.pack,version:v.version,hash:v.pack.hash},k.id,shareUrl)
+  const bytes=await packageBytes({...r,pack:v.pack,version:v.version,hash:v.pack.hash},k.id,shareOrigin())
   c.header('Content-Disposition','attachment; filename="prism-guard.zip"')
   c.header('Content-Type','application/zip')
   return c.body(bytes)
@@ -96,7 +97,7 @@ export default defineApiRoutes(app=>{
  const keys=await tx('prism.licenses').orderBy('data','asc').pluck('data')
  return {revision:rev.value,catalog:{people,tools:products.map(p=>p.data)},dev:Object.fromEntries(products.map(p=>[p.id,p.dev])),keys}
  })
- return c.json({...data,git:gitUrl,logs:await logs()})
+ return c.json({...data,git:gitOrigin(),logs:await logs()})
  }))
  router.get(base+'/evaluation/:id/:version',c=>guarded(c,async()=>{
   const row=await db('prism.products').where({id:Number(c.req.param('id'))}).first()
@@ -169,6 +170,11 @@ export default defineApiRoutes(app=>{
  await (b.op==='sync'?sync.run(b.id,true):sync.remove(b.id))
  }
  return c.json(await sync.list())
+ }))
+ router.get(base+'/certs',c=>guarded(c,async()=>c.json(await certStatus())))
+ router.post(base+'/certs',c=>guarded(c,async()=>{
+  const b=await c.req.json()
+  return c.json(b.op==='remove'?await removeCert(b.id):await saveCert(b))
  }))
  router.get(base+'/services',c=>guarded(c,async()=>c.json(await mcp.list())))
  router.post(base+'/services',c=>guarded(c,async()=>c.json(await mcp.save(await c.req.json(),String(c.get('auth').user.id)))))

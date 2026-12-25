@@ -11,6 +11,7 @@ const publicHost=process.env.PUBLIC_HOST||'127.0.0.1';
 const studioOrigin=(process.env.STUDIO_URL||('http://'+publicHost+':13000')).replace(/\/+$/,'');
 const coreOrigin=(process.env.CORE_URL||('http://'+publicHost+':13001')).replace(/\/+$/,'');
 const origins=new Set(['127.0.0.1','localhost',publicHost].map(h=>'http://'+h+':13000').concat([studioOrigin]));
+for(const origin of [...origins])if(origin.startsWith('http://'))origins.add('https://'+origin.slice(7));
 const coreName='main-13001__%2Fmain.session_token',studioName='main-13000__%2Fmain.session_token';
 const cookie=(req,name)=>(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))||'';
 const ticket=(value)=>'nb_link='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?28800:0);

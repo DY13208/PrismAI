@@ -70,7 +70,7 @@ compose config -q
 stamp="$state/liangce-deployed"
 if [ "$(cat "$stamp" 2>/dev/null || true)" != "$target" ] || ! sudo docker image inspect nocobase-platform-core:local >/dev/null 2>&1; then
   echo "正在构建并启动新版本…"
-  sudo chmod u+rwX,go+rX gateway gateway/portal gateway/Caddyfile gateway/login.mjs gateway/portal/apps.json gateway/portal/index.html
+  sudo chmod u+rwX,go+rX gateway gateway/portal gateway/Caddyfile gateway/serve.sh gateway/login.mjs gateway/portal/apps.json gateway/portal/index.html
   compose build core
   compose up -d
   # Git 替换文件后，重新绑定网关配置和登录脚本。

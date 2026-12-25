@@ -2,6 +2,7 @@ import {getCookie,setCookie} from 'hono/cookie'
 import {randomInt} from 'node:crypto'
 import page,{policy} from './prism-share-page.mjs'
 import {check,get,sha,token} from './prism-storage.mjs'
+import {httpsOrigin} from './prism-certs.mjs'
 import {compareVersions,pack,unpack,pathsOf,changes} from './prism-zip.mjs'
 import {protectedFiles,packageBytes} from './prism-guard.mjs'
 
@@ -19,10 +20,12 @@ function inventory(hash){
 }
 const home='http://127.0.0.1:13004'
 /** Where customers open links: SHARE_URL, which is the only address that needs to be reachable from outside. */
-export const shareUrl=(()=>{
+const shareHome=(()=>{
  try{return new URL(process.env.PRISM_SHARE_URL||home).origin}
  catch{console.error('SHARE_URL is not a valid address, using '+home);return home}
 })()
+export const shareOrigin=()=>httpsOrigin('share',process.env.SHARE_HOST,shareHome)
+export const shareUrl=shareHome
 const labels=['','专家','技能','MCP'],folders=['','experts','skills','mcp']
 const day=86400000
 const pick=(letters,n)=>Array.from({length:n},()=>letters[randomInt(letters.length)]).join('')
@@ -111,7 +114,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   name:s.name,label:s.label,text:s.text,version:s.version,updated:s.updated,mode:s.key?'key':'code',state:s.state,open,
   ask:link.data.ask||'',answer:link.data.answer||'',
   items:s.items.map(i=>({id:i.id,type:labels[i.type],name:i.name,text:i.text,version:i.version,...open?{identifier:i.identifier,size:i.size,online:i.online}:{}})),
-  ...open?{client:s.key?.customer.name,ends:s.ends,left:s.left,ways:s.ways,address:s.ways.includes('online')?shareUrl+'/mcp':undefined}:{},
+  ...open?{client:s.key?.customer.name,ends:s.ends,left:s.left,ways:s.ways,address:s.ways.includes('online')?shareOrigin()+'/mcp':undefined}:{},
  })
  // Downloading stops at the limit, while a page that is already open stays readable.
  const usable=s=>s.state==='open'||s.state==='used'
@@ -122,10 +125,10 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  async function archive(link,s,only){
   const list=s.items.filter(i=>only===null||i.id===only)
   check(list.length,'内容不存在',404)
-  if(list.length===1)return {name:list[0].name,version:list[0].version,bytes:link.license?await packageBytes(list[0],link.license,shareUrl):await get(list[0].hash)}
+  if(list.length===1)return {name:list[0].name,version:list[0].version,bytes:link.license?await packageBytes(list[0],link.license,shareOrigin()):await get(list[0].hash)}
   const files=[]
   for(const i of list){
-   const got=link.license?await protectedFiles(i,link.license,shareUrl):(await unpack(await get(i.hash))).filter(f=>!f.path.startsWith('__MACOSX/')),root=got[0].path.split('/')[0]+'/'
+   const got=link.license?await protectedFiles(i,link.license,shareOrigin()):(await unpack(await get(i.hash))).filter(f=>!f.path.startsWith('__MACOSX/')),root=got[0].path.split('/')[0]+'/'
    const strip=got.every(f=>f.path.startsWith(root))?root.length:0
    const folder=folders[i.type]+'/'+i.identifier.replace(/^(expert|skill|mcp)\./i,'')+'/'
    files.push(...got.map(f=>({path:folder+f.path.slice(strip),content:f.content})))
@@ -179,7 +182,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    const pass=token(),expires=new Date(Math.min(s.ends??Infinity,Date.now()+30*day))
    await db('prism.passes').where('expires','<',db.fn.now()).del()
    await db('prism.passes').insert({digest:sha(pass),link:link.id,kind:'visit',expires})
-   setCookie(c,'prism_share',pass,{path:'/s/'+link.id,httpOnly:true,sameSite:'Strict',secure:shareUrl.startsWith('https'),expires})
+   setCookie(c,'prism_share',pass,{path:'/s/'+link.id,httpOnly:true,sameSite:'Strict',secure:shareOrigin().startsWith('https'),expires})
    await visit(link.id,s.key?'用授权 key 解锁':'用提取码解锁')
    return c.json(view(link,s,true))
   }))
@@ -192,7 +195,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    const ticket=token()
    await db('prism.passes').insert({digest:sha(ticket),link:link.id,kind:b.ai?'ai':'file',item:b.item,expires:new Date(Date.now()+(b.ai?day:600000))})
    const path='/s/'+link.id+'/file/'+ticket
-   return c.json({path,url:shareUrl+path})
+   return c.json({path,url:shareOrigin()+path})
   }))
   router.get(at+'/file/:ticket',c=>guarded(c,async()=>{
    const link=await find(c.req.param('id'))
@@ -242,7 +245,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   for(const {data} of rows)counts.set(data.name,(counts.get(data.name)||0)+1)
   const offers=rows.map(r=>({id:r.id,type:labels[r.data.type],name:counts.get(r.data.name)>1?r.data.name+' · '+r.data.identifier:r.data.name,grants:r.dev.grants,online:r.data.type!==3||running.has(r.id),versions:offered(r).map(v=>v.version)})).filter(o=>o.versions.length)
   const bundles=(await db('prism.bundles').orderBy('id')).map(b=>({id:b.id,updated:+b.updated,...b.data}))
-  return {url:shareUrl,links:out,bundles,offers}
+  return {url:shareOrigin(),links:out,bundles,offers}
  }
  async function create(b,actor){
   await ready()

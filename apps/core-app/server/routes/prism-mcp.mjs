@@ -75,7 +75,8 @@ export function createMcp(db,{versions,url}){
   packs.set(p.hash,hit)
   return hit
  }
- const link=(k,p,path)=>url+'/mcp/file/'+seal({kind:'file',license:k.id,product:p.id,hash:p.hash,path,until:Date.now()+600000})+'/'+encodeURIComponent(path.split('/').pop())
+ const share=()=>typeof url==='function'?url():url
+ const link=(k,p,path)=>share()+'/mcp/file/'+seal({kind:'file',license:k.id,product:p.id,hash:p.hash,path,until:Date.now()+600000})+'/'+encodeURIComponent(path.split('/').pop())
  function mainFile(p,pkg){
   if(p.type===2)return [...pkg.files.keys()].filter(f=>/(^|\/)SKILL\.md$/i.test(f)).sort((a,b)=>a.split('/').length-b.split('/').length)[0]||pkg.main
   if(/(^|\/)plugin\.json$/i.test(pkg.main))try{
@@ -226,7 +227,7 @@ export function createMcp(db,{versions,url}){
  async function list(){
   await ready()
   const rows=await db('prism.upstreams').orderBy('product')
-  return {address:url+'/mcp',skill:url+'/mcp/skill.zip',services:rows.map(r=>({product:r.product,url:r.url,headers:Object.keys(open(r.headers)||{}),tools:r.tools.map(t=>({name:toolName('',t.name).slice(1),text:t.description||t.title||''})),checked:+r.checked}))}
+  return {address:share()+'/mcp',skill:share()+'/mcp/skill.zip',services:rows.map(r=>({product:r.product,url:r.url,headers:Object.keys(open(r.headers)||{}),tools:r.tools.map(t=>({name:toolName('',t.name).slice(1),text:t.description||t.title||''})),checked:+r.checked}))}
  }
  async function save(b,actor){
   await ready()

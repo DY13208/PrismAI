@@ -1,5 +1,5 @@
 import {createCipheriv,createDecipheriv,createHash,createHmac,randomBytes} from 'node:crypto'
-import {bot,gitUrl} from './prism-storage.mjs'
+import {bot,gitOrigin} from './prism-storage.mjs'
 import {owner} from './prism-accounts.mjs'
 
 const secret=createHash('sha256').update('prism-gate:'+(process.env.SECRETS_KEYS||process.env.PRISM_SECRET)).digest()
@@ -180,8 +180,8 @@ export function addGate(router,api,{auth,accounts,guarded}){
  // From the console to Gitea without signing in again, whatever address Gitea has.
  router.get(api+'/git/open',c=>guarded(c,async()=>{
   const next=inside(c.req.query('next'))
-  if(!await current(c))return c.redirect(gitUrl+next,302)
-  return c.redirect(gitUrl+'/main/_git/enter?pass='+seal({kind:'pass',cookie:core(c),until:Date.now()+60000})+'&next='+encodeURIComponent(next),302)
+  if(!await current(c))return c.redirect(gitOrigin()+next,302)
+  return c.redirect(gitOrigin()+'/main/_git/enter?pass='+seal({kind:'pass',cookie:core(c),until:Date.now()+60000})+'&next='+encodeURIComponent(next),302)
  }))
  router.get(api+'/git/enter',c=>guarded(c,async()=>{
   const pass=c.req.query('pass')||'',t=open(pass),next=inside(c.req.query('next')),id=digest(pass)

@@ -1,6 +1,7 @@
 import {S3Client,HeadBucketCommand,CreateBucketCommand,PutObjectCommand,GetObjectCommand} from '@aws-sdk/client-s3'
 import {createHash, randomBytes} from 'node:crypto'
 import {inspect,unpack} from './prism-zip.mjs'
+import {httpsOrigin} from './prism-certs.mjs'
 export const sha=b=>createHash('sha256').update(b).digest('hex')
 export const token=()=>randomBytes(32).toString('base64url')
 export function check(ok,msg,status=400){if(!ok)throw Object.assign(Error(msg),{status,public:true})}
@@ -9,15 +10,18 @@ const s3=new S3Client({region:'us-east-1',endpoint:'http://minio:9000',forcePath
 export const bot='prism-bot'
 /** Repository addresses are stored with this origin and shown with GIT_URL, so moving to a domain changes no data. */
 export const gitHome='http://127.0.0.1:13002'
-export const gitUrl=(()=>{
+const gitConfigured=(()=>{
  try{return new URL(process.env.PRISM_GIT_URL||gitHome).origin}
  catch{console.error('GIT_URL is not a valid address, using '+gitHome);return gitHome}
 })()
+export const gitUrl=gitConfigured
+export const gitOrigin=()=>httpsOrigin('git',process.env.GIT_HOST,gitConfigured)
 /** Any address of the platform's own Gitea, in the form it is stored. */
 export function stored(raw){
  let u
  try{u=new URL(String(raw).trim())}catch{check(false,'仓库地址无效')}
- check([gitHome,'http://localhost:13002','http://gitea:3000',gitUrl].includes(u.origin)&&!u.username&&!u.password,'仅支持平台自带的 Gitea（'+gitUrl+'），请将私有仓库读取权限授予 prism-bot')
+ const shown=gitOrigin()
+ check([gitHome,'http://localhost:13002','http://gitea:3000',gitConfigured,shown].includes(u.origin)&&!u.username&&!u.password,'仅支持平台自带的 Gitea（'+shown+'），请将私有仓库读取权限授予 prism-bot')
  return gitHome+u.pathname
 }
 const gitAuth='Basic '+Buffer.from(bot+':'+process.env.PRISM_GIT_PASSWORD).toString('base64')
