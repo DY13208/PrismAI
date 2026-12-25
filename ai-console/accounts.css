@@ -1,25 +1,80 @@
-.acct{font-size:13px;color:#192232;min-width:0}
-.acctTools,.acctTools label,.acct button,.acct footer{display:flex;gap:8px;align-items:center}
-.acctTools{justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}
-.acctTools label{padding:0 10px;border:1px solid #dce2ea;border-radius:8px;color:#737b88}
-.acct .acctTools input{width:214px;border:0;box-shadow:none;padding:0;height:32px}
-.acct button{display:inline-flex;justify-content:center;border-radius:8px;padding:7px 10px}
-.acct button:hover{background:#f3f5f8}
-.acct button.acctPrimary{background:#19191b;color:white;padding:8px 14px}
-.acct button:disabled{opacity:.45;cursor:default}
-.acctGrid{border:1px solid #dfe4ed;overflow:auto;border-radius:10px}
-.acctGrid table{border-collapse:collapse;width:100%;min-width:740px;text-align:left;font-size:13px}
-.acctGrid :is(td,th){padding:12px 16px;text-align:left;white-space:nowrap}
-.acctGrid th{background:#fafbfc;color:#626b7b;font-weight:500}
-.acctGrid td{border-top:1px solid #edf0f5}
-.acctGrid small{display:block;margin-top:4px;color:#747c89}
-.acctGrid td span{border-radius:20px;padding:4px 9px;font-size:12px;background:#f1f2f4}
-.acctGrid td span.on{background:#eaf8f2;color:#22785d}
-.acctGrid p{text-align:center;padding:32px}
-.acct footer{margin-top:12px;justify-content:flex-end}
-.acct p{font-size:13px;color:#657083;line-height:1.65;margin:14px 0}
-.acct [role=alert]{color:#b63937}
+.acct{min-width:0;font-size:14px;color:#1c2027}
+.app article>.acct{background:#fff;border:1px solid #e3e5e9;border-radius:14px;box-shadow:0 1px 3px #18223708;overflow:hidden}
+.acctTools,.acctTools label,.acctFoot,.acctWho,.acctLogin,.acct button,.acctMenu button{display:flex;align-items:center;gap:8px}
+.acctTools{padding:18px 20px;flex-wrap:wrap;gap:12px}
+.acctTools label{padding:0 11px;border:1px solid #dfe2e8;border-radius:8px;color:#888f9b;width:min(300px,100%);box-shadow:0 1px 2px #15182208}
+.acctTools label:focus-within{border-color:#9aa5b7;box-shadow:0 0 0 3px #14294d0a}
+.acct .acctTools input{min-width:0;flex:1;border:0;outline:none;box-shadow:none;padding:0;height:35px;font-size:13px;background:transparent}
+.acctDemo,.acctFoot,.acct p{color:#717782;font-size:13px}
+.acct button,.acctMenu button{border:0;background:transparent;border-radius:7px;justify-content:center;padding:0 10px;height:32px;color:#343841;font-size:13px;white-space:nowrap;cursor:pointer;box-shadow:none}
+.acct button:hover,.acctMenu button:hover,.acctMenu button:focus-visible,.acct button[data-state=open]{background:#f3f4f6}
+.acct button.acctPrimary,.acctFoot button[aria-current]{background:#19191b;color:white}
+.acct button.acctPrimary{padding:0 14px;height:36px;margin-left:auto}
+.acct button.acctPrimary:hover{background:#343436}
+.acct button:disabled{opacity:.4;cursor:default}
+.acctGrid{overflow:auto}
+.acctGrid table{border-collapse:collapse;width:100%;min-width:840px;table-layout:auto}
+.acctGrid table :is(td,th){text-align:left;padding:15px 14px;white-space:nowrap;border:0;border-block:1px solid #eceef1;height:auto;color:#5f6570;font-size:14px;background:transparent;max-width:190px;text-overflow:ellipsis;overflow:hidden}
+.acctGrid table th{background:#f8f9fa;color:#717680;font-weight:500;letter-spacing:.03em;font-size:13px}
+.acctGrid table :is(th,td):first-child{width:46px;padding:0 0 0 20px}
+.acctGrid table :is(th,td):nth-child(2){width:30%;max-width:280px}
+.acctGrid table :is(th,td):last-child{width:110px;text-align:center}
+.acctGrid table tr:hover{background:#fafafa}
+.acctGrid table tr[aria-selected=true]{background:#f1f6ff}
+.acctGrid input[type=checkbox]{width:16px;height:16px;appearance:auto;vertical-align:middle;accent-color:#20232a;margin:0;cursor:pointer;box-shadow:none}
+.acctWho{gap:12px}
+.acctWho>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-width:0;text-align:left}
+.acctWho :is(b,small){display:block;margin:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acctWho b{font-size:14px;line-height:20px;font-weight:600;color:#171b22}
+.acctWho small{color:#707783;font-size:13px;line-height:18px}
+.acctPic{display:grid;place-items:center;flex:none;width:40px;height:40px;background:#e9effe;color:#425f9e;border-radius:50%;font-weight:600;font-size:15px}
+.acctPic.tone1{background:#f1ebfc;color:#7052a8}
+.acctPic.tone2{background:#fceee3;color:#9e5825}
+.acctPic.tone3{background:#e2f3ef;color:#237567}
+.acctPic.tone4{background:#fae9ef;color:#ac5272}
+.acctStatus{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:3px 10px;font-size:12px;border:1px solid #e6e7eb;background:#f7f7f8}
+.acctStatus:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.acctStatus.on{background:#ecfaf2;border-color:#c5edd6;color:#187847}
+.acctGrid table :is(th,td):nth-last-child(2){text-align:center}
+.acctLogin{justify-content:center;gap:6px;font-size:13px}
+.acctLogin svg{color:#259466}
+.acct button.acctMore{margin:auto;gap:6px}
+.acctMenu{background:white;padding:5px;border:1px solid #e6e7eb;border-radius:11px;box-shadow:0 8px 28px #11182718;z-index:200;min-width:140px}
+.acctMenu button{width:100%;justify-content:flex-start;height:34px}
+.acctMenu .danger,.acct [role=alert]{color:#c3413a}
+.acctFoot{padding:14px 20px;gap:5px}
+.acctFoot span{margin-right:auto}
+.acctFoot button{padding:0;width:31px;height:31px;border:1px solid #e8eaef}
+.acct p{line-height:1.65;margin:12px 0}
+.acctGrid p{text-align:center;padding:36px}
+.acctGrid p button{margin:6px auto}
+.acct>[role]{margin:0 20px 12px}
 .acct [role=status]{color:#22785d}
-.acct form label{display:grid;gap:5px;margin-bottom:12px}
-.acct form input{border:1px solid #dce2ea;border-radius:8px;padding:9px 10px;width:100%;font:inherit}
-.acct form button{width:100%;height:38px}
+
+
+
+.acct dl>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eee}
+.acct dt{color:#717782;flex:none}
+.acct dd{margin:0;text-align:right}
+@media(max-width:640px){.acctTools,.acctFoot{padding:12px;flex-wrap:wrap}.acctTools label{width:100%}.acctFoot span{font-size:12px}.acctFoot button{width:26px}}
+.dialog.acctEditor{width:min(470px,calc(100vw - 24px));scrollbar-width:none}
+.acctEditor .gateBody{padding:20px}
+.acctEditor .acctForm{display:grid;gap:16px;margin:0}
+.acctPair,.acctActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.acctEditor .acctForm label{margin:0;display:block;min-width:0;color:#34363e;font-size:13px;font-weight:500;line-height:20px}
+.acctEditor .acctForm label>input,.acctField{margin:6px 0 0;display:flex;align-items:center;gap:9px;width:100%;min-width:0;height:40px;padding:0 12px;border:1px solid #dfe2e7;border-radius:10px;background:white;box-shadow:0 1px 2px #11182708}
+.dialog.acctEditor .acctForm input:focus{outline:none}
+.acctEditor .acctForm label>input:focus,.acctField:focus-within{border-color:#8198c6;box-shadow:0 0 0 3px #486fcc18}
+.acctField svg{flex:none;color:#888f9b}
+.acctEditor .acctForm .acctField input{min-width:0;flex:1;height:36px;margin:0;padding:0;border:none;box-shadow:none;background:transparent}
+.acctForm label input{font-size:14px;font-weight:400;color:#181b23}
+.acctForm input::placeholder{color:#959ca8}
+.acctEditor .acctForm label>input:read-only,.acctField:has(input:read-only){background:#f6f7f9}
+.acctForm label input:read-only{color:#757a83}
+.acctField button{width:30px;margin-right:-7px;color:#777d87}
+.acctHint{display:flex;gap:7px;color:#717683;line-height:20px;font-size:12px}
+.acctHint svg{flex:none;margin-top:2px}
+.acctForm [role=alert]{margin:0}
+.acct .acctActions button{width:100%;height:40px;border-radius:10px;font-size:14px;font-weight:500}
+.acctActions button:first-child{border:1px solid #e1e3e7}
+@media(max-width:450px){.acctPair{grid-template-columns:1fr}.acctEditor .gateBody{padding:16px}}

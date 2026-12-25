@@ -135,7 +135,8 @@ export default defineApiRoutes(app=>{
  router.get(base+'/accounts',c=>guarded(c,async()=>{
   await accounts.ready()
   const page=Math.max(1,parseInt(c.req.query('page'),10)||1)
-  const result=await users.list({kind:'person',page,pageSize:15,search:(c.req.query('q')||'').trim().slice(0,100)})
+  const pageSize=c.req.query('pageSize')==='6'?6:15
+  const result=await users.list({kind:'person',page,pageSize,search:(c.req.query('q')||'').trim().slice(0,100)})
   const ids=result.items.map(u=>u.id)
   const enrolled=new Set(await members().whereIn('person',ids).pluck('person'))
   const synced=new Set(await db('prism.git_accounts').whereIn('person',ids).pluck('person'))
@@ -143,7 +144,7 @@ export default defineApiRoutes(app=>{
    id:u.id,name:u.name,username:u.username,email:u.email,disabled:!!u.disabledAt,
    admin:await root(u.id),managed:enrolled.has(u.id),git:synced.has(u.id)
   })))
-  return c.json({items,total:result.total})
+  return c.json({items,total:result.total,pageSize})
  }))
  router.post(base+'/accounts',c=>guarded(c,async()=>{
   const {id}=await c.req.json()
