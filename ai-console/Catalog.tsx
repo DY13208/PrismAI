@@ -1,3 +1,6 @@
+import {packageHash} from './package-hash'
+import {inspect} from './inspect.mjs'
+import {UploadCard} from './UploadCard'
 import {Sources,bind,type Snapshot,type Repo} from './Source'
 import {PackageInput,storePackage,type Pack,type Info} from './Packages'
 import React,{useState} from 'react'
@@ -9,13 +12,13 @@ import {live} from './live'
 import './catalog.css'
 
 export type Entry={
- customerIds?:number[];repo?:Repo;history?:Snapshot[];saved?:number;pack?:Pack;link?:string;id:number;type:number;name:string;version:string;status:string;owner:string;contact:string
+ mirror?:{url:string;commit:string;path:string};systemUrl?:string;installer?:{hash:string;file:string;size:number};customerIds?:number[];repo?:Repo;history?:Snapshot[];saved?:number;pack?:Pack;link?:string;id:number;type:number;name:string;version:string;status:string;owner:string;contact:string
  email:string;description:string;runtime:string;identifier:string;deleted:boolean
 }
-export const labels=['','AI 专家','技能','MCP 服务','企业客户']
-const label=['','专家名称','技能名称','服务名称','企业名称']
-const runtime=['','运行平台','脚本环境','传输协议']
-const choices=[[],['WorkBuddy','Claude Code','Codex','其他'],['Python','Node.js','Python + Node.js','其他'],['stdio','Streamable HTTP','SSE']]
+export const labels=['','AI 专家','技能','MCP 服务','企业客户','系统']
+const label=['','专家名称','技能名称','服务名称','企业名称','系统名称']
+const runtime=['','运行平台','脚本环境','传输协议','','交付方式']
+const choices=[[],['WorkBuddy','Claude Code','Codex','其他'],['Python','Node.js','Python + Node.js','其他'],['stdio','Streamable HTTP','SSE'],[],['访问网址','下载安装包']]
 export function empty(type:number,id:number):Entry{
  return {type,id,name:'',owner:'',contact:'',email:'',version:'1.0.0',status:'草稿',description:'',identifier:'',runtime:choices[type]?.[0]||'',deleted:false}
 }
@@ -45,9 +48,10 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  const t=r.type,customer=t===4
  // A new product shows its source first; the rest appears once something has been read from it.
  const [found,see]=useState<Info|null>(null),[manual,open]=useState(false)
+ const [installer,chooseInstaller]=useState<File>()
  const fresh=mode==='新增'&&!customer
  const ready=!fresh||!!found||(!live&&!!r.repo)
- const card=fresh&&!!found&&!manual
+ const card=t!==5&&fresh&&!!found&&!manual
  const refuse=(text:string)=>{warn(text);open(true)}
  const idLabel=customer?'客户编号':'产品标识'
  const fields:[keyof Entry,string][] =customer?[['contact','联系人'],['email','联系邮箱'],['owner','客户负责人']]:[['identifier',idLabel],['version','版本号'],['runtime',runtime[t]],['owner','产品负责人']]
@@ -64,6 +68,21 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
     if(!/^\d+(\.\d+){1,3}([-+][\w.-]+)?$/.test(next.version))return refuse('请填写有效版本号，例如 1.0.0。')
   }
   if(busy||invalid)return
+  if(t===5){
+   if(next.runtime==='访问网址'){
+    try{
+     const url=new URL(next.systemUrl?.trim()||'')
+     if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error()
+     next.systemUrl=url.href
+    }catch{return refuse('请输入完整的系统网址，请勿包含账号或密码。')}
+    delete next.installer
+   }else{
+    delete next.systemUrl
+    if(next.repo&& !installer&&!next.installer)return refuse('请单独上传客户安装包，内部仓库仅供研发管理。')
+    if(!next.repo)delete next.installer
+   }
+   if((entry.pack||entry.repo)&&entry.version===next.version&&(next.systemUrl!==entry.systemUrl||next.runtime!==entry.runtime||installer))return refuse('交付内容变更后，请更新版本号。')
+  }
   if(!customer){const issue=bind(entry,next);if(issue)return refuse(issue)}
   if(next.pack){
    if(next.pack.version&&next.pack.version!==next.version)return refuse('版本号应与包内声明一致：'+next.pack.version)
@@ -71,6 +90,15 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
    if(entry.pack&&entry.pack.hash===next.pack.hash&&entry.version!==next.version)return refuse('新版本需要上传对应的 ZIP。')
    if(next.link&&!/^https:\/\//i.test(next.link))return refuse('托管地址须使用 HTTPS。')
    if(file){wait(true);try{await storePackage(next.pack.hash,file)}catch(e){return refuse((e as Error).message)}finally{wait(false)}}
+  }
+  if(t===5&&next.repo&&next.runtime==='下载安装包'&&installer){
+   wait(true)
+   try{
+    await inspect(installer,5)
+    const hash=await packageHash(installer)
+    await storePackage(hash,installer)
+    next.installer={hash,file:installer.name,size:installer.size}
+   }catch(e){return refuse((e as Error).message)}finally{wait(false)}
   }
   wait(true);try{await commit(next)}finally{wait(false)}
  }
@@ -96,6 +124,7 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  </Pop.Content></Pop.Portal></Pop.Root></div>
  return <form className="entry" onSubmit={submit}>
  {!customer&&<CustomerPicker people={people} selected={r.customerIds||[]} disabled={busy} update={customerIds=>set({...r,customerIds})}/>}
+ {t===5&&<div className="devHint">绑定内部 Git 仓库，或上传 ZIP 归档到私有仓库。读取后选择交付方式。</div>}
  {!customer&&<PackageInput switchType={switchType} products={all} r={r} set={set} busy={busy} report={!fresh} found={i=>{see(i);if(!i)open(false)}} update={(f,b,bad)=>{upload(f);wait(b);block(!!bad);warn('')}}/>}
  {card&&<section className="found" aria-label="识别结果">
  <header><CircleCheck size={16}/><span>基础检查通过 · {found.files} 个文件</span><button type="button" disabled={busy} onClick={()=>open(true)}><Pencil size={13}/>修改</button></header>
@@ -108,8 +137,10 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  {ready&&!card&&<fieldset disabled={busy}>
  {field('name',label[t],customer?'输入企业全称':'输入'+label[t],true)}
  {customer?<><div className="pair">{field('contact','联系人')}{field('owner','客户负责人')}</div>{field('email','联系邮箱','name@example.com')}</>:<>
- {field('identifier',entry.pack||entry.repo?'产品标识（已锁定）':idLabel,['','expert.sales','skill.pricing','mcp.orders'][t],true)}
+
+ {field('identifier',entry.pack||entry.repo?'产品标识（已锁定）':idLabel,['','expert.sales','skill.pricing','mcp.orders','','system.orders'][t],true)}
  <div className="pair">{field('version','版本号','1.0.0',true)}{select('runtime',runtime[t],choices[t])}</div>
+ {t===5&&(r.runtime==='访问网址'?<label>系统网址<b> *</b><input type="url" required placeholder="https://app.example.com" value={r.systemUrl||''} onChange={e=>set({...r,systemUrl:e.target.value})}/></label>:r.repo?<><div className="devHint">客户安装包 · {installer?.name||r.installer?.file||'单独上传 ZIP，仓库源码不会交付'}</div><UploadCard product={5} zip busy={busy} error="" load={chooseInstaller} clear={()=>chooseInstaller(undefined)}/></>:<div className="devHint">客户将下载上方上传的完整 ZIP，请确认其中只包含可交付的文件。</div>)}
  <div className="pair">{field('owner','产品负责人')}{select('status','发布状态',['草稿','已发布','已停用'])}</div></>}
  <label>{customer?'客户备注':'功能说明'}<textarea maxLength={t===2?1024:500} placeholder={customer?'可填写业务需求或跟进信息':'简述用途和适用场景'} value={r.description} onChange={e=>set({...r,description:e.target.value})}/></label>
  </fieldset>}

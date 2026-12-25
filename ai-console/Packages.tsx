@@ -38,7 +38,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
  const fill=(info:Info,fallback:string,type=r.type)=>{
   if(r.type===2&&original.current.pack&&original.current.pack.name!==info.name)throw Error('技能名称与已绑定的 '+original.current.pack.name+' 不一致，请单独新增技能。')
   const base=original.current
-  return {...r,type,name:bound?r.name:info.name,identifier:bound?r.identifier:availableIdentifier(identify(type,info,fallback),products),description:info.description||(bound?r.description:''),runtime:info.runtime||(bound?r.runtime:base.runtime),version:info.version||(bound?r.version:base.version)}
+  return {...r,type,name:bound?r.name:info.name,identifier:bound?r.identifier:availableIdentifier(identify(type,info,fallback),products),description:info.description||(bound?r.description:''),runtime:type===5?r.runtime:info.runtime||(bound?r.runtime:base.runtime),version:info.version||(bound?r.version:base.version)}
  }
  const read=async(repo:Repo)=>{
   warn('');offer([]);found(null);update(null,true)
@@ -60,7 +60,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
  try{
  if(!file.name.toLowerCase().endsWith('.zip'))throw Error('请选择 ZIP 压缩包。')
  const info=await inspect(file,type,(detected:number)=>{
-  if(!detected||detected===type)return
+  if(type===5||!detected||detected===type)return
   if(!report)suggest({type:detected,file})
   if(type===1&&detected===2)return
   throw Error('识别为'+labels[detected]+'包，'+(report?'请在对应产品列表新增。':'请切换类型后继续。'))
@@ -91,7 +91,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
  <button className="blue" type="button" disabled={busy} onClick={()=>load(suggestion.file,suggestion.type)}>切换为{labels[suggestion.type]}</button>
  </div>}
   {r.pack&&report?<div className="report"><b>基础检查通过 · {r.pack.files} 个文件</b><br/>{r.pack.name} · {r.pack.file}<br/>识别文件 · {r.pack.path}。未执行代码，请人工复核。</div>:!r.pack&&!error&&<p>{['','上传后自动读取 WorkBuddy 专家包、SKILL.md、AGENT.md 或 expert.json，识别名称、说明和平台。','上传后自动读取 SKILL.md，识别名称、说明、版本和脚本环境。','上传后自动读取 server.json、package.json、README.md 和源码，识别名称、说明和传输协议。'][r.type]}</p>}
- {!live&&r.pack&&<label>已托管的 ZIP 下载地址（可选）<input type="url" placeholder="https://…" value={r.link||''} onChange={e=>set({...r,link:e.target.value.trim()})}/></label>}
+ {!live&&r.type!==5&&r.pack&&<label>已托管的 ZIP 下载地址（可选）<input type="url" placeholder="https://…" value={r.link||''} onChange={e=>set({...r,link:e.target.value.trim()})}/></label>}
  </>}
  </div>
 }

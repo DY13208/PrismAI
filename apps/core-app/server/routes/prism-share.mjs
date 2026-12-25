@@ -26,7 +26,7 @@ const shareHome=(()=>{
 })()
 export const shareOrigin=()=>httpsOrigin('share',process.env.SHARE_HOST,shareHome)
 export const shareUrl=shareHome
-const labels=['','专家','技能','MCP'],folders=['','experts','skills','mcp']
+const labels=['','专家','技能','MCP','','系统'],folders=['','experts','skills','mcp']
 const day=86400000
 const pick=(letters,n)=>Array.from({length:n},()=>letters[randomInt(letters.length)]).join('')
 const newCode=()=>{const c=pick('23456789ABCDEFGHJKMNPQRSTUVWXYZ',8);return c.slice(0,4)+'-'+c.slice(4)}
@@ -78,6 +78,11 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  }
  function item(row,want){
   const v=row&&offered(row).find(v=>v.version===(want||row.dev.active))
+  if(v&&row.data.type===5){
+   const visit=v.runtime==='访问网址',file=visit?null:v.repo?v.installer:v.pack
+   if(visit?!v.systemUrl:!file?.hash)return
+   return {id:row.id,identifier:row.data.identifier,type:5,name:row.data.name,text:row.data.description||'',version:v.version,systemUrl:visit?v.systemUrl:undefined,hash:file?.hash,size:file?.size||0,updated:v.saved||0,grants:row.dev.grants}
+  }
   return v&&{id:row.id,identifier:row.data.identifier,type:row.data.type,name:row.data.name,text:row.data.description||'',version:v.version,hash:v.pack.hash,entryPath:v.pack.path,size:v.pack.size||0,updated:v.saved||0,grants:row.dev.grants}
  }
  async function content(target,tx=db){
@@ -87,7 +92,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   check(kind==='p'||bundle,'组合包不存在',404)
   const wanted=bundle?bundle.data.items:[[Number(id),'']]
   const rows=new Map((await tx('prism.products').whereIn('id',wanted.map(w=>w[0]))).map(r=>[r.id,r])),running=await served(tx)
-  const items=wanted.map(([n,v])=>item(rows.get(n),v)).filter(Boolean).map(i=>({...i,online:i.type!==3||running.has(i.id)}))
+  const items=wanted.map(([n,v])=>item(rows.get(n),v)).filter(Boolean).map(i=>({...i,online:i.type!==5&&(i.type!==3||running.has(i.id))}))
   if(bundle)return {label:'组合包',name:bundle.data.name,text:bundle.data.text,version:bundle.data.version,updated:+bundle.updated,items,total:wanted.length}
   const r=rows.get(Number(id))?.data
   check(r,'产品不存在',404)
@@ -97,7 +102,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  async function resolve(link){
   const c=await content(link.target)
   const key=link.license&&await db('prism.licenses as l').join('prism.customers as c','c.id','l.customer').where('l.id',link.license).select('l.data as license','l.digest','c.data as customer').first()
-  const items=c.items.filter(i=>!key||i.grants.includes(link.license)).map(({grants,...i})=>({...i,online:i.online&&link.data.ways.includes('online')}))
+  const items=c.items.filter(i=>(!key||i.grants.includes(link.license))&&(i.type!==5||link.data.ways.includes(i.systemUrl?'visit':'download'))).map(({grants,...i})=>({...i,online:i.online&&link.data.ways.includes('online')}))
   // A service may have been disconnected since the link was made.
   const ways=link.data.ways.filter(w=>w!=='online'||items.some(i=>i.online))
   const ends=key?key.license.end:link.ends==null?null:+link.ends,left=link.max===null?null:Math.max(0,link.max-link.uses)
@@ -113,7 +118,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  const view=(link,s,open)=>({
   name:s.name,label:s.label,text:s.text,version:s.version,updated:s.updated,mode:s.key?'key':'code',state:s.state,open,
   ask:link.data.ask||'',answer:link.data.answer||'',
-  items:s.items.map(i=>({id:i.id,type:labels[i.type],name:i.name,text:i.text,version:i.version,...open?{identifier:i.identifier,size:i.size,online:i.online}:{}})),
+  items:s.items.map(i=>({id:i.id,type:labels[i.type],name:i.name,text:i.text,version:i.version,...open?{identifier:i.identifier,size:i.size,online:i.online,systemUrl:i.systemUrl}:{}})),
   ...open?{client:s.key?.customer.name,ends:s.ends,left:s.left,ways:s.ways,address:s.ways.includes('online')?shareOrigin()+'/mcp':undefined}:{},
  })
  // Downloading stops at the limit, while a page that is already open stays readable.
@@ -125,7 +130,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
  async function archive(link,s,only){
   const list=s.items.filter(i=>only===null||i.id===only)
   check(list.length,'内容不存在',404)
-  if(list.length===1)return {name:list[0].name,version:list[0].version,bytes:link.license?await packageBytes(list[0],link.license,shareOrigin()):await get(list[0].hash)}
+  if(list.length===1)return {name:list[0].name,version:list[0].version,bytes:link.license&&list[0].type!==5?await packageBytes(list[0],link.license,shareOrigin()):await get(list[0].hash)}
   const files=[]
   for(const i of list){
    const got=link.license?await protectedFiles(i,link.license,shareOrigin()):(await unpack(await get(i.hash))).filter(f=>!f.path.startsWith('__MACOSX/')),root=got[0].path.split('/')[0]+'/'
@@ -154,7 +159,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   router.get(at+'/history/:item',c=>guarded(c,async()=>{
    const link=await find(c.req.param('id')),s=await resolve(link)
    const selected=s.items.find(i=>String(i.id)===c.req.param('item'))
-   check(usable(s)&&selected,'版本不可用',404)
+   check(usable(s)&&selected&&selected.type!==5,'版本不可用',404)
    const row=await db('prism.products').where({id:selected.id}).first()
    const list=offered(row).filter(v=>v.version===selected.version||
     (compareVersions(v.version,selected.version)<0&&(row.dev.releases?.[v.version]||v.status==='已发布')))
@@ -243,7 +248,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   const rows=await db('prism.products').orderBy('id'),running=await served(db)
   const counts=new Map()
   for(const {data} of rows)counts.set(data.name,(counts.get(data.name)||0)+1)
-  const offers=rows.map(r=>({id:r.id,type:labels[r.data.type],name:counts.get(r.data.name)>1?r.data.name+' · '+r.data.identifier:r.data.name,grants:r.dev.grants,online:r.data.type!==3||running.has(r.id),versions:offered(r).map(v=>v.version)})).filter(o=>o.versions.length)
+  const offers=rows.map(r=>({id:r.id,type:labels[r.data.type],name:counts.get(r.data.name)>1?r.data.name+' · '+r.data.identifier:r.data.name,grants:r.dev.grants,visit:r.data.type===5&&!!item(r)?.systemUrl,online:r.data.type!==5&&(r.data.type!==3||running.has(r.id)),versions:offered(r).map(v=>v.version)})).filter(o=>o.versions.length)
   const bundles=(await db('prism.bundles').orderBy('id')).map(b=>({id:b.id,updated:+b.updated,...b.data}))
   return {url:shareOrigin(),links:out,bundles,offers}
  }
@@ -255,10 +260,11 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    const data={note:words(b.note,40,'备注'),ask:words(b.ask,200,'客户提问'),answer:words(b.answer,600,'AI 回答')}
    check(!data.ask===!data.answer,'效果示例要同时填写提问和回答')
    // Using something online needs a license; a code only downloads.
-   data.ways=b.mode==='code'?['download']:['online','download'].filter(w=>Array.isArray(b.ways)&&b.ways.includes(w))
+   const system=c.items.length===1&&c.items[0].type===5
+   data.ways=system?[c.items[0].systemUrl?'visit':'download']:b.mode==='code'?['download']:['online','download'].filter(w=>Array.isArray(b.ways)&&b.ways.includes(w))
    check(data.ways.length,'请选择客户怎么使用')
    check(!data.ways.includes('online')||c.items.some(i=>i.online),'「'+c.name+'」还没有连接在线服务。请在产品详情中连接，或只提供下载')
-   const offline=data.ways.includes('download')?[]:c.items.filter(i=>!i.online)
+   const offline=system||data.ways.includes('download')?[]:c.items.filter(i=>!i.online)
    check(!offline.length,offline.map(i=>'「'+i.name+'」').join('')+'还没有连接在线服务。请在产品详情中连接，或同时提供下载')
    const row={id:pick('23456789abcdefghjkmnpqrstuvwxyz',10),target:String(b.target)}
    let code,who='提取码'
@@ -274,7 +280,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
     check(b.days===null||(Number.isInteger(b.days)&&b.days>=1&&b.days<=365),'有效期为 1 至 365 天，或永久')
     check(b.max===null||(Number.isInteger(b.max)&&b.max>=1&&b.max<=1000),'下载次数为 1 至 1000 次')
     code=newCode()
-    Object.assign(row,{digest:sha(plain(code)),max:b.max,ends:b.days===null?null:new Date(Date.now()+b.days*day)})
+    Object.assign(row,{digest:sha(plain(code)),max:data.ways.includes('visit')?null:b.max,ends:b.days===null?null:new Date(Date.now()+b.days*day)})
    }
    await tx('prism.links').insert({...row,data})
    return {id:row.id,code,event:'创建分享 · '+c.name+' · '+who}
@@ -313,6 +319,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    check(Array.isArray(b.items)&&b.items.length>=2&&b.items.length<=20&&b.items.every(i=>Array.isArray(i)&&Number.isInteger(i[0])&&typeof i[1]==='string')&&new Set(b.items.map(i=>i[0])).size===b.items.length,'请选择 2 至 20 项内容')
    const items=b.items.map(i=>[i[0],i[1]]),rows=new Map((await tx('prism.products').whereIn('id',items.map(i=>i[0]))).map(r=>[r.id,r]))
    const got=items.map(([id,v])=>{const i=v&&item(rows.get(id),v);check(i,'「'+(rows.get(id)?.data.name||id)+'」没有可用的 v'+v+'，请重新选择');return i})
+   check(!got.some(i=>i.type===5),'请单独分享系统')
    const [major,minor]=(old?.data.version||'1.0.0').split('.').map(Number)
    const version=!old?'1.0.0':JSON.stringify(old.data.items)===JSON.stringify(items)?old.data.version:major+'.'+(minor+1)+'.0'
    const data={name,text,items,version}

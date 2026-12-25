@@ -1,6 +1,6 @@
 #!/bin/sh
 # Serve the portal over HTTP until the portal certificate is uploaded, then switch :13000 to HTTPS.
-# A Core certificate is optional: without it, Core is published on the portal host at :13001.
+# A Core certificate is optional: without it, Core is published on the portal host under /core.
 set -eu
 
 host_of() {
@@ -35,7 +35,7 @@ refresh() {
   git_tls=0
   share_tls=0
   # Port 13000 is one listener, so every named host on it switches to HTTPS together.
-  # Core may stay without its own certificate; the portal certificate then covers Core on :13001.
+  # Core may stay without its own certificate; the portal certificate then covers Core under /core.
   if ! named "$portal_host" || ! ready portal; then return; fi
   if named "$git_host" && ! ready git; then return; fi
   if named "$share_host" && ! ready share; then return; fi
@@ -49,13 +49,23 @@ core_url() {
   if [ "$core_tls" = 1 ]; then
     printf 'https://%s:13000' "$core_host"
   elif [ "$portal_tls" = 1 ]; then
-    printf 'https://%s:13001' "$portal_host"
+    printf 'https://%s:13000/core' "$portal_host"
   else
     printf '%s' "${CORE_URL:-}"
   fi
 }
 
 write_portal() {
+  if [ "$portal_tls" = 1 ] && [ "$core_tls" = 0 ]; then
+    cat <<'EOF'
+    handle /core {
+        redir * /core/main 302
+    }
+    handle /core/* {
+        reverse_proxy login:8081
+    }
+EOF
+  fi
   cat <<EOF
     handle /apps.json {
         root * /srv/portal
@@ -208,6 +218,12 @@ write_config() {
 {
     auto_https off
     admin localhost:2019
+    servers :13000 {
+        listener_wrappers {
+            http_redirect
+            tls
+        }
+    }
 }
 
 EOF
@@ -221,7 +237,7 @@ EOF
     write_core
     printf '}\n\n'
   else
-    printf 'https://%s:13001 {\n    tls /certs/portal.crt /certs/portal.key\n    @hasOrigin header Origin *\n    request_header @hasOrigin Origin "%s"\n' "$portal_host" "$core_origin"
+    printf ':13001 {\n'
     write_core
     printf '}\n\n'
   fi

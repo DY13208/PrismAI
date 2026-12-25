@@ -239,17 +239,17 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     networks: [default, sheets]
-    command: [node, /login.mjs]
+    command: ["sh", "-c", "node /core-front.mjs & exec node /login.mjs"]
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:-127.0.0.1}
       STUDIO_URL: ${STUDIO_URL:-}
       CORE_URL: ${CORE_URL:-}
       CORE_ADMIN_EMAIL: ${CORE_ADMIN_EMAIL:-admin@core.local}
       STUDIO_ADMIN_EMAIL: ${STUDIO_ADMIN_EMAIL:-admin@studio.local}
-    volumes: ["./gateway/login.mjs:/login.mjs:ro","portal-identities:/home/node"]
+    volumes: ["./gateway/login.mjs:/login.mjs:ro","./gateway/core-front.mjs:/core-front.mjs:ro","portal-identities:/home/node"]
     secrets: [studio_password]
     healthcheck:
-      test: [CMD, node, -e, "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(+!r.ok))"]
+      test: [CMD, node, -e, "Promise.all([fetch('http://127.0.0.1:8080/health'),fetch('http://127.0.0.1:8081/core/main/api/healthz')]).then(rs=>process.exit(rs.every(r=>r.ok)?0:1))"]
       interval: 15s
 secrets:
   studio_password:

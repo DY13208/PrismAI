@@ -240,6 +240,53 @@ try{
  const html=await app.request('/prism/s/'+link);assert.match(html.headers.get('content-security-policy'),/default-src 'none'/);assert.match(await html.text(),/id="root"/)
  assert((await db(s+'.audit').pluck('event')).every(e=>!e.includes(guess.code)))
  step('guessing and page')
+ const site='https://app.example.com/orders'
+ await add(4,5,'订单中心',[['1.0.0',true]],'1.0.0',{identifier:'system.orders',runtime:'访问网址',systemUrl:site})
+ const webShare=await admin('shares',{op:'create',mode:'code',target:'p4',days:7,max:null})
+ const web=visitor(),webId=webShare.made.id
+ assert(!JSON.stringify(await web(webId+'/state')).includes(site))
+ const unlocked=await web(webId+'/open',{secret:webShare.made.code})
+ assert.equal(unlocked.items[0].systemUrl,site)
+ assert.deepEqual(unlocked.ways,['visit'])
+ await web(webId+'/ticket',{item:null},403)
+ await web(webId+'/history/4',undefined,404)
+ const keyShare=await admin('shares',{op:'create',mode:'key',target:'p4',license:keys[0].id,ways:['visit']})
+ const browser=visitor(),access=keyShare.made.id
+ assert.equal((await browser(access+'/open',{secret:keys[0].secret})).items[0].systemUrl,site)
+ await license(0,{paused:true})
+ const pausedSite=await browser(access+'/state')
+ assert.equal(pausedSite.state,'paused')
+ assert(!JSON.stringify(pausedSite).includes(site))
+ await license(0,{})
+ const installer=await put('installer','public')
+ await add(5,5,'桌面系统',[['1.0.0',true]],'1.0.0',{identifier:'system.desktop',runtime:'下载安装包',repo:{url:'internal'},installer:{hash:installer,size:123}})
+ const delivery=await admin('shares',{op:'create',mode:'code',target:'p5',days:7,max:1})
+ const download=visitor(),zipId=delivery.made.id
+ assert.deepEqual((await download(zipId+'/open',{secret:delivery.made.code})).ways,['download'])
+ assert.equal(sha(await file(download,zipId,null)),installer)
+ const project=await db(s+'.products').where({id:4}).first()
+ await db(s+'.products').where({id:4}).update({data:{...project.data,systemUrl:null,runtime:'下载安装包'}})
+ assert.equal((await web(webId+'/state')).state,'empty')
+ step('system website and separate installer')
+ const {gitea,bot}=await import(here+'prism-storage.mjs')
+ const identifier='system.'+s,repo='repos/'+bot+'/product-'+sha(identifier).slice(0,20)
+ assert.equal((await gitea('GET',repo)).status,404)
+ try{
+  const {hash}=await admin('upload',await pack([{path:'README.md',content:Buffer.from('# '+s)}]))
+  uploaded.add(hash)
+  const row={name:'系统归档测试',identifier,version:'1.0.0',status:'已发布',type:5,runtime:'访问网址',systemUrl:site,pack:{hash,file:'system.zip'}}
+  const revision=(await db(s+'.revision').first()).value
+  const created=await admin('change',{revision,op:'product',id:null,row})
+  assert.equal((await gitea('GET',repo)).data.private,true)
+  assert.match(created.product.mirror.commit,/^[a-f0-9]{40,64}$/)
+  const ref=created.product.mirror
+  const detection=await admin('detect',{type:5,repo:{url:ref.url,ref:'main',commit:ref.commit,path:ref.path}})
+  assert.equal(detection.commit,ref.commit)
+  step('system Git archive and commit lookup')
+ }finally{
+  const tmp=await gitea('GET',repo)
+  if(tmp.ok&&tmp.data.description==='棱镜 AI · '+identifier)assert.equal((await gitea('DELETE',repo)).status,204)
+ }
  console.log('Share smoke passed')
  }
 }finally{

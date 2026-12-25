@@ -60,7 +60,7 @@ export function createMcp(db,{versions,url}){
   const rows=await db('prism.products').whereRaw("dev->'grants' @> ?::jsonb",[JSON.stringify([k.id])]).orderBy('id')
   return rows.flatMap(({id,data:r,dev:d})=>{
    const v=!r.deleted&&r.status!=='已停用'&&d.active&&versions(r).find(v=>v.version===d.active)
-   return v&&d.tests[v.version]?.result==='通过'&&d.tests[v.version]?.source===v.pack?.hash?[{id,type:r.type,key:r.identifier,name:r.name,text:r.description||'',version:v.version,hash:v.pack.hash,main:v.pack.path||''}]:[]
+   return r.type!==5&&v&&d.tests[v.version]?.result==='通过'&&d.tests[v.version]?.source===v.pack?.hash?[{id,type:r.type,key:r.identifier,name:r.name,text:r.description||'',version:v.version,hash:v.pack.hash,main:v.pack.path||''}]:[]
   })
  }
  async function files(p){

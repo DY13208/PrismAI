@@ -7,10 +7,10 @@ import {storePackage,downloadFile,type Pack} from './Packages'
 import type {Entry} from './Catalog'
 import './source.css'
 export type Repo={url:string;ref:string;commit:string;path:string}
-export type Snapshot=Pick<Entry,'name'|'identifier'|'version'|'owner'|'pack'|'repo'|'link'|'saved'>
+export type Snapshot=Pick<Entry,'name'|'identifier'|'version'|'owner'|'pack'|'repo'|'link'|'saved'|'systemUrl'|'installer'>
 export function sourceLabel(r:Snapshot){return r.repo?'代码仓库':r.pack?'ZIP 包':'未绑定'}
-export function snapshot({name,identifier,version,owner,pack,repo,link,saved}:Entry):Snapshot{
- return {name,identifier,version,owner,pack,repo,link,saved}
+export function snapshot({name,identifier,version,owner,pack,repo,link,saved,systemUrl,installer}:Entry):Snapshot{
+ return {name,identifier,version,owner,pack,repo,link,saved,systemUrl,installer}
 }
 function safeUrl(raw:string){
  try{const url=new URL(gitStored(raw));return (live?['127.0.0.1:13002','localhost:13002'].includes(url.host)&&url.protocol==='http:':url.protocol==='https:')&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname!=='/'}
@@ -28,12 +28,12 @@ export function bind(entry:Entry,r:Entry){
   if(g.path&&g.path.split('/').some(n=>!n||n==='..'||n==='.'||/[\\:]/.test(n)))return '请填写仓库内相对路径，例如 skills/orders，根目录请留空。'
  }
  const signature=(x:Entry)=>x.repo?JSON.stringify(x.repo):x.pack?.hash
- const diff=signature(r)!==signature(entry)
+ const diff=signature(r)!==signature(entry)||r.systemUrl!==entry.systemUrl||r.installer?.hash!==entry.installer?.hash
  if(entry.repo||entry.pack){
   if(diff&&r.version===entry.version){
    if(!(entry.repo&&!entry.repo.commit&&entry.status==='草稿'))return '来源发生变化，请填写新版本号以保留原版本。'
   }
-  if(!diff&&r.version!==entry.version)return '请为新版本更换 ZIP 或更新仓库提交。'
+  if(!diff&&r.version!==entry.version&&r.type!==5)return '请为新版本更换 ZIP 或更新仓库提交。'
  }
  if(r.history?.some(h=>h.version===r.version))return '该版本已在来源历史中，请使用其他版本号。'
  if(diff||!entry.saved)r.saved=Date.now()
@@ -74,7 +74,7 @@ export function RepoFields({r,set}:{r:Entry;set:(next:Entry)=>void}){
  return <label>{label}<input maxLength={k==='url'?512:180} placeholder={ph} value={repo[k]} onChange={e=>set({...r,pack:live?undefined:r.pack,repo:{...repo,[k]:e.target.value.trim()}})} onBlur={()=>{
  if(k!=='url'||!safeUrl(repo.url))return
  const slug=new URL(repo.url).pathname.split('/').filter(Boolean).pop()!.replace(/\.git$/i,'')
- set({...r,name:r.name||slug,identifier:r.identifier||['','expert.','skill.','mcp.'][r.type]+slug.replace(/[^a-z0-9_-]/gi,'-')})
+ set({...r,name:r.name||slug,identifier:r.identifier||['','expert.','skill.','mcp.','','system.'][r.type]+slug.replace(/[^a-z0-9_-]/gi,'-')})
  }}/></label>}
  return <>{field('url','仓库地址 *','https://github.com/team/project')}
  <div className="pair">{field('ref','分支或标签','main')}{field('path','子目录（可选）','skills/orders')}</div>

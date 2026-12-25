@@ -7,14 +7,14 @@ import {ExternalLink,Plus,Search,Share2,X} from 'lucide-react'
 import './shares.css'
 
 type Key={id:string;c:number;end:number|null;paused:boolean;plan:string}
-type Offer={id:number;type:string;name:string;grants:string[];online:boolean;active:string;versions:string[]}
+type Offer={visit?:boolean;id:number;type:string;name:string;grants:string[];online:boolean;active:string;versions:string[]}
 type Bundle={id:number;name:string;text:string;version:string;updated:number;items:[number,string][]}
 type Link={id:string;target:string;name:string;label:string;license:string|null;client?:string;note:string;uses:number;max:number|null;ends:number|null;state:string;ways:string[];missing:number;created:number}
 type Data={url:string;links:Link[];bundles:Bundle[];offers:Offer[];made?:{id?:string;code?:string}}
 type Act=(path:string,body:any)=>Promise<Data>
 export const BUNDLES=13,SHARES=14
 const states:Record<string,[string,string]>={open:['生效中','good'],used:['次数用完','warn'],expired:['已到期','warn'],paused:['授权已暂停','warn'],empty:['内容不可用','bad'],stopped:['已停用','plain']}
-const ways:Record<string,string>={online:'在线使用',download:'下载'}
+const ways:Record<string,string>={visit:'访问系统',online:'在线使用',download:'下载'}
 const date=(t:number|null)=>t===null?'永久有效':new Date(t).toLocaleDateString('zh-CN')
 const State=({s}:{s:string})=><span className={'shareState '+states[s][1]}>{states[s][0]}</span>
 const Given=({label,text,big,copy}:{label:string;text:string;big?:boolean;copy:string})=><div className="shareGiven"><span>{label}</span><code className={big?'big':''}>{text}</code><CopyText text={text} label={copy}>复制</CopyText></div>
@@ -31,7 +31,7 @@ function Choice({type='radio',checked,disabled,set,title,text}:{type?:string;che
 const Local=({url}:{url:string})=>/\/\/(127\.0\.0\.1|localhost)(:|$)/.test(url)?<p className="shareTip warn">这个地址目前只能在本机打开。发给客户前，请先在 .env 中设置 SHARE_URL。</p>:null
 
 export function ProductShare({product,status,keys,clients,close,refresh}:{
- product:{id:number;name:string;type:number;version:string};status:string;keys:Key[];clients:string[];close:()=>void;refresh:()=>void
+ product:{id:number;name:string;type:number;version:string;systemUrl?:string};status:string;keys:Key[];clients:string[];close:()=>void;refresh:()=>void
 }){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState('')
  useEffect(()=>{
@@ -47,7 +47,7 @@ export function ProductShare({product,status,keys,clients,close,refresh}:{
   <p role={error?'alert':'status'} className="shareTip">{error||(live&&!data?'正在读取分享信息…':status==='已停用'?'产品已停用，恢复并发布后才能分享。':'暂无可分享的版本，请先通过合规检查并发布。')}</p>
   <footer><button type="button" onClick={close}>关闭</button></footer>
  </Modal>
- const source=data??{url:'',links:[],bundles:[],offers:[{...product,type:['','专家','技能','MCP'][product.type],online:product.type!==3,grants:[],active:product.version,versions:[product.version]}]}
+ const source=data??{url:'',links:[],bundles:[],offers:[{...product,type:['','专家','技能','MCP','','系统'][product.type],visit:!!product.systemUrl,online:product.type!==3&&product.type!==5,grants:[],active:product.version,versions:[product.version]}]}
  const act:Act=async(path,body)=>{
   if(!live)throw Error('本地演示无法生成分享链接。')
   const result=await api(path,body)
@@ -65,6 +65,7 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
  const [error,warn]=useState(''),[busy,wait]=useState(false),[made,done]=useState<Link&{code?:string}|null>(null)
  const ids=target[0]==='b'?data.bundles.find(b=>'b'+b.id===target)?.items.map(i=>i[0])||[]:target?[Number(target.slice(1))]:[]
  const items=data.offers.filter(o=>ids.includes(o.id)),offline=items.filter(o=>!o.online),none=!!items.length&&offline.length===items.length,chosen=way.filter(w=>w!=='online'||!none)
+ const system=items.length===1&&items[0].type==='系统'?items[0]:undefined
  const single=preset.startsWith('p')?items[0]:undefined
  const key=mode==='key'?keys.find(k=>k.id===license):undefined,lacking=key?items.filter(o=>!o.grants.includes(key.id)):[]
  const usable=(k:Key)=>!k.paused&&(k.end===null||k.end>Date.now())
@@ -72,10 +73,10 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
   e.preventDefault()
   if(!target)return warn('请选择要分享的内容。')
   if(mode==='key'&&!key)return warn('请选择客户授权。')
-  if(mode==='key'&&!chosen.length)return warn('请至少选择一种使用方式。')
+  if(mode==='key'&&!system&&!chosen.length)return warn('请至少选择一种使用方式。')
   wait(true);warn('')
   try{
-   const out=await act('shares',{op:'create',target,mode,license,note,days,max,ways:chosen,ask,answer})
+   const out=await act('shares',{op:'create',target,mode,license,note,days,max:system?.visit?null:max,ways:system?[system.visit?'visit':'download']:chosen,ask,answer})
    done({...out.links.find(l=>l.id===out.made!.id)!,code:out.made!.code})
   }catch(e){warn((e as Error).message)}finally{wait(false)}
  }
@@ -90,7 +91,7 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
  return <Modal title="创建分享" close={close}><form className="entry" onSubmit={submit} noValidate>
  {single?<div className="shareProduct"><span>分享内容</span><strong>{single.name}</strong><span>{single.type} · 已发布版本</span></div>:<label>分享内容<select autoFocus value={target} onChange={e=>{aim(e.target.value);warn('')}}><option value="">请选择</option>
  {!!data.bundles.length&&<optgroup label="组合包">{data.bundles.map(b=><option key={b.id} value={'b'+b.id}>{b.name}</option>)}</optgroup>}
- {['技能','专家','MCP'].map(t=>{const list=data.offers.filter(o=>o.type===t);return !!list.length&&<optgroup key={t} label={t}>{list.map(o=><option key={o.id} value={'p'+o.id}>{o.name}</option>)}</optgroup>})}</select></label>}
+ {['技能','专家','MCP','系统'].map(t=>{const list=data.offers.filter(o=>o.type===t);return !!list.length&&<optgroup key={t} label={t}>{list.map(o=><option key={o.id} value={'p'+o.id}>{o.name}</option>)}</optgroup>})}</select></label>}
  {!data.offers.length&&<p className="shareTip">还没有可分享的产品。请先在「版本发布」中发布一个版本。</p>}
  <fieldset><legend>客户怎么打开</legend><div className="shareChoices">
  <Choice checked={mode==='code'} set={()=>{setMode('code');warn('')}} title="提取码" text="适合试用，不用先建客户"/>
@@ -100,8 +101,8 @@ function Create({data,keys,clients,preset,act,close}:{data:Data;keys:Key[];clien
  {!keys.length&&<p className="shareTip">还没有客户授权。请先到「授权管理」新增。</p>}
  {key&&<p className="shareTip">授权有效期：{date(key.end)}。只有这个密钥 能打开链接。{!!lacking.length&&<> 目前还没有{lacking.map(o=>'「'+o.name+'」').join('')}的权限，<b>创建时会一并开通</b>。</>}</p>}</>
  :<><fieldset><legend>有效期</legend><Pick name="有效期" value={days} set={setDays} options={[[1,'1 天'],[7,'7 天'],[30,'30 天'],[90,'90 天'],[null,'永久']]}/></fieldset>
- <fieldset><legend>下载次数</legend><Pick name="下载次数" value={max} set={setMax} options={[[1,'1 次'],[5,'5 次'],[20,'20 次'],[null,'不限']]}/></fieldset></>}
- {mode==='code'?<p className="shareTip">提取码只能下载。要让客户在线使用，请选择授权密钥。</p>
+ {!system?.visit&&<fieldset><legend>下载次数</legend><Pick name="下载次数" value={max} set={setMax} options={[[1,'1 次'],[5,'5 次'],[20,'20 次'],[null,'不限']]}/></fieldset>}</>}
+ {system?<p className="shareTip">{system.visit?'解锁后可打开系统网址。暂停分享无法阻止客户直接访问已知网址，登录权限由目标系统管理。':'解锁后可下载系统安装包。暂停分享可阻止后续下载，已下载的安装包仍可使用。'}</p>:mode==='code'?<p className="shareTip">提取码只能下载。要让客户在线使用，请选择授权密钥。</p>
  :<fieldset><legend>客户怎么使用</legend><div className="shareChoices">
  <Choice type="checkbox" checked={chosen.includes('online')} disabled={none} set={()=>{warn('');setWay(way.includes('online')?way.filter(w=>w!=='online'):[...way,'online'])}} title="在线使用" text="配置一次即可使用，暂停授权后立即失效。"/>
  <Choice type="checkbox" checked={chosen.includes('download')} set={()=>{warn('');setWay(way.includes('download')?way.filter(w=>w!=='download'):[...way,'download'])}} title="下载" text="本地运行，联网验证授权。暂停后，下次调用即失效。"/></div>
@@ -160,7 +161,7 @@ function EditBundle({bundle,data,act,close}:{bundle?:Bundle;data:Data;act:Act;cl
  <label>一句话介绍<input value={text} maxLength={60} placeholder="客户会在分享页看到" onChange={e=>tell(e.target.value)}/></label>
  <fieldset><legend>包含内容{!!items.length&&'，已选 '+items.length+' 项'}</legend>
  {!!gone.length&&<p className="shareTip warn">有 {gone.length} 项的版本已不可用。<button type="button" className="link" onClick={()=>set(items.filter(i=>!gone.includes(i)))}>移除它们</button></p>}
- {data.offers.length?<ul className="sharePicker">{data.offers.map(o=>{const at=items.find(i=>i[0]===o.id);return <li key={o.id}>
+ {data.offers.length?<ul className="sharePicker">{data.offers.filter(o=>o.type!=='系统').map(o=>{const at=items.find(i=>i[0]===o.id);return <li key={o.id}>
  <label><input type="checkbox" checked={!!at} onChange={()=>{warn('');set(at?items.filter(i=>i!==at):[...items,[o.id,o.versions[0]]])}}/><b>{o.name}</b><span>{o.type}</span></label>
  {at&&<select aria-label={o.name+'的版本'} value={at[1]} onChange={e=>set(items.map(i=>i===at?[o.id,e.target.value]:i))}>{!o.versions.includes(at[1])&&<option value={at[1]}>v{at[1]}（不可用）</option>}{o.versions.map((v,n)=><option key={v} value={v}>v{v}{n?'':'（最新）'}</option>)}</select>}</li>})}</ul>
  :<p className="shareTip">还没有已发布的产品。请先在「版本发布」中发布。</p>}
@@ -195,7 +196,7 @@ export default function Shares({page,keys,clients,go,refresh}:{page:number;keys:
  <tbody>{rows.map(l=><tr key={l.id}><td><button className="link" onClick={()=>manage(l.id)}>{l.name}</button><small>{l.label}</small></td>
  <td>{l.client||l.note||<i>未备注</i>}{l.client&&l.note&&<small>{l.note}</small>}</td><td>{l.license?'授权密钥':'提取码'}</td><td>{l.uses}{l.max!==null&&' / '+l.max}</td><td>{date(l.ends)}</td><td><State s={l.state}/></td>
  <td><div className="shareActs"><CopyText text={data.url+'/s/'+l.id} label={'复制'+l.name+'的链接'}>复制链接</CopyText><button onClick={()=>manage(l.id)}>管理</button></div></td></tr>)}</tbody></table>{!rows.length&&<center>没有符合「{find}」的分享。</center>}</div></div></>
- :<div className="shareEmpty"><Share2 size={22}/><h2>还没有分享</h2><p>选好技能、专家、MCP 或组合包，生成一个要凭提取码或授权密钥 打开的链接。</p>{add}</div>
+ :<div className="shareEmpty"><Share2 size={22}/><h2>还没有分享</h2><p>选好技能、专家、MCP、系统或组合包，生成一个要凭提取码或授权密钥 打开的链接。</p>{add}</div>
  :data.bundles.length?<><div className="shareTop"><p>把多个产品打包成一份，用一个链接交给客户。</p>{add}</div><ul className="shareBundles">{data.bundles.map(b=>{
   const old=b.items.filter(([id,v])=>offer(id)&&offer(id)!.versions[0]!==v),lost=b.items.filter(([id,v])=>!offer(id)?.versions.includes(v)),count=data.links.filter(l=>l.target==='b'+b.id&&l.state!=='stopped').length
   return <li key={b.id}><div className="shareName"><h2>{b.name}</h2><span>v{b.version}</span></div>{b.text&&<p>{b.text}</p>}

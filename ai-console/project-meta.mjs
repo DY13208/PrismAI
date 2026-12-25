@@ -2,6 +2,10 @@ import {parse} from 'yaml'
 // An expert package for WorkBuddy, CodeBuddy or Claude Code: the manifest sits in its own folder.
 const manifest=/^(.*\/)?\.(codebuddy|workbuddy|claude)-plugin\/plugin\.json$/i
 export function priority(type,f){
+ if(type===5){
+  const rank=['system.json','package.json','readme.md','index.html','docker-compose.yml','compose.yaml'].indexOf(f.split('/').pop().toLowerCase())
+  return rank<0?Infinity:rank+10*(f.split('/').length-1)
+ }
  const rules=type===1?['expert.json','agent.json','expert.yaml','agent.yaml','agent.md','agents.md','expert.md','soul.md','prompt.md','skill.md','readme.md']:['server.json','mcp.json','package.json','pyproject.toml','server.py','server.ts','index.ts','index.js','main.py']
  if(type===1&&manifest.test(f))return -1-1/f.split('/').length
  const base=f.split('/').pop().toLowerCase()
@@ -31,7 +35,7 @@ export function prose(md=''){
 export function identify(type,info,fallback){
  const slug=[info.slug||'',info.name,fallback].map(s=>s.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^[._-]+|[._-]+$/g,'').slice(0,60)).find(Boolean)
  const fallbackId=Array.from(info.name||fallback||'new').slice(0,8).map(c=>c.codePointAt(0).toString(36)).join('-')
- return ['','expert.','skill.','mcp.'][type]+(slug||fallbackId)
+ return ['','expert.','skill.','mcp.','','system.'][type]+(slug||fallbackId)
 }
 export function availableIdentifier(base,entries){
  const taken=new Set(entries.map(x=>x.identifier.toLowerCase()))
@@ -67,6 +71,8 @@ function expertNotes(meta,base,docs,paths){
 // Answers only when the evidence points one way; a project that mentions two is left for the user to pick.
 const only=(rules,text)=>{const hits=rules.filter(([,re])=>re.test(text));return hits.length===1?hits[0][0]:undefined}
 export function projectMeta(file,files,path,body,type,docs=[],paths=[]){
+ if(type===5&&!files)throw Error('系统压缩包内没有文件。')
+ if(type===5&&(!path||!body.trim()))return {name:file.name.replace(/\.zip$/i,''),description:'',version:'',files,path:paths[0],from:['文件名']}
  if(!path||!body.trim())throw Error(type===1?'请提供包含专家说明、提示词或配置文件的 ZIP。':'请提供包含 MCP 配置、Python 或 Node.js 源码的 ZIP。')
  let meta={}
  const front=body.match(/^---\s*\n([\s\S]*?)\r?\n---[\r\n]/)
@@ -90,7 +96,8 @@ export function projectMeta(file,files,path,body,type,docs=[],paths=[]){
  const described=plugin&&zh(meta.displayDescription)||text(meta?.description)||own.text
  const known={'streamable-http':'Streamable HTTP','streamable_http':'Streamable HTTP',stdio:'stdio',sse:'SSE',WorkBuddy:'WorkBuddy','Claude Code':'Claude Code',Codex:'Codex'}
  let runtime
- if(type===3){
+ if(type===5)runtime=undefined
+ else if(type===3){
   const raw=meta?.transport?.type||meta?.transport||meta?.remotes?.[0]?.type||meta?.packages?.[0]?.transport?.type
   runtime=known[raw]||(server?server.command?'stdio':server.type==='sse'?'SSE':'Streamable HTTP':undefined)
   ||only([['Streamable HTTP',/StreamableHTTPServerTransport|transport\s*=\s*["']streamable[-_]http/],['SSE',/SSEServerTransport|transport\s*=\s*["']sse["']/],['stdio',/StdioServerTransport|stdio_server|transport\s*=\s*["']stdio["']/]],code)

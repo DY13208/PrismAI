@@ -108,6 +108,7 @@ export default function Customer() {
   const shut = share && !open && share.state !== 'open'
   const items = share?.items || [], many = items.length > 1
   const ways = share?.ways || [], way = ways.includes(chosen) ? chosen : ways[0], files = open && way === 'download'
+  const system = share?.label === '系统'
   const spent = open && share.left === 0
 
   return <div className={'page' + (open ? ' open' : '')}>
@@ -124,7 +125,7 @@ export default function Customer() {
           : !share ? <p className="wait" role="status">正在打开…</p>
           : shut ? <div className="granted"><h2>{closed[share.state][0]}</h2><p>{closed[share.state][1]}</p></div>
           : !open ? <form onSubmit={submit} noValidate>
-            <div className="lockIcon"><LockKeyhole/></div><h2>领取{share.label}</h2><p>输入分享者提供的{name}，解锁后即可{share.mode==='key'?'查看可用的接入方式':'下载安装包'}。</p>
+            <div className="lockIcon"><LockKeyhole/></div><h2>领取{share.label}</h2><p>输入分享者提供的{name}，解锁后即可{system?'查看系统交付内容':share.mode==='key'?'查看可用的接入方式':'下载安装包'}。</p>
             <label htmlFor={share.mode === 'key' ? 'key' : undefined}>{name}</label>
             {share.mode === 'key' ? <div className={'field' + (error ? ' bad' : '')}>
               <input id="key" ref={input} value={typed} maxLength={200} onChange={e => { setTyped(e.target.value); setError('') }} placeholder={'输入'+name} type="password" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!error} aria-describedby="hint" />
@@ -139,21 +140,22 @@ export default function Customer() {
               <span className="statusIcon"><BadgeCheck /></span>
               <div>
                 <h2 ref={heading} tabIndex={-1}>{share.client ? `已授权给${share.client}` : '已解锁'}</h2>
-                <p><CalendarDays />{share.client ? share.ends === null ? "永久有效" : `有效期至 ${date(share.ends)}` : share.ends === null ? share.left === null ? '可以下载，不限期' : share.left > 0 ? `还可以下载 ${share.left} 次，不限期` : '下载次数已用完，需要再次下载请联系发送方' : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
+                <p><CalendarDays />{share.client || way === 'visit' ? share.ends === null ? "永久有效" : `有效期至 ${date(share.ends)}` : share.ends === null ? share.left === null ? '可以下载，不限期' : share.left > 0 ? `还可以下载 ${share.left} 次，不限期` : '下载次数已用完，需要再次下载请联系发送方' : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
               </div>
             </div>
             {ways.length > 1 && <div className="ways" role="group" aria-label="使用方式">
               <button type="button" aria-pressed={way === 'online'} onClick={() => setChosen('online')}><b>在线使用</b><span>配置一次就能用，内容自动更新</span></button>
               <button type="button" aria-pressed={way === 'download'} onClick={() => setChosen('download')}><b>下载</b><span>装到你自己的电脑或服务器</span></button>
             </div>}
+            {way === 'visit' && items[0]?.systemUrl && <div className="get"><a className="solid" style={{textDecoration:'none'}} href={items[0].systemUrl} target="_blank" rel="noopener noreferrer">打开系统 ↗</a></div>}
             {way === 'online' && <Online address={share.address} secret={secret} onManual={setManual} />}
             {files && <div className="get">
-              {!spent && <CopyButton className="solid" text={prompt} onManual={setManual} onError={refused}>复制给 AI 安装</CopyButton>}
-              <button type="button" className="ghost" disabled={spent || busy} onClick={() => download(null)}><Download />{many ? '下载全部' : '下载 ZIP'}</button>
+              {!system && !spent && <CopyButton className="solid" text={prompt} onManual={setManual} onError={refused}>复制给 AI 安装</CopyButton>}
+              <button type="button" className={system?"solid":"ghost"} disabled={spent || busy} onClick={() => download(null)}><Download />{system ? '下载安装包' : many ? '下载全部' : '下载 ZIP'}</button>
             </div>}
           </div>}
 
-        {share&&!shut&&<History base={base} items={items} open={open}/>}
+        {share&&!system&&!shut&&<History base={base} items={items} open={open}/>}
         {manual && <div className="manual"><label htmlFor="manual">浏览器不允许自动复制，请手动复制下面的内容：</label><textarea id="manual" readOnly rows={6} value={manual} onFocus={e => e.target.select()} /></div>}
 
         {share && !shut && many && <section className="items">
@@ -190,7 +192,8 @@ export default function Customer() {
             </div>
           </li>)}</ul>}
         </section>}
-        {files && <section className="how">
+        {system && files && <section className="how"><h3>安装说明</h3><p>下载并解压安装包，按包内说明完成安装。如需部署支持，请联系交付方。</p></section>}
+        {files && !system && <section className="how">
           <h3>怎么安装</h3>
           <p>{share.mode==='key'?'Guard 授权包需要 Node.js 22+。请保留完整目录，不要转发。每次运行需联网确认授权，并上报任务编号、耗时和结果。':'提取码提供普通安装包，下载后不受在线授权控制。'}</p>
           <ul className="steps">

@@ -200,7 +200,7 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  <div className="grow"/>{mark(active?'已发布':r.status)}{!r.deleted&&<button className="editProduct" onClick={()=>edit(r)}><Pencil size={14}/>编辑产品</button>}</div>
  <div className="devTabs" role="group" aria-label="产品详情导航">{tabs.map((n,i)=>{const Icon=tabIcons[i];return <button key={n} aria-current={i===tab?'page':undefined} ref={i===tab?activeTab:null} onClick={()=>open(r,i,v.version)}><Icon size={15}/>{n}</button>})}</div>
  {tab!==4&&notice}
- {tab===0&&<div className="devSplit"><section><header>产品资料</header><dl>{[['产品标识',r.identifier],['所属客户',r.customerIds?.map(id=>clients[id]).join('、')||'未分配'],['产品负责人',r.owner],['当前版本',r.version],['发布版本',active],['运行环境',r.runtime],['来源',sourceLabel(r)],['绑定时间',time(r.saved)],['功能说明',r.description]].map(([k,val])=><div key={k}><dt>{k}</dt><dd>{val||'—'}</dd></div>)}</dl></section>
+ {tab===0&&<div className="devSplit"><section><header>产品资料</header><dl>{[...(r.type===5?[[r.runtime,r.systemUrl||r.installer?.file||r.pack?.file]]:[]),['产品标识',r.identifier],['所属客户',r.customerIds?.map(id=>clients[id]).join('、')||'未分配'],['产品负责人',r.owner],['当前版本',r.version],['发布版本',active],...(r.type===5?[]:[['运行环境',r.runtime]]),['来源',sourceLabel(r)],['绑定时间',time(r.saved)],['功能说明',r.description]].map(([k,val])=><div key={k}><dt>{k}</dt><dd>{val||'—'}</dd></div>)}</dl></section>
  <section><header>研发与交付</header>{[['源代码',sourceLabel(r)],['版本管理',vs.length+' 个版本'],['合规检查',testOf(d,r)?.result||'未检查'],['客户授权',d.grants.length+' 条关联']].map(([n,val],i)=><button className="deliveryLink" key={n} onClick={()=>open(r,i+1,r.version)}>{n}<span>{val}<ChevronRight aria-hidden="true" size={16} strokeWidth={1.8}/></span></button>)}</section></div>}
  {tab===1&&<div className="sourceBrowser">{!v.pack&&<div className="ft-actions">{selector}</div>}{v.pack||v.repo?<Version key={v.version} v={v} selector={selector}/>:<button className="drop" disabled={r.deleted} onClick={()=>edit(r)}><FolderGit2 size={17}/>绑定 ZIP 或代码仓库</button>}</div>}
  {tab===2&&<section><header>版本历史<button className="primary" disabled={r.deleted} onClick={()=>edit(r)}>新建版本</button></header>
@@ -330,7 +330,7 @@ function Certs(){
  const portal=hosts.find(h=>h.id==='portal'),core=hosts.find(h=>h.id==='core')
  const waiting=hosts.filter(x=>x.host&&!x.ready&&x.id!=='core').map(x=>x.title)
  const configured=hosts.filter(h=>h.host),ready=configured.filter(h=>h.ready).length
- const note=!info?(error?'无法读取证书信息':'正在读取证书信息…'):info.https?(core?.host&&!core.ready?'端口 13000 已启用 HTTPS。Core 证书可以稍后上传，当前通过工作台域名的 13001 端口访问。':'端口 13000 已启用 HTTPS。'):!configured.length?'请先在 .env 中配置域名。':!portal?.host?'请先配置工作台域名。':waiting.length?'请为「'+waiting.join('、')+'」上传有效证书。工作台就绪后，端口 13000 将启用 HTTPS。Core 证书可以稍后上传。':'等待启用 HTTPS。'
+ const note=!info?(error?'无法读取证书信息':'正在读取证书信息…'):info.https?(core?.host&&!core.ready?'端口 13000 已启用 HTTPS。Core 证书可以稍后上传，当前通过工作台地址访问。':'端口 13000 已启用 HTTPS。'):!configured.length?'请先在 .env 中配置域名。':!portal?.host?'请先配置工作台域名。':waiting.length?'请为「'+waiting.join('、')+'」上传有效证书。工作台就绪后，端口 13000 将启用 HTTPS。Core 证书可以稍后上传。':'等待启用 HTTPS。'
  return <section className="certs">
   <div className="certHead">
    <span className="certIcon"><ShieldCheck size={21}/></span>

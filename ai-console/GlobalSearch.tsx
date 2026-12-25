@@ -58,8 +58,8 @@ export function GlobalSearch({pages,icons,page,people,tools,keys,go,product,cust
     if(id!==undefined)ids.add(id)
    }
    const clients=[...ids].filter(id=>people[id]&&!people[id].deleted).map(id=>people[id].name)
-   return {id:'tool:'+t.id,product:true,name:t.name,info:[pages[t.type],t.identifier,t.version&&'v'+t.version].filter(Boolean).join(' · '),
-    fields:[t.identifier,t.owner,t.pack?.file,...clients].filter((s):s is string=>!!s),icon:icons[t.type],open:()=>product(t)}
+   return {id:'tool:'+t.id,product:true,name:t.name,info:[pages[t.type===5?16:t.type],t.identifier,t.version&&'v'+t.version].filter(Boolean).join(' · '),
+    fields:[t.identifier,t.owner,t.pack?.file,...clients].filter((s):s is string=>!!s),icon:icons[t.type===5?16:t.type],open:()=>product(t)}
   })
   const licenses:Result[]=valid.map(k=>({
    id:'license:'+k.id, name:people[k.c].name+' · •••• '+k.id.slice(-4),icon:icons[5],

@@ -65,6 +65,7 @@ export default defineApiRoutes(app=>{
  const v=versions(r).find(x=>x.version===d.active)
  check(v&&d.tests[v.version]?.source===v.pack.hash&&d.tests[v.version]?.result==='通过','版本未通过检查',403)
  if(op==='package'){
+  check(r.type!==5,'请通过系统交付链接获取安装包',403)
   const bytes=await packageBytes({...r,pack:v.pack,version:v.version,hash:v.pack.hash},k.id,shareOrigin())
   c.header('Content-Disposition','attachment; filename="prism-guard.zip"')
   c.header('Content-Type','application/zip')
@@ -111,7 +112,7 @@ export default defineApiRoutes(app=>{
  }))
  router.post(base+'/detect',c=>guarded(c,async()=>{
  const b=await c.req.json()
- check([1,2,3].includes(b.type)&&b.repo&&typeof b.repo==='object','请填写仓库地址')
+ check([1,2,3,5].includes(b.type)&&b.repo&&typeof b.repo==='object','请填写仓库地址')
  return c.json(await detect(b.repo,b.type))
  }))
  // The developer skill: how to lay out a repository, and a checker with the platform's own rules.
@@ -247,7 +248,7 @@ export default defineApiRoutes(app=>{
  let r=old?.data
  if(b.op==='product'){
  const x=b.row
- check(Number.isInteger(id)&&id>=0&&x.id===id&&[1,2,3].includes(x.type)&&x.name?.trim()&&/^[\w][\w.-]{0,127}$/.test(x.identifier)&&/^\d+(\.\d+){1,3}([-+][\w.-]+)?$/.test(x.version),'产品参数无效')
+ check(Number.isInteger(id)&&id>=0&&x.id===id&&[1,2,3,5].includes(x.type)&&x.name?.trim()&&/^[\w][\w.-]{0,127}$/.test(x.identifier)&&/^\d+(\.\d+){1,3}([-+][\w.-]+)?$/.test(x.version),'产品参数无效')
  check(r?r.type===x.type:id===Number((await tx('prism.products').count('* as n').first()).n),'产品编号冲突')
  check(!await tx('prism.products').whereNot({id}).whereRaw("lower(data->>'identifier')=lower(?)",[x.identifier]).first(),'标识已存在')
  if(x.customerIds!==undefined){
@@ -256,6 +257,30 @@ export default defineApiRoutes(app=>{
   const rows=ids.length?await tx('prism.customers').whereIn('id',ids):[]
   check(rows.length===ids.length&&rows.every(c=>!c.data.deleted||r?.customerIds?.includes(c.id)),'所属客户不存在或已删除，请刷新后重试')
  }else x.customerIds=r?.customerIds||[]
+ if(x.type===5){
+  check(['访问网址','下载安装包'].includes(x.runtime),'请选择系统交付方式')
+  if(x.runtime==='访问网址'){
+   let url
+   try{url=new URL(x.systemUrl)}catch{}
+   check(url&&['http:','https:'].includes(url.protocol)&&!url.username&&!url.password,'请填写有效的系统网址')
+   x.systemUrl=url.href
+   delete x.installer
+  }else{
+   delete x.systemUrl
+   if(x.repo){
+    const a=x.installer
+    check(a&&/^[a-f0-9]{64}$/.test(a.hash)&&typeof a.file==='string'&&/\.zip$/i.test(a.file),'请单独上传客户安装包')
+    if(!r||r.version!==x.version){
+     await scan({pack:a,version:x.version},5)
+     x.installer={file:a.file,hash:a.hash,size:(await get(a.hash)).length}
+    }
+   }else delete x.installer
+  }
+  if(r&&x.version===r.version){
+   check(x.runtime===r.runtime&&x.systemUrl===r.systemUrl&&x.installer?.hash===r.installer?.hash,'更换交付内容时请更新版本号')
+   x.installer=r.installer
+  }
+ }else{delete x.systemUrl;delete x.installer}
  const changed=!r||x.version!==r.version
  if(changed){
  check(!r||!versions(r).some(v=>v.version===x.version),'版本已存在，或刚从仓库同步过，请刷新后查看')
