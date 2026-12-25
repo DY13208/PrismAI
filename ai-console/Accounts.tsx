@@ -3,6 +3,7 @@ import * as D from '@radix-ui/react-dialog'
 import {UserPlus,Search,RefreshCw,Copy,ChevronDown,ChevronLeft,ChevronRight,Power,Mail,LockKeyhole,Eye,EyeOff,Info,Pencil,UserRound,CheckCircle2} from 'lucide-react'
 import {GateFrame} from './GateFrame'
 import {api,live} from './live'
+import {copyText} from './RepoDialogs'
 import * as Pop from '@radix-ui/react-popover'
 import './accounts.css'
 
@@ -97,7 +98,7 @@ export function Accounts(){
  const issue=error&&<p role="alert">{error}</p>
  async function copy(){
   try{
-   await navigator.clipboard.writeText(rows.filter(u=>selected.includes(u.id)).map(u=>u.email).join('; '))
+   if(!await copyText(rows.filter(u=>selected.includes(u.id)).map(u=>u.email).join('; ')))throw Error('copy')
    tell('已复制 '+selected.length+' 个邮箱');fail('')
   }catch{fail('无法访问剪贴板，请检查浏览器权限。')}
  }

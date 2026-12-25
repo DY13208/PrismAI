@@ -1,4 +1,5 @@
 import {live,share,gitOpen,gitShown,gitStored} from './live'
+import {copyText} from './RepoDialogs'
 import React,{useState} from 'react'
 import {FileArchive,GitBranch,LoaderCircle,ScanText,ArrowUpRight,Download,Link2,History,FolderOpen} from 'lucide-react'
 import {FileTree} from './FileTree'
@@ -96,8 +97,8 @@ export function Version({v,compact=false,selector}:{v:Snapshot,compact?:boolean,
  <details onToggle={e=>setOpened(e.currentTarget.open)}><summary>查看文件树</summary>{opened&&<FileTree key={pack.hash} hash={pack.hash}/>}</details>
  <details><summary>SHA-256 文件指纹</summary>{pack.hash}</details>
  <div className="packButtons">{download}
- {live&&<button onClick={async()=>{try{const url=await share(pack.hash);try{await navigator.clipboard.writeText(url);say('已复制，持链接者 24 小时内可下载')}catch{say(url)}}catch(e){say((e as Error).message)}}}><Link2 size={14}/>复制 24 小时下载链接</button>}
- {!live&&v.link&&<button onClick={async()=>{try{await navigator.clipboard.writeText(v.link!);say('已复制托管链接')}catch{say(v.link!)}}}><Link2 size={14}/>复制下载链接</button>}</div>{msg}</>}
+ {live&&<button onClick={async()=>{try{const url=await share(pack.hash);say(await copyText(url)?'已复制，持链接者 24 小时内可下载':url)}catch(e){say((e as Error).message)}}}><Link2 size={14}/>复制 24 小时下载链接</button>}
+ {!live&&v.link&&<button onClick={async()=>{say(await copyText(v.link!)?'已复制托管链接':v.link!)}}><Link2 size={14}/>复制下载链接</button>}</div>{msg}</>}
  {live&&(v as any).mirror&&<p>Gitea 归档 · <a href={gitOpen((v as any).mirror.url+'/src/commit/'+(v as any).mirror.commit+'/'+(v as any).mirror.path)} target="_blank" rel="noopener noreferrer">{(v as any).mirror.commit.slice(0,12)} ↗</a></p>}
  {repo&&<><a href={live?gitOpen(repo.url):repo.url} target="_blank" rel="noopener noreferrer">{gitShown(repo.url)}<ArrowUpRight size={13}/></a><div>{repo.ref||'未指定分支'} · {repo.path||'根目录'}</div><div>提交 SHA　{repo.commit||'未锁定'}</div><small>{live?'Gitea · 已锁定提交':'手动登记 · 未在线核验'}</small></>}
  </div>

@@ -4,6 +4,7 @@ import * as D from '@radix-ui/react-dialog'
 import {motion,useReducedMotion} from 'motion/react'
 import {KeyRound,Check,X,Pause,Clock3,Infinity as Forever,Copy,ChevronDown} from 'lucide-react'
 import {Connect} from './Access'
+import {copyText} from './RepoDialogs'
 import './AgentGate.css'
 
 // Adapted from React Bits AgentGate. A null end marks a permanent license.
@@ -104,7 +105,7 @@ export function AgentGate({current,clients,customer,name,live,secret,masked,noti
    <div className="ag-info">
     <div>授权密钥<span>{status}</span></div>
     <button type="button" aria-label={canCopy?"复制授权密钥":"授权密钥"} disabled={!canCopy} onClick={async()=>{
-     try{await navigator.clipboard.writeText(value!);feedback('已复制')}catch{feedback('请手动复制')}
+     feedback(await copyText(value!)?'已复制':'请手动复制')
     }}><code>{value}</code>{canCopy&&(copied==='已复制'?<Check size={16}/>:<Copy size={16}/>)}</button>
     <small role="status">{canCopy&&copied&&copied+' · '}{live?(secret?'密钥仅显示一次，请复制保存后到产品详情关联授权。':'完整密钥仅在创建时显示。'):'仅保存于本机浏览器，不影响真实服务。'}</small>
     <div>有效期<span>{current.end===null?'永久有效':new Date(current.end).toLocaleString()}</span></div>

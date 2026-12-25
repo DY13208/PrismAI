@@ -59,6 +59,7 @@ export default function PrismPage(): ReactElement | null {
           ref={frame}
           // oxlint-disable-next-line react/iframe-missing-sandbox -- Trusted first-party bundle needs IndexedDB. This frame separates styles, not security origins.
           sandbox='allow-scripts allow-same-origin allow-forms allow-downloads allow-popups allow-modals'
+          allow='clipboard-write'
           data-prism-user={owner}
           data-name={session?.user.name || session?.user.email}
           data-email={session?.user.email}

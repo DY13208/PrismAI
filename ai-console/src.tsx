@@ -21,6 +21,7 @@ import * as D from '@radix-ui/react-dialog'
 import {AreaChart,Area,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer} from 'recharts'
 import {Layers,LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,Search,Bell,PanelLeft,ChevronRight,CalendarDays,Download,Plus,X,ArrowUpRight,ArrowDownRight,Users,CheckCheck,Workflow,Cloud,FileSpreadsheet,ShoppingBag,ChartPie,Radio,Database,ChevronDown,ShieldCheck,ArrowRight} from 'lucide-react'
 import './style.css'
+import './boot.css'
 import './efferd.css'
 import './select.css'
 import Overview from './overview'
@@ -274,7 +275,7 @@ const search=()=>{M('全局搜索')}
 const account=(active:string)=><Account modal={active} open={M} count={tools.filter(t=>t.pack&&!t.deleted).length}/>
 const sidebar=<aside ref={rail} className="side" aria-label="主导航">
 <i className="sideMark" aria-hidden="true"/>
-<div className="logo"><button aria-label="首页" onClick={()=>go(0)}><svg viewBox="221 202 583 583" fill="currentColor" aria-hidden="true"><path d="M470 235H555L673 442L565 572L527 547L507 403H375zM496 416V544Q496 547 493 549L407 610L485 753H293Q286 753 282 747L235 665Q231 657 235 649L345 456zM695 482L575 578L637 628L633 633L528 577Q515 571 502 577L424 613L534 753H731Q738 753 742 747L790 665Q794 657 790 649z"/></svg><span className="txt">棱镜 AI</span></button>
+<div className="logo"><button aria-label="首页" onClick={()=>go(0)}><PrismMark/><span className="txt">棱镜 AI</span></button>
 <button aria-label={mobile?'关闭导航':compact?'展开菜单':'折叠菜单'} onClick={toggle}><PanelLeft/></button></div>
 <button className="query" title="搜索" onClick={search}><Search/><span className="txt">搜索…</span><kbd>Ctrl K</kbd></button>
 <small>工作平台</small>{[0,4,1,2,3,13,7].map(item)}
@@ -362,5 +363,24 @@ return <div className={compact?'app small':'app'}>
 </GateFrame>}
 </D.Content></D.Portal></D.Root></div>}
 const root=createRoot(document.getElementById('root')!)
-if(live)root.render(<p style={{padding:32}}>正在读取棱镜 AI 数据…</p>)
-load().then(()=>root.render(<App/>)).catch(e=>root.render(<div style={{padding:32}}><h3>棱镜 AI</h3><p>{e.message}</p><button onClick={()=>location.reload()}>重新加载</button><button onClick={()=>window.parent.postMessage('prism:return',window.origin)}>返回工作台</button></div>))
+function PrismMark({loading=false}:{loading?:boolean}){
+ return <svg viewBox="221 202 583 583" fill="currentColor" aria-hidden="true">
+  {loading&&<defs><linearGradient id="bootShine" gradientUnits="userSpaceOnUse" x1="0" x2="900" gradientTransform="skewX(-16)">
+   <stop offset=".27" stopColor="#171924"/><stop offset=".4" stopColor="#5e43cf"/>
+   <stop offset=".49" stopColor="#548bff"/><stop offset=".55" stopColor="#4adbd0"/><stop offset=".73" stopColor="#171924"/>
+   <animateTransform attributeName="gradientTransform" type="translate" additive="sum" values="-400 0;-400 0;850 0;850 0" keyTimes="0;.16;.79;1" dur="2.6s" repeatCount="indefinite"/>
+  </linearGradient></defs>}
+  <path d="M470 235H555L673 442L565 572L527 547L507 403H375z"/>
+  <path d="M496 416V544Q496 547 493 549L407 610L485 753H293Q286 753 282 747L235 665Q231 657 235 649L345 456z"/>
+  <path d="M695 482L575 578L637 628L633 633L528 577Q515 571 502 577L424 613L534 753H731Q738 753 742 747L790 665Q794 657 790 649z"/>
+ </svg>
+}
+const previewBoot=import.meta.env.DEV&&!live&&new URLSearchParams(location.search).get('preview')==='loading'
+if(live||previewBoot)root.render(<div className="prismBoot" role="status" aria-label="正在加载棱镜 AI">
+ <PrismMark loading/>
+ <span aria-hidden="true">棱镜 AI</span>
+</div>)
+load().then(()=>{
+ if(previewBoot)window.setTimeout(()=>root.render(<App/>),5000)
+ else root.render(<App/>)
+}).catch(e=>root.render(<div style={{padding:32}}><h3>棱镜 AI</h3><p>{e.message}</p><button onClick={()=>location.reload()}>重新加载</button><button onClick={()=>window.parent.postMessage('prism:return',window.origin)}>返回工作台</button></div>))

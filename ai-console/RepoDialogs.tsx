@@ -6,9 +6,17 @@ import {Check,Copy,Search,UserPlus} from 'lucide-react'
 type Person={id:string;account:string;name:string}
 type Member=Person&{permission:string}
 const levels=[['','不添加'],['read','只读'],['write','可推送'],['admin','管理']]
+export async function copyText(text:string){
+ try{await navigator.clipboard.writeText(text);return true}catch{
+  const area=Object.assign(document.createElement('textarea'),{value:text})
+  document.body.append(area);area.select()
+  const done=document.execCommand('copy');area.remove()
+  return done
+ }
+}
 export function CopyText({text,label,children='复制'}:{text:string;label:string;children?:string}){
  const [done,mark]=useState(false),[manual,show]=useState(false)
- return <><button type="button" aria-label={label} title={label} onClick={async()=>{try{await navigator.clipboard.writeText(text);mark(true);setTimeout(()=>mark(false),1600)}catch{show(true)}}}>{done?<Check size={14}/>:<Copy size={14}/>}{done?'已复制':children}</button>
+ return <><button type="button" aria-label={label} title={label} onClick={async()=>{if(await copyText(text)){mark(true);setTimeout(()=>mark(false),1600)}else show(true)}}>{done?<Check size={14}/>:<Copy size={14}/>}{done?'已复制':children}</button>
  <D.Root open={manual} onOpenChange={show}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}>
  <GateFrame title={label} kind="复制"><p>浏览器无法自动复制，请手动复制以下内容。</p>
  <textarea aria-label="待复制内容" readOnly value={text} autoFocus onFocus={e=>e.currentTarget.select()} rows={5} style={{width:'100%',resize:'vertical',padding:10,border:'1px solid #dedee1'}}/>

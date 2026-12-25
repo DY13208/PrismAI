@@ -1,0 +1,21 @@
+.prismBoot{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:#fafafa;color:#171924}
+.prismBoot svg{width:clamp(84px,12vmin,116px);height:auto;overflow:visible}
+.prismBoot span{font-size:clamp(25px,3.5vmin,32px);line-height:1.35;font-weight:700;letter-spacing:.05em;color:#202431}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ .prismBoot svg{filter:drop-shadow(0 8px 14px #4859a01a)}
+ .prismBoot path{fill:url(#bootShine);transform-box:fill-box;transform-origin:center;animation:prismAssemble .72s cubic-bezier(.2,.76,.22,1) both}
+ .prismBoot path:nth-of-type(1){--from:translateY(-44%) rotate(-18deg)}
+ .prismBoot path:nth-of-type(2){--from:translate(-42%,24%) rotate(-18deg);animation-delay:.07s}
+ .prismBoot path:nth-of-type(3){--from:translate(42%,24%) rotate(-18deg);animation-delay:.14s}
+ .prismBoot span{animation:prismReveal .55s .22s both}
+ @supports (background-clip:text){
+  .prismBoot span{
+   background:linear-gradient(106deg,#202431 32%,#6845cd 43%,#3873ed 51%,#17a99d 57%,#202431 68%) 100% center / 250% 100% no-repeat;
+   background-clip:text;color:transparent;
+   animation:prismReveal .55s .22s both,prismTextShine 2.6s .94s ease-in-out infinite;
+  }
+ }
+}
+@keyframes prismTextShine{0%{background-position:100% center}62%,100%{background-position:0% center}}
+@keyframes prismAssemble{from{opacity:0;transform:var(--from)}to{opacity:1;transform:none}}
+@keyframes prismReveal{from{opacity:0;transform:translateY(10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
