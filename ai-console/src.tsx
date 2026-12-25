@@ -96,7 +96,7 @@ const [entry,setEntry]=state<Entry>(people[0]||empty(4,0)),[mode,setMode]=state<
 const [storageError,setStorageError]=state('')
 
 
-const [page,P]=state(locationInfo()?.page||0),[days,N]=state(Number(localStorage.getItem(storageKey('defaultDays')))||7),[modal,M]=state(''),[collapsed,B]=state(localStorage.getItem(storageKey('rail'))==='true'),[cust,C]=state(-1),[prod,R]=state(-1),[idx,J]=state(0),[size,setSize]=state(10),[revision,revise]=state(0),[notice,A]=state('')
+const [page,P]=state(locationInfo()?.page||(import.meta.env.DEV&&!live&&new URLSearchParams(location.search).get('preview')==='certs'?12:0)),[days,N]=state(Number(localStorage.getItem(storageKey('defaultDays')))||7),[modal,M]=state(''),[collapsed,B]=state(localStorage.getItem(storageKey('rail'))==='true'),[cust,C]=state(-1),[prod,R]=state(-1),[idx,J]=state(0),[size,setSize]=state(10),[revision,revise]=state(0),[notice,A]=state('')
 const [keys,K]=state<Key[]>(()=>live?cloud.keys:JSON.parse(localStorage.getItem(storageKey('prism-demo'))||'null')||initial)
 const [selected,H]=state<Key>(keys[0]),[event,E]=state(logs[0])
 useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();M('全局搜索')}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[])

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Serve the portal over HTTP until certificates are uploaded, then switch the named :13000 hosts to HTTPS.
+# Serve the portal over HTTP until the portal certificate is uploaded, then switch :13000 to HTTPS.
+# A Core certificate is optional: without it, Core is published on the portal host at :13001.
 set -eu
 
 host_of() {
@@ -34,12 +35,12 @@ refresh() {
   git_tls=0
   share_tls=0
   # Port 13000 is one listener, so every named host on it switches to HTTPS together.
+  # Core may stay without its own certificate; the portal certificate then covers Core on :13001.
   if ! named "$portal_host" || ! ready portal; then return; fi
-  if ! named "$core_host" || ! ready core; then return; fi
   if named "$git_host" && ! ready git; then return; fi
   if named "$share_host" && ! ready share; then return; fi
   portal_tls=1
-  core_tls=1
+  if named "$core_host" && ready core; then core_tls=1; fi
   if named "$git_host"; then git_tls=1; fi
   if named "$share_host"; then share_tls=1; fi
 }
@@ -47,6 +48,8 @@ refresh() {
 core_url() {
   if [ "$core_tls" = 1 ]; then
     printf 'https://%s:13000' "$core_host"
+  elif [ "$portal_tls" = 1 ]; then
+    printf 'https://%s:13001' "$portal_host"
   else
     printf '%s' "${CORE_URL:-}"
   fi
@@ -211,11 +214,17 @@ EOF
   printf 'https://%s:13000 {\n    tls /certs/portal.crt /certs/portal.key\n    @hasOrigin header Origin *\n    request_header @hasOrigin Origin "%s"\n' "$portal_host" "$studio_origin"
   write_portal
   printf '}\n\n'
-  printf 'https://%s:13000 {\n    tls /certs/core.crt /certs/core.key\n    @hasOrigin header Origin *\n    request_header @hasOrigin Origin "%s"\n' "$core_host" "$core_origin"
-  write_core
-  printf '}\n\n:13001 {\n'
-  write_core
-  printf '}\n\n'
+  if [ "$core_tls" = 1 ]; then
+    printf 'https://%s:13000 {\n    tls /certs/core.crt /certs/core.key\n    @hasOrigin header Origin *\n    request_header @hasOrigin Origin "%s"\n' "$core_host" "$core_origin"
+    write_core
+    printf '}\n\n:13001 {\n'
+    write_core
+    printf '}\n\n'
+  else
+    printf 'https://%s:13001 {\n    tls /certs/portal.crt /certs/portal.key\n    @hasOrigin header Origin *\n    request_header @hasOrigin Origin "%s"\n' "$portal_host" "$core_origin"
+    write_core
+    printf '}\n\n'
+  fi
   if [ "$git_tls" = 1 ]; then
     printf 'https://%s:13000 {\n    tls /certs/git.crt /certs/git.key\n' "$git_host"
     write_git

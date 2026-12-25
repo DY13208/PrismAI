@@ -46,28 +46,6 @@ async function call(path, body) {
   return data
 }
 
-// 0 while locked, 1 once a key is accepted: the sculpture's reflections turn from white to colour.
-function useLight(open) {
-  const [level, setLevel] = useState(0)
-  const now = useRef(0)
-  useEffect(() => {
-    const to = open ? 1 : 0, from = now.current
-    if (from === to) return
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    let raf, start
-    const step = t => {
-      start ??= t
-      const p = still ? 1 : Math.min(1, (t - start) / 1300), eased = 1 - (1 - p) ** 3
-      now.current = from + (to - from) * eased
-      setLevel(now.current)
-      if (p < 1) raf = requestAnimationFrame(step)
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [open])
-  return level
-}
-
 const closed = {
   stopped: ['这个分享已停用', '需要继续使用，请联系把链接发给你的人。'],
   paused: ['这个授权已暂停', '恢复后仍用这个链接打开，请联系发送方。'],
@@ -85,7 +63,7 @@ export default function Customer() {
   const [chosen, setChosen] = useState('')
   const [note, setNote] = useState(''), [manual, setManual] = useState('')
   const input = useRef(null), heading = useRef(null)
-  const open = !!share?.open, light = useLight(open)
+  const open = !!share?.open
   const load = () => call('/state').then(s => { setShare(s); setFailed(null); document.title = s.name + ' · 棱镜' }, e => setFailed(e))
   useEffect(() => { load() }, [])
   useEffect(() => { if (note) { const t = setTimeout(() => setNote(''), 4000); return () => clearTimeout(t) } }, [note])
@@ -134,7 +112,7 @@ export default function Customer() {
 
   return <div className={'page' + (open ? ' open' : '')}>
     <section className="stage">
-      <Sculpture light={light} />
+      <Sculpture open={open} />
       <div className="brand"><svg viewBox="212.5 194 600 600" aria-hidden="true"><path d={mark} /></svg>棱镜</div>
       {share && <ProductTitle share={share} />}
     </section>

@@ -54,8 +54,9 @@ export async function certStatus(){
  await mkdir(dir,{recursive:true}).catch(()=>{})
  const hosts=await Promise.all(slots.map(readSlot))
  const ready=id=>hosts.find(x=>x.id===id)?.ready
- const needed=hosts.filter(x=>x.host)
- return {hosts,https:needed.length>1&&needed.every(x=>x.ready)&&ready('portal')&&ready('core'),address:hosts.find(x=>x.id==='portal')?.host?'https://'+hosts.find(x=>x.id==='portal').host+':13000':''}
+ const portal=hosts.find(x=>x.id==='portal')
+ const needed=hosts.filter(x=>x.host&&x.id!=='core')
+ return {hosts,https:!!portal?.host&&!!portal.ready&&needed.every(x=>x.ready),address:portal?.host?'https://'+portal.host+':13000':''}
 }
 export async function saveCert(body){
  const slot=slots.find(x=>x.id===body.id)

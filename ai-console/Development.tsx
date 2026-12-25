@@ -122,7 +122,7 @@ export function Development(props:Props){
  const r=route&&tools[route.id]
  const toast=msg&&<button className="devNote" onClick={()=>say('')}>{msg}<span>×</span></button>
  if(r&&route)return <Product {...props} route={route} r={r} d={data[identity(r)]||fresh()} change={change} check={check} busy={busy} notice={toast}/>
- if(page===12)return live?<Services/>:<Connections/>
+ if(page===12)return live?<Services/>:import.meta.env.DEV&&new URLSearchParams(location.search).get('preview')==='certs'?<div className="dev"><Certs/></div>:<Connections/>
  rows.sort((a,b)=>(b.v.saved||0)-(a.v.saved||0)||b.r.id-a.r.id)
  const totals=page===8?[['在册产品',rows.length],['代码仓库',rows.filter(x=>x.v.repo).length],['ZIP 来源',rows.filter(x=>x.v.pack&&!x.v.repo).length],['待绑定',rows.filter(x=>x.source==='未绑定').length]]:
  page===9?[['版本总数',rows.length],['已发布',rows.filter(x=>x.status==='已发布').length],['草稿',rows.filter(x=>x.status==='草稿').length],['历史版本',rows.filter(x=>x.v!==x.r).length]]:
@@ -263,9 +263,9 @@ function Services(){
  const [error,warn]=useState('')
  function refresh(){set({});warn('');api('health').then(set).catch(e=>warn(e.message))}
  React.useEffect(refresh,[])
- return <div className="dev"><div className="devButtons"><button onClick={refresh}>重新检测</button>{error}</div><div className="devSplit">
- {['PostgreSQL','Gitea','MinIO'].map((k,i)=><section key={k}><header>{k}{mark(health[k]===undefined?'检测中':health[k]?'正常':'未连接')}</header><p>{['Core 数据库 · prism','本机私有仓库 · prism-bot','私有桶 · prism-packages'][i]}</p></section>)}
- </div><Certs/><Connect secret=""/></div>
+ return <div className="dev"><section className="health"><header><b>服务状态</b><button onClick={refresh}>重新检测</button></header>{error&&<p className="certError">{error}</p>}<div className="healthGrid">
+ {['PostgreSQL','Gitea','MinIO'].map((k,i)=><div key={k}><span>{k}{mark(health[k]===undefined?'检测中':health[k]?'正常':'未连接')}</span><small>{['Core 数据库 · prism','本机私有仓库 · prism-bot','私有桶 · prism-packages'][i]}</small></div>)}
+ </div></section><Certs/><Connect secret=""/></div>
 }
 type CertHost={id:string,title:string,host:string,ready:boolean,expires?:string,names?:string[],error?:string}
 async function readCertZip(file:File){
@@ -290,16 +290,24 @@ function Certs(){
  const [info,set]=useState<{hosts:CertHost[],https:boolean,address:string}|null>(null)
  const [error,warn]=useState(''),[busy,wait]=useState('')
  const [files,setFiles]=useState<Record<string,{cert?:File,key?:File}>>({})
- const [stamp,bump]=useState(0)
- function refresh(){warn('');api('certs').then(set).catch(e=>warn(e.message))}
+ const [active,setActive]=useState(''),[split,setSplit]=useState<Record<string,boolean>>({})
+ function toggle(id:string){setActive(id);setFiles({});setSplit({});warn('')}
+ function refresh(){
+  if(!live){
+   const hosts=['portal','core','git','share'].map((id,i)=>({id,title:['工作台','Core','代码仓库','客户分享'][i],host:id+'.example.com',ready:i!==1,expires:i!==1?'2027/03/25 15:59:59':undefined}))
+   set({hosts,https:false,address:''});return
+  }
+  warn('');api('certs').then(set).catch(e=>warn(e.message))}
  React.useEffect(refresh,[])
  async function pick(id:string,kind:'cert'|'key',file?:File){
   if(!file)return
-  warn('')
+  warn('');wait(id)
+  setFiles(current=>({[id]:split[id]?{...current[id],[kind]:undefined}:{}}))
   try{
+   if(!split[id]&&!/\.zip$/i.test(file.name))throw Error('请选择 ZIP 压缩包，或切换到分别上传')
    if(/\.zip$/i.test(file.name)){const got=await readCertZip(file);setFiles(current=>({...current,[id]:got}));return}
    setFiles(current=>({...current,[id]:{...current[id],[kind]:file}}))
-  }catch(e:any){warn(e.message||'压缩包无法读取')}
+  }catch(e:any){warn(e.message||'压缩包无法读取')}finally{wait('')}
  }
  async function upload(id:string){
   const picked=files[id]
@@ -307,36 +315,69 @@ function Certs(){
   wait(id);warn('')
   try{
    set(await api('certs',{id,cert:await picked.cert.text(),key:await picked.key.text()}))
-   setFiles(current=>({...current,[id]:{}}));bump(n=>n+1)
+   toggle('')
   }catch(e:any){warn(e.message)}
   finally{wait('')}
  }
  async function remove(id:string){
   if(!confirm('移除后，这个地址会回到 HTTP。继续吗？'))return
   wait(id);warn('')
-  try{set(await api('certs',{op:'remove',id}));setFiles(current=>({...current,[id]:{}}));bump(n=>n+1)}
+  try{set(await api('certs',{op:'remove',id}));toggle('')}
   catch(e:any){warn(e.message)}
   finally{wait('')}
  }
  const hosts=info?.hosts||[]
- const waiting=hosts.filter(x=>x.host&&!x.ready).map(x=>x.title)
- const note=!info?'正在读取证书':info.https&&info.address?'13000 已改为 HTTPS。浏览器若不信任证书，点继续访问即可。':waiting.length?'还差 '+waiting.join('、')+'。齐了之后，13000 会一起改为 HTTPS。':!hosts.some(x=>x.host)?'先在 .env 填好域名，再上传证书和私钥。':!hosts.find(x=>x.id==='core')?.host?'已保存的证书会留着。Core 域名还没配置，13000 暂时保持 HTTP。':'已配置的地址都有证书了。13000 会一起改为 HTTPS。'
+ const portal=hosts.find(h=>h.id==='portal'),core=hosts.find(h=>h.id==='core')
+ const waiting=hosts.filter(x=>x.host&&!x.ready&&x.id!=='core').map(x=>x.title)
+ const configured=hosts.filter(h=>h.host),ready=configured.filter(h=>h.ready).length
+ const note=!info?(error?'无法读取证书信息':'正在读取证书信息…'):info.https?(core?.host&&!core.ready?'端口 13000 已启用 HTTPS。Core 证书可以稍后上传，当前通过工作台域名的 13001 端口访问。':'端口 13000 已启用 HTTPS。'):!configured.length?'请先在 .env 中配置域名。':!portal?.host?'请先配置工作台域名。':waiting.length?'请为「'+waiting.join('、')+'」上传有效证书。工作台就绪后，端口 13000 将启用 HTTPS。Core 证书可以稍后上传。':'等待启用 HTTPS。'
  return <section className="certs">
-  <header><div><b>HTTPS 证书</b><p>{note}{info?.https&&info.address&&<> 地址 <a href={info.address}>{info.address}</a></>}</p><p>可直接选择 Nginx 压缩包，会自动识别证书和私钥。</p></div><span className={'certState'+(info?.https?' on':'')}><i/>{info?.https?'已启用':'未启用'}</span></header>
-  {error&&<p className="certError">{error}</p>}
-  <div className="certRows">{hosts.map(host=>{
-   const picked=files[host.id]||{}
-   const state=!host.host?'未配置':host.error?'无法使用':host.ready?'已上传':'待上传'
-   return <div className={'certRow'+(host.host?'':' idle')} key={host.id}>
-    <div className="certMeta"><strong>{host.title}</strong><code>{host.host||'未配置域名'}</code>{host.ready&&<small>至 {host.expires}{host.names?.length?' · '+host.names.join('、'):''}</small>}{host.error&&<small className="certError">{host.error}</small>}</div>
-    <span className={'certMark'+(host.ready?' on':host.error?' bad':'')}>{state}</span>
-    {host.host?<div className="certPicks">
-     <label className={'certPick'+(picked.cert?' picked':'')} title={picked.cert?.name||'选择证书或压缩包'}><FileCode2 size={14}/><span>{picked.cert?.name||'选择证书'}</span><input key={stamp+host.id+'c'} type="file" accept=".pem,.crt,.cer,.txt,.zip" disabled={!!busy} onChange={e=>pick(host.id,'cert',e.target.files?.[0])}/></label>
-     <label className={'certPick'+(picked.key?' picked':'')} title={picked.key?.name||'选择私钥或压缩包'}><KeyRound size={14}/><span>{picked.key?.name||'选择私钥'}</span><input key={stamp+host.id+'k'} type="file" accept=".pem,.key,.txt,.zip" disabled={!!busy} onChange={e=>pick(host.id,'key',e.target.files?.[0])}/></label>
-     <button className="primary" disabled={!!busy} onClick={()=>upload(host.id)}>{busy===host.id?'保存中':'上传'}</button>
-     {host.ready&&<button className="certQuiet" disabled={!!busy} onClick={()=>remove(host.id)}>移除</button>}
-    </div>:<small className="certIdle">在 .env 填好域名后即可上传</small>}
+  <div className="certHead">
+   <span className="certIcon"><ShieldCheck size={21}/></span>
+   <div><div className="certHeading">HTTPS 证书<span className={'certMark'+(info?.https?' on':'')}>{info?.https?'已启用':info?'未启用':'待检测'}</span></div>
+    <div className="certNote">{note} {info?.https&&info.address&&<a href={info.address}>{info.address}</a>}</div>
    </div>
-  })}</div>
+   {!!configured.length&&<div className="certProgress">已就绪 <strong>{ready} / {configured.length}</strong><progress value={ready} max={configured.length} aria-label="证书就绪进度"/></div>}
+  </div>
+  {!live&&<p>本地预览 · 使用示例域名，请勿选择真实私钥。上传和移除已禁用。</p>}
+  {error&&!active&&<p role="alert" className="certError">{error}</p>}
+  {!!hosts.length&&<div className="certRows">
+   <div className="certLine certLabels"><span>服务与域名</span><span>证书状态</span><span>到期时间</span><span>操作</span></div>
+   {hosts.map(host=>{
+    const id=host.id,picked=files[id]||{},apart=!!split[id],expanded=active===id
+    const state=!host.host?'未配置':host.error?'无法使用':host.ready?'已上传':'待上传'
+    const complete=!!picked.cert&&!!picked.key
+    const picker=(kind:'zip'|'cert'|'key')=>{
+     const zip=kind==='zip',label=zip?'选择 Nginx 压缩包':kind==='cert'?'选择证书':'选择私钥'
+     const Icon=zip?FileArchive:kind==='cert'?FileCode2:KeyRound
+     const name=zip?complete?picked.cert!.name+' · '+picked.key!.name:'':picked[kind]?.name
+     return <label className={'certPick'+(name?' picked':'')} title={name||label}>
+      <Icon size={18}/><span><strong>{name||label}</strong><small>{zip?'点击或拖入 ZIP，自动识别证书和私钥':kind==='cert'?'PEM、CRT、CER、TXT':'KEY、PEM、TXT'}</small></span>
+      {name&&<Check size={16}/>}
+      <input type="file" aria-label={label} accept={zip?'.zip':kind==='cert'?'.pem,.crt,.cer,.txt':'.pem,.key,.txt'} disabled={!!busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';pick(id,kind==='key'?'key':'cert',file)}}/>
+     </label>
+    }
+    return <div className="certRow" key={id}>
+     <div className="certLine">
+      <div className="certMeta"><strong>{host.title}</strong><span title={host.host}>{host.host||'未配置域名'}</span></div>
+      <span className={'certMark'+(host.error?' bad':host.ready?' on':host.host?' pending':'')}>{state}</span>
+      <span className="certExpiry" title={host.names?.join('、')}>{host.expires||'—'}</span>
+      {host.host?<button className={'certToggle'+(!host.ready&&!expanded?' todo':'')} aria-expanded={expanded} disabled={!!busy} onClick={()=>toggle(expanded?'':id)}>
+       {expanded?'收起':host.ready?'管理证书':'上传证书'}<ChevronRight size={14}/></button>:<span>请先配置域名</span>}
+     </div>
+     {host.error&&<div className="certError">{host.error}</div>}
+     {expanded&&<div className="certEditor">
+      <div className="certModes">{['上传压缩包','分别上传'].map((name,i)=><button key={name} disabled={!!busy} aria-pressed={apart===!!i} onClick={()=>{if(apart!==!!i){setSplit({[id]:!!i});setFiles({});warn('')}}}>{name}</button>)}</div>
+      <div className="certInputs">{apart?<>{picker('cert')}{picker('key')}</>:picker('zip')}</div>
+      {error&&<div role="alert" className="certError">{error}</div>}
+      <div className="certButtons">
+       {host.ready&&<button disabled={!live||!!busy} onClick={()=>remove(id)}>移除证书</button>}
+       <button disabled={!!busy} onClick={()=>toggle('')}>取消</button>
+       <button className="primary" disabled={!live||!!busy||!complete} onClick={()=>upload(id)}>{busy?'处理中…':host.ready?'确认替换':'确认上传'}</button>
+      </div>
+     </div>}
+    </div>
+   })}
+  </div>}
  </section>
 }
