@@ -10,8 +10,9 @@ async function admin(method,path,body){
 const slug=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,m=>/^[._-]$/.test(m)?m:'-').replace(/^[._-]+|[._-]+$/g,'').slice(0,30)||'user'
 
 /**
- * Gives every person of Core a Gitea account when they first need one. People keep one password, the one in Core;
+ * Gives every person of Core a Gitea account by default. People keep one password, the one in Core;
  * the Gitea account has a random password nobody knows. Core administrators are Gitea administrators.
+ * A saved login is kept only while Gitea still has that account.
  */
 export function createAccounts(db,{users,root}){
  const running=new Map()
@@ -29,12 +30,25 @@ export function createAccounts(db,{users,root}){
   check(r.ok,'无法更新代码仓库账号（Gitea '+r.status+'）',502)
   return true
  }
+ /** The saved login is reused only while Gitea still has that account. */
+ async function present(login){
+  const res=await fetch('http://gitea:3000/api/v1/users/'+encodeURIComponent(login),{headers:{Authorization:basic},redirect:'error',signal:AbortSignal.timeout(20000)})
+  if(res.status===404)return false
+  check(res.ok,'无法核对代码仓库账号（Gitea '+res.status+'）',502)
+  return true
+ }
  async function create(u,w){
   const base=slug(u.username||u.email.split('@')[0])
   let email=u.email
   for(let i=0;i<30;i++){
    const login=i?base+'-'+i:base
    if(login===owner||login===bot)continue
+   // The Gitea account may already exist after the saved mapping was lost. Keep that login when nobody else holds it.
+   if(await present(login)){
+    if(await db('prism.git_accounts').where({login}).first())continue
+    if(await update(login,w))return login
+    continue
+   }
    let r=await admin('POST','',{username:login,email,full_name:w.name,password:randomBytes(24).toString('base64url')+'aA1!',must_change_password:false})
    if(!r.ok&&/e-?mail/i.test(r.message)){
     email=login+'@users.invalid'
@@ -66,6 +80,9 @@ export function createAccounts(db,{users,root}){
    if(row.state!==state){
     if(await update(row.login,w))await mine().update({state})
     else{await mine().delete();row=undefined}
+   }else if(!await present(row.login)){
+    await mine().delete()
+    row=undefined
    }
    if(row)return w.off?undefined:row.login
   }
@@ -80,14 +97,29 @@ export function createAccounts(db,{users,root}){
   if(!next)running.set(id,next=work(id).finally(()=>running.delete(id)))
   return next
  }
+ /** Every Core person, including people who have not opened the code repository yet. */
+ async function everyone(){
+  const ids=[]
+  for(let page=1;page<=200;page++){
+   const result=await users.list({kind:'person',page,pageSize:50})
+   const items=Array.isArray(result?.items)?result.items:[]
+   for(const u of items)if(u?.id)ids.push(String(u.id))
+   if(items.length<50||Number(result?.total)>0&&ids.length>=Number(result.total))break
+  }
+  return ids
+ }
  return {
   ensure,ready,
   async known(){await ready();return new Map((await db('prism.git_accounts')).map(r=>[r.login,r.person]))},
-  /** Disabling someone in Core also has to stop the access tokens they made in Gitea. */
+  /** Finds Core accounts whose Gitea account is missing, then creates or restores that Gitea account. */
   async tick(){
    const skipped=e=>console.error('Prism accounts skipped',e.name,e.code,e.message?.slice(0,150))
-   try{await ready();for(const {person} of await db('prism.git_accounts').select('person').union(db('prism.portal_members').select('person')))await ensure(person).catch(skipped)}
-   catch(e){skipped(e)}
+   try{
+    await ready()
+    const ids=new Set(await everyone())
+    for(const person of await db('prism.git_accounts').pluck('person'))ids.add(person)
+    for(const person of ids)await ensure(person).catch(skipped)
+   }catch(e){skipped(e)}
   },
  }
 }

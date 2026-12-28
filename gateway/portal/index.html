@@ -21,12 +21,32 @@ html[data-boot=prism] header{display:none!important}
 main{position:relative;flex:1;min-height:0}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:white}
 #message{padding:24px}
-#prismBoot{display:none;position:absolute;inset:0;z-index:3;align-items:center;justify-content:center;background:#fff;color:#555963}
-html[data-boot=prism]:not([data-prism-ready]) #prismBoot{display:flex}
+#prismBoot{display:none;position:absolute;inset:0;z-index:3;place-items:center;align-content:center;gap:18px;background:#fafafa;color:#171924}
+html[data-boot=prism]:not([data-prism-ready]) #prismBoot{display:grid}
+#prismBoot svg{width:clamp(84px,12vmin,116px);height:auto;fill:currentColor;stroke:none;overflow:visible}
+#prismBoot span{font-size:clamp(25px,3.5vmin,32px);line-height:1.35;font-weight:700;letter-spacing:.05em;color:#202431}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ #prismBoot svg{filter:drop-shadow(0 8px 14px #4859a01a)}
+ #prismBoot path{fill:url(#bootShine);transform-box:fill-box;transform-origin:center;animation:prismAssemble .72s cubic-bezier(.2,.76,.22,1) both}
+ #prismBoot path:nth-of-type(1){--from:translateY(-44%) rotate(-18deg)}
+ #prismBoot path:nth-of-type(2){--from:translate(-42%,24%) rotate(-18deg);animation-delay:.07s}
+ #prismBoot path:nth-of-type(3){--from:translate(42%,24%) rotate(-18deg);animation-delay:.14s}
+ #prismBoot span{animation:prismReveal .55s .22s both}
+ @supports (background-clip:text){
+  #prismBoot span{
+   background:linear-gradient(106deg,#202431 32%,#6845cd 43%,#3873ed 51%,#17a99d 57%,#202431 68%) 100% center / 250% 100% no-repeat;
+   background-clip:text;color:transparent;
+   animation:prismReveal .55s .22s both,prismTextShine 2.6s .94s ease-in-out infinite;
+  }
+ }
+}
+@keyframes prismTextShine{0%{background-position:100% center}62%,100%{background-position:0% center}}
+@keyframes prismAssemble{from{opacity:0;transform:var(--from)}to{opacity:1;transform:none}}
+@keyframes prismReveal{from{opacity:0;transform:translateY(10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
 @media(max-width:520px){header{padding:0 6px;gap:4px}button{font-size:13px;padding:6px 9px}nav svg{display:none}}
 </style>
 <header><nav aria-label="切换应用"></nav><button id="logout" hidden>退出登录</button><button id="reload" title="刷新当前应用" aria-label="刷新当前应用"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></header>
-<main><div id="message" role="status">正在加载应用目录…</div><div id="prismBoot" role="status">正在打开棱镜 AI…</div></main>
+<main><div id="message" role="status">正在加载应用目录…</div><div id="prismBoot" role="status" aria-label="正在加载棱镜 AI"><svg viewBox="221 202 583 583" fill="currentColor" aria-hidden="true"><defs><linearGradient id="bootShine" gradientUnits="userSpaceOnUse" x1="0" x2="900" gradientTransform="skewX(-16)"><stop offset=".27" stop-color="#171924"/><stop offset=".4" stop-color="#5e43cf"/><stop offset=".49" stop-color="#548bff"/><stop offset=".55" stop-color="#4adbd0"/><stop offset=".73" stop-color="#171924"/><animateTransform attributeName="gradientTransform" type="translate" additive="sum" values="-400 0;-400 0;850 0;850 0" keyTimes="0;.16;.79;1" dur="2.6s" repeatCount="indefinite"/></linearGradient></defs><path d="M470 235H555L673 442L565 572L527 547L507 403H375z"/><path d="M496 416V544Q496 547 493 549L407 610L485 753H293Q286 753 282 747L235 665Q231 657 235 649L345 456z"/><path d="M695 482L575 578L637 628L633 633L528 577Q515 571 502 577L424 613L534 753H731Q738 753 742 747L790 665Q794 657 790 649z"/></svg><span aria-hidden="true">棱镜 AI</span></div></main>
 <script type="module">
 const nav=document.querySelector('nav'), main=document.querySelector('main'), message=document.querySelector('#message');
 const paths={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',code:'M7 6l-6 6 6 6 M17 6l6 6-6 6 M14 3l-4 18',table:'M3 4h18v16H3z M3 9h18 M3 14h18 M10 9v11',app:'M3 4h18v16H3z M3 9h18 M6 6.5h1'};
@@ -141,7 +161,7 @@ try{
    button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+(Object.hasOwn(paths,icon)?paths[icon]:paths.app)+'"/></svg>';
    button.append(document.createTextNode(title));button.dataset.pane=id;
    button.onclick=()=>{location.hash=id==='biz'?lastBusiness:id};
-   frame.title=title;frame.dataset.pane=id;frame.hidden=true;frame.referrerPolicy='no-referrer';
+   frame.title=title;frame.dataset.pane=id;frame.hidden=true;frame.referrerPolicy='no-referrer';frame.allow='clipboard-write';
    if(!['core','studio','grist'].includes(item.source))frame.setAttribute('sandbox','allow-forms allow-scripts allow-same-origin allow-downloads');
    entries.set(id,{button,frame,url,title,parent:item.parent,source:item.source});
    if(local&&linked.has(id))button.hidden=true;

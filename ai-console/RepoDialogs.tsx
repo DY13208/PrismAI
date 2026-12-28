@@ -7,12 +7,31 @@ type Person={id:string;account:string;name:string}
 type Member=Person&{permission:string}
 const levels=[['','不添加'],['read','只读'],['write','可推送'],['admin','管理']]
 export async function copyText(text:string){
- try{await navigator.clipboard.writeText(text);return true}catch{
-  const area=Object.assign(document.createElement('textarea'),{value:text})
-  document.body.append(area);area.select()
-  const done=document.execCommand('copy');area.remove()
-  return done
- }
+ // Run the fallback before any await, while the click is still a user gesture.
+ // The workbench embeds this page in a cross-origin frame, and a refused Clipboard API
+ // used to fall through to execCommand after that gesture, which could copy the nearby label.
+ if(copyNow(text))return true
+ try{await navigator.clipboard.writeText(text);return true}catch{return false}
+}
+function copyNow(text:string){
+ const previous=document.activeElement
+ const area=document.createElement('textarea')
+ area.value=text
+ area.setAttribute('readonly','')
+ area.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0'
+ const host=previous instanceof Element&&previous.closest('[role=dialog]')||document.body
+ host.append(area)
+ area.focus()
+ area.select()
+ area.setSelectionRange(0,text.length)
+ let copied=false
+ const take=(event:ClipboardEvent)=>{event.clipboardData?.setData('text/plain',text);event.preventDefault();copied=true}
+ document.addEventListener('copy',take,true)
+ try{document.execCommand('copy')}catch{copied=false}
+ document.removeEventListener('copy',take,true)
+ area.remove()
+ if(previous instanceof HTMLElement)previous.focus()
+ return copied
 }
 export function CopyText({text,label,children='复制'}:{text:string;label:string;children?:string}){
  const [done,mark]=useState(false),[manual,show]=useState(false)

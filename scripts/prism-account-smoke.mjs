@@ -32,6 +32,14 @@ try{
   const res=await call(member,api+'prism/admin/accounts',{method,headers:{...origin,'x-prism':'1'},body:method==='POST'?{id}:undefined})
   assert.equal(res.status,403)
  }
+ let ready
+ for(let n=0;n<25;n++){
+  ready=(await prism('accounts?q='+username)).items.find(u=>u.id===id)
+  if(ready?.git)break
+  await new Promise(f=>setTimeout(f,3000))
+ }
+ assert(ready?.git&&!ready.managed,'new person gets a Gitea account before portal enrollment')
+ step('a new Core account gets a Gitea account by default')
  await prism('accounts',{id})
  await prism('accounts',{id})
  const account=(await prism('accounts?q='+username)).items.find(u=>u.id===id)

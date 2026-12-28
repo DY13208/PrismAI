@@ -124,8 +124,7 @@ export function Development(props:Props){
  if(r&&route)return <Product {...props} route={route} r={r} d={data[identity(r)]||fresh()} change={change} check={check} busy={busy} notice={toast}/>
  if(page===12)return live?<Services/>:import.meta.env.DEV&&new URLSearchParams(location.search).get('preview')==='certs'?<div className="dev"><Certs/></div>:<Connections/>
  rows.sort((a,b)=>(b.v.saved||0)-(a.v.saved||0)||b.r.id-a.r.id)
- const totals=page===8?[['在册产品',rows.length],['代码仓库',rows.filter(x=>x.v.repo).length],['ZIP 来源',rows.filter(x=>x.v.pack&&!x.v.repo).length],['待绑定',rows.filter(x=>x.source==='未绑定').length]]:
- page===9?[['版本总数',rows.length],['已发布',rows.filter(x=>x.status==='已发布').length],['草稿',rows.filter(x=>x.status==='草稿').length],['历史版本',rows.filter(x=>x.v!==x.r).length]]:
+ const totals=page===8?null:page===9?[['版本总数',rows.length],['已发布',rows.filter(x=>x.status==='已发布').length],['草稿',rows.filter(x=>x.status==='草稿').length],['历史版本',rows.filter(x=>x.v!==x.r).length]]:
  page===10?[['版本总数',rows.length],...['通过','待检查','未通过'].map(s=>[s,rows.filter(x=>x.result===s).length])]:
  [[live?'归档安装包':'本机安装包',rows.length],['占用空间',size(rows.reduce((n,x)=>n+(x.v.pack?.size||0),0))],[live?'已归档':'已填托管链接',rows.filter(x=>live?x.v.pack:x.v.link).length],['覆盖产品',new Set(rows.map(x=>x.r.id)).size]]
  const sections=['产品名称 类型 来源 仓库或文件 当前版本 负责人 操作','产品名称 类型 版本 来源 绑定时间 发布状态 操作','产品名称 类型 版本 来源 最近检查 检查结果 操作','产品名称 类型 版本 文件名 文件大小 存储 操作']
@@ -141,7 +140,7 @@ export function Development(props:Props){
  const extra=page===9?'发布状态':page===10?'检查结果':page===11?'托管链接':'来源'
  return <div className="dev">
  <div className="devHint">{live?<><ShieldCheck size={15}/>{["ZIP 自动归档至 Gitea，仓库来源锁定到提交","发布后已授权客户可下载，支持回滚","静态检查文件、路径、入口和版本，不执行脚本","MinIO 私有存储 · 在产品来源中生成 24 小时下载链接"][page-8]}</>:<><CloudOff size={15}/>本地工作空间 · {['集中管理产品来源，仓库信息仅登记','发布与回滚仅更新本机版本状态','仅做静态检查，不执行脚本，也不代替安全审计','ZIP 保存在当前浏览器，MinIO 未连接'][page-8]}</>}</div>
- <div className="devNumbers">{totals.map(([n,v])=><div key={n}>{n}<b>{v}</b></div>)}</div>
+ {totals&&<div className="devNumbers">{totals.map(([n,v])=><div key={n}>{n}<b>{v}</b></div>)}</div>}
  {toast}
  {live&&page===8&&<Sync tools={tools} open={open} refresh={props.refresh}/>}
  <PagedTable id={page} days={7} setDays={()=>{}} range={[]} setRange={()=>{}} index={idx} jump={jump} size={count} resize={resize} data={rows} heads={sections[page-8]} initial={{}} identity={x=>x.r.id+'-'+x.v.version}

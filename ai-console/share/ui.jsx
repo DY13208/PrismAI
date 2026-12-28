@@ -1,14 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 
-// The clipboard API is missing on plain HTTP addresses, so older copying stays as the second way.
+// Copy during the click itself. Waiting for the Clipboard API first can spend the user gesture,
+// and a refused write then leaves the older copy reporting success with the wrong text.
 async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true } catch {
-    const area = Object.assign(document.createElement('textarea'), { value: text })
-    document.body.append(area); area.select()
-    const done = document.execCommand('copy'); area.remove()
-    return done
-  }
+  if (copyNow(text)) return true
+  try { await navigator.clipboard.writeText(text); return true } catch { return false }
+}
+function copyNow(text) {
+  const previous = document.activeElement
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0'
+  const host = previous instanceof Element && previous.closest('[role=dialog]') || document.body
+  host.append(area)
+  area.focus()
+  area.select()
+  area.setSelectionRange(0, text.length)
+  let copied = false
+  const take = (event) => { event.clipboardData?.setData('text/plain', text); event.preventDefault(); copied = true }
+  document.addEventListener('copy', take, true)
+  try { document.execCommand('copy') } catch { copied = false }
+  document.removeEventListener('copy', take, true)
+  area.remove()
+  if (previous instanceof HTMLElement) previous.focus()
+  return copied
 }
 
 /** `text` is a string, or a function that fetches it. `onManual` receives the text when the browser refuses to copy. */

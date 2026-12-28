@@ -166,7 +166,7 @@ try{
  assert.equal((await call('repos',{op:'remove',id})).length,0)
  assert((await products()).catalog.tools.some(t=>t.repo?.path==='skills/c'))
  // Creating a repository from the template and deciding who may push.
- // People come from Core, here from a stand-in; their Gitea account is made when they first need it.
+ // People come from Core, here from a stand-in; each person gets a Gitea account by default.
  assert.deepEqual((await call('developers')).map(u=>u.id+u.account),['u1'+person.username])
  await call('repos',{op:'create',name:'Bad Name'},'',400)
  const made=await call('repos',{op:'create',name:'order-tools',description:'订单工具',members:[{id:'u1',name:'冒烟',permission:'write'},{id:'nobody-here',name:'nobody-here',permission:'read'}]})

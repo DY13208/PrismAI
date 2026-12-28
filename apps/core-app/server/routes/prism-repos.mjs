@@ -14,8 +14,8 @@ let prepared=false
 
 /**
  * Creates development repositories from a template in Gitea and decides who may push to them. prism-bot owns the
- * organisation, so none of this needs a Gitea administrator. People are picked from Core and get their Gitea account when
- * they are first given a repository; an account that exists only in Gitea is named gitea:<login>.
+ * organisation, so none of this needs a Gitea administrator. People are picked from Core and already have a Gitea account;
+ * an account that exists only in Gitea is named gitea:<login>.
  */
 export function createRepos(db,sync,{users,accounts}){
  const must=(r,text)=>{check(r.ok,text+'（Gitea '+r.status+'）',502);return r.data}

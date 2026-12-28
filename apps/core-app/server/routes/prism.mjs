@@ -33,6 +33,7 @@ export default defineApiRoutes(app=>{
  const shares=createShares(db,{versions})
  // On the same address as shared links, so that only one has to be reachable for customers.
  const mcp=createMcp(db,{versions,url:shareOrigin})
+ accounts.tick()
  setInterval(()=>{repos.prepare();sync.tick();accounts.tick()},60000).unref()
  const guarded=async(c,fn)=>{
  c.header('Cache-Control','no-store')
@@ -132,6 +133,8 @@ export default defineApiRoutes(app=>{
   await accounts.ready()
   const admin=await root(u.id)
   check(admin||await members().where({person:u.id}).first(),'尚未开通统一账号',403)
+  // The workbench stays available when Gitea is briefly unreachable; the next sync retries the account.
+  accounts.ensure(u.id).catch(e=>console.error('Prism accounts skipped',e.name,e.code,e.message?.slice(0,150)))
   return c.json({id:u.id,name:u.name,admin,verifiedEmail:u.emailVerified?u.email:null})
  }))
  router.get(base+'/accounts',c=>guarded(c,async()=>{
@@ -140,6 +143,9 @@ export default defineApiRoutes(app=>{
   const pageSize=c.req.query('pageSize')==='6'?6:15
   const result=await users.list({kind:'person',page,pageSize,search:(c.req.query('q')||'').trim().slice(0,100)})
   const ids=result.items.map(u=>u.id)
+  // A Core account that is already there still needs its Gitea account if monitoring finds none.
+  const skipped=e=>console.error('Prism accounts skipped',e.name,e.code,e.message?.slice(0,150))
+  await Promise.all(ids.map(id=>accounts.ensure(id).catch(skipped)))
   const enrolled=new Set(await members().whereIn('person',ids).pluck('person'))
   const synced=new Set(await db('prism.git_accounts').whereIn('person',ids).pluck('person'))
   const items=await Promise.all(result.items.map(async u=>({
