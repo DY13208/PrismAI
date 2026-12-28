@@ -8026,6 +8026,7 @@ function identify(type, info, fallback) {
   return ["", "expert.", "skill.", "mcp.", "", "system."][type] + (slug || fallbackId);
 }
 var zh = (v) => String((v && typeof v === "object" ? v.zh || v.en : v) || "").trim();
+var titled = (display, fallback) => (zh(display) || String(fallback || "").trim()).slice(0, 80);
 function expertNotes(meta, base, docs, paths) {
   const notes = [], has = (p) => paths.includes(base + p.replace(/^\.\//, ""));
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(meta.name || "")) notes.push("name \u5E94\u4E3A\u5C0F\u5199\u5B57\u6BCD\u3001\u6570\u5B57\u548C\u8FDE\u5B57\u7B26");
@@ -8080,7 +8081,8 @@ function projectMeta(file, files, path, body, type, docs = [], paths = []) {
   const code = docs.filter((d) => d !== readme && !/\.md$/i.test(d.path)).map((d) => d.text).join("\n");
   const [key, server] = Object.entries(meta?.mcpServers || {})[0] || [];
   const coded = type === 3 ? code.match(/FastMCP\(\s*(?:name\s*=\s*)?["']([^"'\r\n]{1,80})["']/)?.[1] || code.match(/new\s+(?:Mcp)?Server\(\s*\{\s*["']?name["']?\s*:\s*["']([^"'\r\n]{1,80})["']/)?.[1] : "";
-  const name = (plugin && zh(meta.displayName) || text(meta?.name).replace(/^@[^/]+\//, "") || text(key) || text(coded) || own.title || guide.title || file.name.replace(/\.zip$/i, "")).slice(0, 80);
+  const identity = text(meta?.name).replace(/^@[^/]+\//, "") || text(key) || text(coded) || own.title || guide.title || file.name.replace(/\.zip$/i, "");
+  const name = titled(meta?.displayName, identity);
   const version = String(meta?.version || meta?.metadata?.version || "").trim().replace(/^v/, "");
   const described = plugin && zh(meta.displayDescription) || text(meta?.description) || own.text;
   const known = { "streamable-http": "Streamable HTTP", "streamable_http": "Streamable HTTP", stdio: "stdio", sse: "SSE", WorkBuddy: "WorkBuddy", "Claude Code": "Claude Code", Codex: "Codex" };
@@ -8093,7 +8095,7 @@ function projectMeta(file, files, path, body, type, docs = [], paths = []) {
   else runtime = known[meta?.platform] || only([["WorkBuddy", /workbuddy/i], ["Claude Code", /claude code|(^|\/)(\.claude\/|claude\.md$)/im], ["Codex", /\bcodex\b|(^|\/)\.codex\//im]], [body, readme?.text || "", ...paths].join("\n"));
   const from = [path];
   if (readme && readme.path !== path && (!described && guide.text || name === guide.title)) from.push(readme.path);
-  return { name, description: (described || guide.text).slice(0, 500), version, files, path, from, runtime, slug: text(meta?.name).replace(/^@[^/]+\//, ""), notes: plugin ? expertNotes(meta, plugin[1] || "", docs, paths) : [] };
+  return { name, description: (described || guide.text).slice(0, 500), version, files, path, from, runtime, slug: text(meta?.name).replace(/^@[^/]+\//, ""), display: !!zh(meta?.displayName), notes: plugin ? expertNotes(meta, plugin[1] || "", docs, paths) : [] };
 }
 
 // inspect.mjs
@@ -8171,12 +8173,14 @@ async function inspect(file, type = 2, onKind) {
   } catch {
     throw Error("SKILL.md \u7684 YAML \u683C\u5F0F\u6709\u8BEF\uFF0C\u8BF7\u68C0\u67E5\u7F29\u8FDB\u548C\u91CD\u590D\u5B57\u6BB5\u3002");
   }
-  const { name, description } = meta || {};
+  const { name, description, displayName } = meta || {};
   if (typeof name !== "string" || name.length > 64 || !/^[\p{Ll}\p{Lo}\p{N}]+(-[\p{Ll}\p{Lo}\p{N}]+)*$/u.test(name)) throw Error("SKILL.md \u91CC\u7684 name \u987B\u4E3A 1\u201364 \u4F4D\u4E2D\u6587\u3001\u5C0F\u5199\u5B57\u6BCD\u6216\u6570\u5B57\uFF0C\u53EF\u7528\u5355\u4E2A\u8FDE\u5B57\u7B26\u5206\u9694\uFF0C\u4E0D\u80FD\u6709\u7A7A\u683C\u6216\u5927\u5199\u5B57\u6BCD\u3002");
   if (typeof description !== "string" || !description.trim() || [...description].length > 1024) throw Error("description \u5FC5\u987B\u4E3A 1\u20131024 \u5B57\u7684\u8BF4\u660E\u3002");
   if (path !== "SKILL.md" && (path !== name + "/SKILL.md" || seen.some((f2) => !f2.startsWith(name + "/") && !f2.startsWith("__MACOSX/")))) throw Error("\u8BF7\u4F7F\u7528\u6839\u76EE\u5F55\u6216\u552F\u4E00\u7684\u540C\u540D\u6587\u4EF6\u5939 " + name + "/ \u5B58\u653E\u6280\u80FD\u3002");
+  if (displayName != null && typeof displayName !== "string" && (typeof displayName !== "object" || Array.isArray(displayName))) throw Error('displayName \u987B\u4E3A {"zh":"\u4E2D\u6587\u540D","en":"English name"}\u3002');
   const version = String(meta.metadata?.version ?? meta.version ?? "").replace(/^v/i, "");
-  return finish({ name, description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6" });
+  const notes = displayName != null && !zh(displayName) ? ["displayName \u9700\u8981 zh \u6216 en"] : [];
+  return finish({ name: titled(displayName, name), slug: name, display: !!zh(displayName), description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6", notes });
 }
 
 // discover.mjs

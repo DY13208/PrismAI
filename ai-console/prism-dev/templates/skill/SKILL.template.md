@@ -1,6 +1,9 @@
 ---
 name: my-skill
 description: 用一两句话说明这个技能做什么，以及用户说什么时应该使用它。
+displayName:
+  zh: 技能名称
+  en: Skill Name
 metadata:
   version: "1.0.0"
 ---

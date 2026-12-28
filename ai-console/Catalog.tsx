@@ -148,7 +148,7 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  <footer><button type="button" onClick={cancel}>取消</button><button className="primary" disabled={busy||invalid||!ready} type="submit">{mode==='新增'?'确认新增':'保存修改'}</button></footer>
  </form>
 }
-function CustomerPicker({people,selected,disabled,update}:{people:Entry[],selected:number[],disabled:boolean,update:(ids:number[])=>void}){
+export function CustomerPicker({people,selected,disabled,update}:{people:Entry[],selected:number[],disabled:boolean,update:(ids:number[])=>void}){
  const [query,search]=useState('')
  const [open,setOpen]=useState(false)
  const tags=React.useRef<HTMLDivElement>(null)

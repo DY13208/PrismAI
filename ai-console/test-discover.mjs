@@ -23,7 +23,7 @@ const read=(o,name='x.zip')=>pack(files(o)).then(b=>inspect(new File([b],name),1
 const plugin={name:'price-keeper',version:'1.2.0',expertType:'agent',agentName:'price-keeper',displayName:{zh:'行情价管家',en:'P'},profession:{zh:'顾问'},displayDescription:{zh:'沉淀价格台账。'},defaultInitPrompt:{zh:'一'},avatar:'avatars/expert.png',skills:['./skills/k'],tags:[1,2,3],quickPrompts:[{zh:'一'},{zh:'二'},{zh:'三'}]}
 const pkg=(extra={},more={})=>({'.codebuddy-plugin/plugin.json':JSON.stringify({...plugin,...extra}),'agents/price-keeper.md':'---\nname: price-keeper\n---\n正文','avatars/expert.png':'x','skills/k/SKILL.md':skill,'README.md':'# 别的',...more})
 let info=await read(pkg())
-assert.deepEqual([info.name,info.description,info.version,info.runtime,identify(1,info,'x'),info.notes],['行情价管家','沉淀价格台账。','1.2.0','WorkBuddy','expert.price-keeper',[]])
+assert.deepEqual([info.name,info.display,info.description,info.version,info.runtime,identify(1,info,'x'),info.notes],['行情价管家',true,'沉淀价格台账。','1.2.0','WorkBuddy','expert.price-keeper',[]])
 info=await read(pkg({agentName:'other',tags:[]}));assert.equal(info.notes.length,2,info.notes.join())
 info=await read(pkg({},{'agents/price-keeper.md':'---\nname: wrong\ntools: [Bash]\n---\nx'}));assert.equal(info.notes.length,2,info.notes.join())
 // Experts installed on this machine, when there are any.

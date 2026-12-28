@@ -13,14 +13,14 @@ import './gates.css'
 import {Account} from './Account'
 import {Customers} from './customers'
 import './packages.css'
-import {EntryPanel,Actions,empty,labels,type Entry,type Mode,type StatusAction} from './Catalog'
+import {EntryPanel,Actions,CustomerPicker,empty,labels,type Entry,type Mode,type StatusAction} from './Catalog'
 import PagedTable from './PagedTable'
 import React,{useState as state,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import {AreaChart,Area,XAxis,YAxis,CartesianGrid,Tooltip,ResponsiveContainer} from 'recharts'
-import {Layers,LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,Search,Bell,PanelLeft,ChevronRight,CalendarDays,Download,Plus,X,ArrowUpRight,ArrowDownRight,Users,CheckCheck,Workflow,Cloud,FileSpreadsheet,ShoppingBag,ChartPie,Radio,Database,ChevronDown,ShieldCheck,ArrowRight} from 'lucide-react'
+import {Layers,LayoutDashboard,Bot,Blocks,Cable,Building2,KeyRound,Activity,ChartNoAxesCombined,Search,Bell,PanelLeft,ChevronRight,CalendarDays,Download,Plus,X,ArrowUpRight,ArrowDownRight,Users,CheckCheck,Workflow,Cloud,FileSpreadsheet,ShoppingBag,ChartPie,Radio,Database,ChevronDown,ShieldCheck,ArrowRight,Rocket,PowerOff,Undo2,Trash2} from 'lucide-react'
 import './style.css'
 import './boot.css'
 import './efferd.css'
@@ -177,6 +177,69 @@ async function applyStatus(){
  }catch(e){setStorageError((e as Error).message)}
  finally{setSavingStatus(false)}
 }
+const [batchList,setBatchList]=state<Entry[]>([]),[batchCustomers,setBatchCustomers]=state<number[]>([])
+const batchStatus=(r:Entry)=>publication(r)
+const batchReady=(op:string,rows:Entry[])=>rows.filter(r=>{
+ const s=batchStatus(r)
+ if(op==='发布')return s!=='已发布'&&s!=='已停用'&&canPublish(r)
+ if(op==='撤回发布')return s==='已发布'||s==='待发布'
+ if(op==='停用')return s!=='已停用'
+ if(op==='恢复为草稿')return s==='已停用'
+ if(op==='分配客户')return batchCustomers.some(id=>!(r.customerIds||[]).includes(id))
+ return true
+})
+function openBatch(op:string,rows:Entry[]){setBatchList(rows);setBatchCustomers([]);setReason('');setStorageError('');M('批量'+op)}
+function batchBar(rows:Entry[]){
+ const n=(op:string)=>rows.filter(r=>{
+  const s=batchStatus(r)
+  if(op==='发布')return s!=='已发布'&&s!=='已停用'
+  if(op==='撤回发布')return s==='已发布'||s==='待发布'
+  if(op==='停用')return s!=='已停用'
+  if(op==='恢复为草稿')return s==='已停用'
+  return false
+ }).length
+ return <>
+  {!!n('发布')&&<button type="button" onClick={()=>openBatch('发布',rows)}><Rocket size={14}/>发布</button>}
+  {!!n('撤回发布')&&<button type="button" onClick={()=>openBatch('撤回发布',rows)}><Undo2 size={14}/>撤回发布</button>}
+  {!!n('停用')&&<button type="button" onClick={()=>openBatch('停用',rows)}><PowerOff size={14}/>停用</button>}
+  {!!n('恢复为草稿')&&<button type="button" onClick={()=>openBatch('恢复为草稿',rows)}><Undo2 size={14}/>恢复为草稿</button>}
+  <button type="button" onClick={()=>openBatch('分配客户',rows)}><Users size={14}/>分配客户</button>
+  <button type="button" className="dangerText" onClick={()=>openBatch('删除',rows)}><Trash2 size={14}/>删除</button>
+ </>
+}
+async function applyBatch(){
+ if(savingStatus||!modal.startsWith('批量'))return
+ const op=modal.slice(2),targets=batchReady(op,batchList)
+ if(!targets.length||op==='发布'&&!reason.trim()||op==='分配客户'&&!batchCustomers.length)return
+ setSavingStatus(true);setStorageError('')
+ const nextTools=[...tools],failed:string[]=[]
+ let done=0
+ for(const r of targets){
+  try{
+   if(op==='删除'||op==='分配客户'){
+    const product=op==='删除'?{...r,deleted:true}:{...r,customerIds:[...new Set([...(r.customerIds||[]),...batchCustomers])]}
+    nextTools[r.id]=live?(await persist('product',{id:r.id,row:product})).product:product
+   }else{
+    const status=op==='发布'?'已发布':op==='停用'?'已停用':'草稿'
+    const text=op+' · '+r.identifier+' v'+r.version+(reason.trim()?' · '+reason.trim():'')
+    let product={...r,status}
+    if(live)product=(await persist('dev',{id:r.id,version:r.version,note:reason.trim(),action:op==='发布'?'release':'status',status,text})).product
+    else logProduct(product,text,r,true)
+    nextTools[r.id]=product
+   }
+   done++
+  }catch(e){failed.push(r.name+'：'+(e as Error).message)}
+ }
+ const next={...catalog,tools:nextTools}
+ try{
+  if(live){if(await reload()){setLogs(dated(cloud.logs));setCatalog(cloud.catalog)}else setCatalog(next)}
+  else{localStorage.setItem(storageKey('prism-catalog'),JSON.stringify(next));setCatalog(next)}
+ }catch(e){failed.push((e as Error).message)}
+ J(0);revise(v=>v+1)
+ if(failed.length)setStorageError('已完成 '+done+' 条。'+failed.join('；'))
+ else M('')
+ setSavingStatus(false)
+}
 const bin=entryPage&&deleted.length>0?<button className="bin" onClick={()=>M('已删除')}>已删除 · {deleted.length}</button>:null
 
 const [range,setRange]=state<string[]>([])
@@ -309,7 +372,7 @@ return <div className={compact?'app small':'app'}>
  {reportRow.pack&&cloud.dev[reportTool.id]?.tests?.[reportRow.version]?.result==='通过'?<Evaluation key={reportTool.id+'-'+reportRow.version} url={window.origin+'/main/api/prism/admin/evaluation/'+reportTool.id+'/'+encodeURIComponent(reportRow.version)} version={reportRow.version}/>:<button onClick={()=>openProduct(reportTool,3,reportRow.version)}>请先完成合规检查</button>}</section>}</div>}
 {analytics&&(!live||!reportTool||reportTool.deleted)&&<><div className="cards">{['调用总次数','业务任务数','活跃客户数','调用成功率'].map((name,i)=>{let I=[Activity,Workflow,Users,CheckCheck][i],diff=last[i]?(totals[i]/last[i]-1)*100:0,color=[palette[0],palette[1],palette[3],palette[2]][i];return <section key={name}><div className="metric"><span className="tile" style={{color,background:color+'14'}}><I size={18}/></span>{name}</div><h2>{i===3?totals[i].toFixed(2)+'%':fmt(totals[i])}</h2><div className="diff">较上期 <span style={{color:diff<0?'#de665e':'#099f74'}}>{diff<0?<ArrowDownRight size={14}/>:<ArrowUpRight size={14}/>}{Math.abs(diff).toFixed(1)}%</span></div><div className="spark"><Chart mini color={color} id={'s'+i} data={daily.map(x=>({v:x.m[i]-Math.min(...daily.map(y=>y.m[i]))+0.01}))}/></div></section>})}</div>{grid}</>}
 <div key={revision}>
-{page===16&&<PagedTable {...shared} heads="系统名称 交付方式 内部仓库 所属客户 版本 状态 操作"
+{page===16&&<PagedTable {...shared} batch={rows=>batchBar(rows.map(r=>r.entry))} heads="系统名称 交付方式 内部仓库 所属客户 版本 状态 操作"
  data={products.sort((a,b)=>b.p-a.p)} identity={r=>String(r.p)} initial={{}}
  searchText={({entry:r})=>[r.identifier,r.owner,r.systemUrl,r.repo?.url,r.mirror?.url,r.installer?.file,r.pack?.file].join(' ')}
  facets={{'所属客户':({entry:r})=>r.customerIds?.length?assigned(r):['未分配'],'交付方式':({entry:r})=>r.runtime,'状态':({entry:r})=>publication(r)}}
@@ -320,7 +383,7 @@ return <div className={compact?'app small':'app'}>
    git?.commit?<a className="blue" title={gitShown(git.url)+' · '+git.commit} href={gitOpen(git.url.replace(/\.git$/,'')+'/src/commit/'+git.commit)} target="_blank" rel="noopener noreferrer">{git.commit.slice(0,10)} ↗</a>:live?'未绑定':'本地预览',
    <span className="catalogClients" title={assigned(r).join('、')}>{assigned(r).join('、')||'未分配'}</span>,'v'+r.version,badge(publication(r)),rowActions(r)]
  }}/>}
-{((page===7&&(!live||!reportTool||reportTool.deleted))||productPage&&page!==16)&&<PagedTable {...shared} heads={page!==7?'产品名称 来源 所属客户 版本 调用次数 活跃客户 成功率 状态 操作':'产品名称 类型 版本 调用次数 活跃客户 成功率 状态 操作'}
+{((page===7&&(!live||!reportTool||reportTool.deleted))||productPage&&page!==16)&&<PagedTable {...shared} batch={page!==7?rows=>batchBar(rows.map(r=>r.entry)):undefined} heads={page!==7?'产品名称 来源 所属客户 版本 调用次数 活跃客户 成功率 状态 操作':'产品名称 类型 版本 调用次数 活跃客户 成功率 状态 操作'}
  data={page===7?products:products.sort((a,b)=>b.p-a.p)} identity={r=>String(r.p)} initial={{}}
  searchText={r=>[r.entry.pack?.name,r.entry.pack?.hash,r.entry.pack?.file,r.entry.repo&&gitShown(r.entry.repo.url),r.entry.repo?.commit,r.entry.repo?.path,...(r.entry.history||[]).map(v=>[v.version,v.repo?.url,v.repo?.commit,v.pack?.hash,v.pack?.file].join(' '))].join(' ')+' '+r.entry.identifier+' '+r.entry.owner} facets={{...(page!==7?{'所属客户':({entry}:typeof products[number])=>entry.customerIds?.length?assigned(entry):['未分配'],'来源':(r:typeof products[number])=>sourceLabel(r.entry)}:{}),'状态':r=>publication(r.entry),'类型':r=>types[kind[r.p]],'成功率':r=>r.m[3]>=98?'98% 及以上':r.m[3]>=95?'95% 至 98% 以下':'低于 95%','版本':r=>'v'+r.entry.version}}
  values={({p,name,count,m})=>[name,...(page!==7?[sourceLabel(tools[p]),assigned(tools[p]).join('、')||'未分配']:[types[kind[p]]]),'v'+tools[p].version,count,m[2],+m[3].toFixed(1),publication(tools[p])]}
@@ -343,6 +406,27 @@ return <div className={compact?'app small':'app'}>
 {modal==='更多操作'&&<><button className="row" onClick={search}>全局搜索</button><button className="row" onClick={()=>(A(''),M('新增授权'))}>新增授权</button><button className="row" onClick={exportData}>{page===6||page===7?'导出筛选结果':'导出近 '+days+' 天调用记录'}</button></>}
 {modal==='AI 运营简报'&&<><p>{live?'基于已上报的调用记录汇总':'本地演示 · 由模拟数据汇总'}</p><h3>近 {days} 天共有 {totals[2]} 家活跃客户</h3><p>完成 {totals[1]} 项业务任务，调用 {totals[0]} 次。{rank[0]?.count?rank[0].name+' 使用最多。':''}</p><button className="row" onClick={()=>M('到期提醒')}>未来 7 天有 {due.length} 份授权到期 <ChevronRight/></button></>}
 {modal&&account(modal)}
+{modal.startsWith('批量')&&(()=>{
+ const op=modal.slice(2),ready=batchReady(op,batchList),blocked=batchList.length-ready.length
+ return <>
+ <p>已选 {batchList.length} 条{op!=='分配客户'&&ready.length!==batchList.length?'，其中 '+ready.length+' 条可以'+op:''}。</p>
+ {op==='发布'&&<>
+  <p>发布后，已授权客户可使用对应版本。未通过检查的产品会留在原状态。</p>
+  {!!ready.length&&<input placeholder="填写变更说明" maxLength={160} value={reason} onChange={e=>setReason(e.target.value)}/>}
+  {!ready.length&&<p>这些产品还不能发布，请先在合规检查中完成版本检查。</p>}
+ </>}
+ {op==='分配客户'&&<><CustomerPicker people={people} selected={batchCustomers} disabled={savingStatus} update={setBatchCustomers}/><p>所选客户会追加到这些产品，已有归属保持不变。</p></>}
+ {(op==='撤回发布'||op==='停用')&&<p>客户将无法继续下载或调用这些产品，已有授权关系保留。</p>}
+ {op==='恢复为草稿'&&<p>恢复后仍需手动发布，客户才能使用。</p>}
+ {op==='删除'&&<p>将从当前列表和全局搜索中移除，历史调用记录保留。可在本页的「已删除」中恢复。</p>}
+ {!!blocked&&op!=='发布'&&op!=='分配客户'&&<p>其余 {blocked} 条当前状态不适用，会保持不变。</p>}
+ <ul className="batchNames">{(op==='发布'||op==='分配客户'?batchList:ready).slice(0,8).map(r=><li key={r.id}>{r.name} · {r.identifier} · {batchStatus(r)}{op==='发布'&&!canPublish(r)?' · 未通过检查':''}</li>)}</ul>
+ {batchList.length>8&&<p>还有 {batchList.length-8} 条未列出。</p>}
+ {storageError&&<p role="alert">{storageError}</p>}
+ <footer><button disabled={savingStatus} onClick={()=>M('')}>取消</button>
+ <button className={'primary'+(op==='删除'||op==='撤回发布'||op==='停用'?' destructive':'')} disabled={savingStatus||!ready.length||op==='发布'&&!reason.trim()||op==='分配客户'&&!batchCustomers.length} onClick={applyBatch}>{savingStatus?'保存中…':'确认'+op+(ready.length?' · '+ready.length+' 条':'')}</button></footer>
+ </>
+})()}
 {modal==='更改发布状态'&&<>
  <h3>{entry.name}</h3><p>{entry.identifier} · {publication(entry)} → {publishing?'已发布':operation==='停用'?'已停用':'草稿'}</p>
  {publishing?<><p>发布 v{entry.version} 后，已授权客户可使用此版本。</p>

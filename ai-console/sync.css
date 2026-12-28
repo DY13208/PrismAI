@@ -19,7 +19,14 @@
 .syncHead a{display:inline-flex;align-items:center;gap:4px;color:#101727;font-weight:600;text-decoration:none;overflow-wrap:anywhere}
 .syncHead a:hover{text-decoration:underline}
 .syncHead .grow>span{display:block;font-size:12px;color:#758094;margin-top:3px;overflow-wrap:anywhere}
+.syncHead .grow>.syncMeta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.syncMeta i{font-style:normal;font-size:12px;line-height:20px;color:#596475;background:#f4f6f8;border-radius:6px;padding:0 7px}
 .dev .syncError{margin:12px 0 0 30px;color:#a16207}
+.syncEmpty{margin:12px 0 0 30px;padding:12px 14px;border:1px solid #e7ebf0;border-radius:10px;background:#f8f9fb}
+.syncEmpty p{margin:0;font-size:13px;line-height:1.6;color:#485366}
+.syncEmpty div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.syncEmpty span{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px;border-radius:7px;background:white;border:1px solid #e3e7ed;font-size:12px;color:#334155}
+.syncEmpty code{font:12px Consolas,monospace;color:#101727}
 .syncRepo details{margin:12px 0 0 30px}
 .syncRepo summary{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;color:#596475;list-style:none}
 .syncRepo summary::-webkit-details-marker{display:none}
@@ -64,5 +71,5 @@
 .cloneLine code{flex:1;min-width:0;overflow-wrap:anywhere;font:12.5px/1.6 Consolas,monospace;color:#101727}
 .cloneLine button{flex:none;gap:6px;border:1px solid #dce2eb;background:white;border-radius:8px;height:32px;padding:0 10px;font-size:13px}
 .repoFailed{background:#fff8e8;color:#8a5a0a;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.7;margin:0 0 12px}
-@media(max-width:800px){.sync form{grid-template-columns:1fr;gap:14px}.syncHead{flex-wrap:wrap}.syncHead .grow{flex-basis:calc(100% - 32px)}.syncRepo details,.dev .syncError{margin-left:0}.dev .sync header{align-items:flex-start;gap:10px;flex-wrap:wrap}}
+@media(max-width:800px){.sync form{grid-template-columns:1fr;gap:14px}.syncHead{flex-wrap:wrap}.syncHead .grow{flex-basis:calc(100% - 32px)}.syncRepo details,.dev .syncError,.syncEmpty{margin-left:0}.dev .sync header{align-items:flex-start;gap:10px;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.syncRepo summary svg{transition:none}}

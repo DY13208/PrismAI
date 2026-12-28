@@ -9,7 +9,7 @@ import {inspect} from './inspect.mjs'
 import {identify,availableIdentifier} from './project-meta.mjs'
 import {empty,labels,type Entry} from './Catalog'
 export type Pack={hash:string;file:string;name:string;files:number;size:number;version:string;path:string}
-export type Info={name:string;description:string;version:string;files:number;path:string;from:string[];runtime?:string;notes?:string[]}
+export type Info={name:string;slug?:string;display?:boolean;description:string;version:string;files:number;path:string;from:string[];runtime?:string;notes?:string[]}
 export function storePackage(hash:string,file?:File){
  if(live)return file?api('upload',file).then(r=>{if(r.hash!==hash)throw Error('文件指纹不一致');return file}):api('zip/'+hash)
  return new Promise<File>((resolve,reject)=>{
@@ -36,7 +36,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
  const bound=!!(original.current.pack||original.current.repo)
  /** The entry with what was read filled in. A bound product keeps its name and identifier. */
  const fill=(info:Info,fallback:string,type=r.type)=>{
-  if(r.type===2&&original.current.pack&&original.current.pack.name!==info.name)throw Error('技能名称与已绑定的 '+original.current.pack.name+' 不一致，请单独新增技能。')
+  if(r.type===2&&original.current.pack&&original.current.pack.name!==(info.slug||info.name))throw Error('技能名称与已绑定的 '+original.current.pack.name+' 不一致，请单独新增技能。')
   const base=original.current
   return {...r,type,name:bound?r.name:info.name,identifier:bound?r.identifier:availableIdentifier(identify(type,info,fallback),products),description:info.description||(bound?r.description:''),runtime:type===5?r.runtime:info.runtime||(bound?r.runtime:base.runtime),version:info.version||(bound?r.version:base.version)}
  }
@@ -70,7 +70,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
   switchType(type)
  }
  const hash=await packageHash(file)
- set({...fill(info,file.name.replace(/\.zip$/i,''),type),repo:undefined,link:'',pack:{name:info.name,path:info.path,file:file.name,size:file.size,files:info.files,hash,version:info.version}})
+ set({...fill(info,file.name.replace(/\.zip$/i,''),type),repo:undefined,link:'',pack:{name:type===2?(info.slug||info.name):info.name,path:info.path,file:file.name,size:file.size,files:info.files,hash,version:info.version}})
  found(info);update(file,false)
  }catch(e){set({...r,pack:original.current.pack});warn(e instanceof Error?e.message:'无法读取 ZIP');update(null,false,true)}
  }

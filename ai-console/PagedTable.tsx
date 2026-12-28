@@ -27,6 +27,7 @@ type Props<T>={
   size:number
   jump:(index:number)=>void
   resize:(size:number)=>void
+  batch?:(rows:T[])=>React.ReactNode
 }
 function Menu({label,children,title,styleName=''}:React.PropsWithChildren<{label:React.ReactNode,title:string,styleName?:string}>){
  return <Pop.Root><Pop.Trigger className={styleName} aria-label={title}>{label}</Pop.Trigger>
@@ -42,7 +43,7 @@ function FilterChoices({title,counts,selected,update}:{title:string,counts:Map<s
  {!!selected.length&&<button className="clear" onClick={()=>update([])}>清除筛选</button>}</>
 }
 const compare=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'})
-export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,setDays,heads,data:raw,cells,values,facets,initial,identity,searchText,download,onExport,index,size,jump,resize}:Props<T>){
+export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,setDays,heads,data:raw,cells,values,facets,initial,identity,searchText,download,onExport,index,size,jump,resize,batch}:Props<T>){
  const columns=heads.split(' ')
  const store=storageKey('prism-columns-')+id
  const [hidden,setHidden]=useState<string[]>(()=>JSON.parse(localStorage.getItem(store)||'[]'))
@@ -118,8 +119,14 @@ export default function PagedTable<T>({range,setRange,toolActions,bin,id,days,se
  </Menu>}
  <Menu title="视图" styleName="view" label={<><SlidersHorizontal size={15}/>视图</>}>
  <strong>显示列</strong>{available.map(name=><button role="menuitemcheckbox" aria-checked={!hidden.includes(name)} disabled={!hidden.includes(name)&&visible.length===2} key={name} onClick={()=>show(name)}><Check size={15} style={{opacity:hidden.includes(name)?0:1}}/>{name}</button>)}
- <button className="clear" onClick={()=>{setHidden([]);localStorage.removeItem(store)}}>恢复默认列</button><Pop.Close className="clear" disabled={!data.length} onClick={exportAll}><Download size={14}/>导出筛选结果 · {data.length} 条</Pop.Close></Menu></div>
+ <button className="clear" onClick={()=>{setHidden([]);localStorage.removeItem(store)}}>恢复默认列</button><Pop.Close className="clear" disabled={!data.length} onClick={exportAll}><Download size={14}/>导出筛选结果 · {data.length} 条</Pop.Close> </Menu></div>
  </div>
+ {!!selection.length&&batch&&<div className="batchBar" role="toolbar" aria-label="批量操作">
+  <span>已选 {selection.length} 条</span>
+  {all&&selection.length<data.length&&<button type="button" onClick={()=>setPicked(data.map(r=>r.key))}>选择全部 {data.length} 条</button>}
+  {batch(selection.map(r=>r.item))}
+  <button type="button" onClick={()=>setPicked([])}>取消选择</button>
+ </div>}
 
  <div className="scroll"><table><thead><tr><th><input type="checkbox" aria-label="选择本页" checked={all} ref={n=>{if(n)n.indeterminate=!all&&rows.some(r=>chosen.has(r.key))}} onChange={()=>toggle(rows.map(r=>r.key),all)}/></th>
  {visible.map(i=>{

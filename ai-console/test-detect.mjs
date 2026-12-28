@@ -2,17 +2,22 @@
 import {ZipWriter,TextReader,BlobWriter} from '@zip.js/zip.js'
 import assert from 'node:assert/strict'
 import {inspect} from './inspect.mjs'
+import {identify} from './project-meta.mjs'
 async function read(type,files,name='upload.zip'){
  const zip=new ZipWriter(new BlobWriter())
  for(const [path,text] of Object.entries(files))await zip.add(path,new TextReader(text))
  return inspect(new File([await zip.close()],name),type)
 }
 const has=async(label,got,want)=>{const r=await got;for(const k in want)assert.deepEqual(r[k],want[k],label+' · '+k+': '+JSON.stringify(r[k]));console.log('ok',label)}
-await has('skill',read(2,{'SKILL.md':'---\nname: order-report\ndescription: 汇总订单\nmetadata:\n  version: "1.2.0"\n---\n# 订单','scripts/a.py':'1'}),{name:'order-report',description:'汇总订单',version:'1.2.0',runtime:'Python'})
+await has('skill',read(2,{'SKILL.md':'---\nname: order-report\ndescription: 汇总订单\nmetadata:\n  version: "1.2.0"\n---\n# 订单','scripts/a.py':'1'}),{name:'order-report',slug:'order-report',display:false,description:'汇总订单',version:'1.2.0',runtime:'Python'})
+const named=await read(2,{'order-report/SKILL.md':'---\nname: order-report\ndescription: 汇总订单\ndisplayName:\n  zh: 订单汇总\n  en: Order Report\nmetadata:\n  version: "1.2.1"\n---\n# 订单'})
+await has('skill display name',named,{name:'订单汇总',slug:'order-report',display:true,version:'1.2.1'})
+assert.equal(identify(2,named,'order-report'),'skill.order-report')
 await has('expert, plain markdown',read(1,{'AGENT.md':'# 供应链专家\n\n你是一名**供应链**顾问，负责库存与补货分析。\n\n- 步骤一'}),{name:'供应链专家',description:'你是一名供应链顾问，负责库存与补货分析。',runtime:undefined})
 await has('expert, frontmatter and platform',read(1,{'AGENT.md':'---\nname: sales\ndescription: 销售复盘\nversion: 2.1.0\n---\n在 Claude Code 中使用','README.md':'# 别的标题\n\n别的说明'}),{name:'sales',description:'销售复盘',version:'2.1.0',runtime:'Claude Code',from:['AGENT.md']})
 await has('expert, config without wording',read(1,{'expert.json':'{"name":"财务专家"}','README.md':'# 财务\n\n[![ci](a)](b)\n\n核对账单并生成月报。'}),{name:'财务专家',description:'核对账单并生成月报。',from:['expert.json','README.md']})
-await has('mcp, package.json and SDK transport',read(3,{'package.json':'{"name":"@acme/orders-mcp","version":"1.4.0"}','README.md':'# Orders\n\n查询订单与物流状态。','src/index.ts':'const t=new StdioServerTransport()'}),{name:'orders-mcp',version:'1.4.0',description:'查询订单与物流状态。',runtime:'stdio'})
+await has('mcp, package.json and SDK transport',read(3,{'package.json':'{"name":"@acme/orders-mcp","version":"1.4.0"}','README.md':'# Orders\n\n查询订单与物流状态。','src/index.ts':'const t=new StdioServerTransport()'}),{name:'orders-mcp',slug:'orders-mcp',display:false,version:'1.4.0',description:'查询订单与物流状态。',runtime:'stdio'})
+await has('mcp display name',read(3,{'server.json':'{"name":"jbz-mcp","displayName":{"zh":"聚宝赞运营 MCP","en":"Jubaozan Ops MCP"},"version":"0.1.2","description":"聚宝赞开放平台 API 的 MCP Server"}','package.json':'{"name":"jbz-mcp","version":"0.1.0"}'}),{name:'聚宝赞运营 MCP',slug:'jbz-mcp',display:true,version:'0.1.2',description:'聚宝赞开放平台 API 的 MCP Server'})
 await has('mcp, python source only',read(3,{'server.py':'mcp = FastMCP("库存查询")\nmcp.run(transport="streamable-http")'}),{name:'库存查询',runtime:'Streamable HTTP'})
 await has('mcp, client config',read(3,{'mcp.json':'{"mcpServers":{"weather":{"type":"sse","url":"http://x/sse"}}}'}),{name:'weather',runtime:'SSE'})
 await has('mcp, two transports stay open',read(3,{'server.py':'# demo','README.md':'# 双模式\n\n同时支持 stdio 与 SSE 接入。'}),{name:'双模式',runtime:undefined})

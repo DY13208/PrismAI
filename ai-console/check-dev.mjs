@@ -43,7 +43,7 @@ for(const p of found){
    const changed=git('diff','--name-only','@{u}','--',spec).length||git('ls-files','-o','--exclude-standard','--',spec).length
    const old=await read(before).catch(()=>null)
    if(changed&&old){
-    if(p.type===2&&old.name!==info.name)problems.push('技能名称由 '+old.name+' 改成了 '+info.name+'，平台会拒绝。请放到新的文件夹作为新技能')
+    if(p.type===2&&(old.slug||old.name)!==(info.slug||info.name))problems.push('技能名称由 '+(old.slug||old.name)+' 改成了 '+(info.slug||info.name)+'，平台会拒绝。请放到新的文件夹作为新技能')
     if(old.version&&(!info.version||compareVersions(info.version,old.version)<=0))problems.push('内容有变化，但版本号没有升高（已推送 '+old.version+'，当前 '+(info.version||'无')+'）')
    }
   }

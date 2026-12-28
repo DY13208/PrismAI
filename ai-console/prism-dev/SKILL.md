@@ -2,7 +2,7 @@
 name: prism-dev
 description: 按棱镜 AI 平台的规范开发、检查和提交技能、AI 专家（WorkBuddy 专家包）和 MCP 服务。用户要新建或修改技能、专家、MCP，整理棱镜开发仓库，升级版本号，或推送前检查平台能否识别时使用。
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # 棱镜开发规范
@@ -43,7 +43,15 @@ mcp/<英文名>/                                    一个文件夹一个 MCP �
 
 ## 名称不要随意改
 
-文件夹路径和 `name` 用来对应平台里的产品。已经同步过的产品改文件夹名，会被当成新产品；技能改 `name` 会被拒绝。需要改显示名称时，请管理员在平台上改。
+文件夹路径和 `name` 用来对应平台里的产品。已经同步过的产品改文件夹名，会被当成新产品；技能改 `name` 会被拒绝。
+
+平台列表和详情优先显示 `displayName.zh`，没有这个字段时才显示 `name`。`name`、文件夹名、专家的 `plugin` 和 `agentName`、MCP 的包名都保持英文，不要改成中文。
+
+- 技能写在 `SKILL.md` 开头：`displayName: { zh: "中文名", en: "English Name" }`
+- 专家写在 `.codebuddy-plugin/plugin.json` 的 `displayName`
+- MCP 写在 `server.json` 的 `displayName`。平台按 `server.json`、`mcp.json`、`package.json`、`pyproject.toml` 的顺序读取
+
+旧产品可以暂时不写 `displayName`。只改显示名也算内容更新，必须升高版本号。
 
 ## 不能放进产品的内容
 

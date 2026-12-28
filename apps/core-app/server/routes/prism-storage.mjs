@@ -95,7 +95,7 @@ export async function locate(r,lenient=false){
  return {base,name:repo.split('/')[1],managed,ref,commit:head.sha,author:String(head.author?.login||head.commit?.author?.name||'').slice(0,80)}
 }
 export const archive=at=>git(at.base+'/archive/'+at.commit+'.zip',null,false,true)
-export const packed=(v,hash,size,info)=>({hash,file:v.identifier+'-'+v.version+'.zip',size,name:info.name,files:info.files,path:info.path,version:info.version||''})
+export const packed=(v,hash,size,info)=>({hash,file:v.identifier+'-'+v.version+'.zip',size,name:v.type===2?(info.slug||info.name):info.name,files:info.files,path:info.path,version:info.version||''})
 /**
  * Reads a repository without saving anything: what the product form needs to fill itself in. A skill may sit in a
  * subdirectory; the only one is used, and several come back as `choices` for the user to pick from.
@@ -131,7 +131,7 @@ export async function source(v){
  }
  check(v.pack?.hash,'请上传 ZIP 或绑定代码仓库')
  const info=await scan(v,v.type)
- Object.assign(v.pack,{name:info.name,files:info.files,path:info.path,version:info.version||''})
+ Object.assign(v.pack,{name:v.type===2?(info.slug||info.name):info.name,files:info.files,path:info.path,version:info.version||''})
  if(!r){
  const bytes=await get(v.pack.hash)
  v.pack.size=bytes.length

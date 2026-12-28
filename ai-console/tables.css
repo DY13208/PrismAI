@@ -35,6 +35,14 @@
 .paged .pager{border:0;padding:20px 8px 8px}
 .paged center button{display:inline-flex;color:#335775;padding:10px}
 .selected{font-size:13px;color:#526077}
+.batchBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-4px 0 14px;padding:10px 12px;border:1px solid #dfe6ef;border-radius:9px;background:#f7f9fc}
+.batchBar span{font-size:13px;color:#334155}
+.batchBar button{height:32px;border:1px solid #dce3ed;border-radius:8px;padding:0 11px;font-size:13px;color:#121b2e;background:white;gap:6px}
+.batchBar button:hover{background:#f1f5f9;color:#0d172a}
+.batchBar button.dangerText{color:#b42318}
+.batchBar button.dangerText:hover{background:#fff1f0;color:#912018}
+.batchNames{margin:8px 0 0;padding:0;list-style:none;max-height:168px;overflow:auto}
+.batchNames li{padding:6px 0;border-top:1px solid #eef1f5;font-size:13px;color:#334155}
 .app .table-heading{margin:16px 0 24px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .table-heading h1{font-size:22px;font-weight:650;letter-spacing:0}
 .table-heading p{margin:5px 0 0;color:#65758c;font-size:13px}

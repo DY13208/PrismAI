@@ -64,14 +64,16 @@ mcp/      每个文件夹一个 MCP`}</pre></form>}
  {repos?.map(r=>{
  const {items}=r.data,count=(s:string[])=>items.filter(i=>s.includes(i.state)).length
  const todo=count(attention),news=count(['added','updated'])
+ const vacant=!items.length&&(!r.data.error||r.data.error.startsWith('还没有技能'))
  return <div className="syncRepo" key={r.id}>
  <div className="syncHead"><FolderGit2 size={18}/><div className="grow"><a href={gitOpen(r.url)} target="_blank" rel="noopener noreferrer">{new URL(r.url).pathname.slice(1)}<ArrowUpRight size={13}/></a>
- <span>{[r.data.ref||r.ref||'默认分支',r.commit?.slice(0,8),r.data.author,ago(r.checked)].filter(Boolean).join(' · ')}</span></div>
+ <span className="syncMeta">{[r.data.ref||r.ref||'默认分支',r.commit?.slice(0,8),r.data.author,ago(r.checked)].filter(Boolean).map(text=><i key={text}>{text}</i>)}</span></div>
  {r.data.managed&&<button onClick={()=>manage(r)}><Users size={14}/>成员</button>}
  <CopyText text={'git clone '+gitShown(r.url)+'.git'} label="复制克隆命令">克隆命令</CopyText>
  <button disabled={busy!==null} onClick={()=>act(r.id,{op:'sync',id:r.id})}><RefreshCw size={14} className={busy===r.id?'spin':''}/>{busy===r.id?'同步中':'立即同步'}</button>
  <button aria-label="移除仓库" title="移除仓库" disabled={busy!==null} onClick={()=>drop(r)}><Trash2 size={14}/></button></div>
- {r.data.error&&<p className="syncError">{r.data.error}</p>}
+ {r.data.error&&!vacant&&<p className="syncError">{r.data.error}</p>}
+ {vacant&&<div className="syncEmpty"><p>还没有可同步的内容。把文件夹放进下面三个目录并推送后，会自动出现在这里。</p><div><span><code>skills/</code>技能</span><span><code>experts/</code>专家</span><span><code>mcp/</code>MCP</span></div></div>}
  {!!items.length&&<details open={todo+news>0||items.length<=5}><summary><ChevronDown size={14}/>{items.length} 项内容{news>0&&<b className="good">{news} 项更新</b>}{todo>0&&<b className="warn">{todo} 项需要处理</b>}</summary>
  <ul>{[...items].sort((a,b)=>Number(attention.includes(b.state))-Number(attention.includes(a.state))).map(i=>{
  const p=i.product===undefined?undefined:tools[i.product],[label,tone]=states[i.state]||[i.state,'plain']

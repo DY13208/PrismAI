@@ -43,7 +43,9 @@ export function availableIdentifier(base,entries){
  for(let n=2;taken.has(id.toLowerCase());n++)id=base+'-'+n
  return id
 }
-const zh=v=>String((v&&typeof v==='object'?v.zh||v.en:v)||'').trim()
+export const zh=v=>String((v&&typeof v==='object'?v.zh||v.en:v)||'').trim()
+/** List and detail title: displayName.zh, then displayName.en, then the identity name. */
+export const titled=(display,fallback)=>(zh(display)||String(fallback||'').trim()).slice(0,80)
 /** What WorkBuddy would reject or show wrongly. The package can still be stored, so these are reminders. */
 function expertNotes(meta,base,docs,paths){
  const notes=[],has=p=>paths.includes(base+p.replace(/^\.\//,''))
@@ -91,7 +93,8 @@ export function projectMeta(file,files,path,body,type,docs=[],paths=[]){
  const code=docs.filter(d=>d!==readme&&!/\.md$/i.test(d.path)).map(d=>d.text).join('\n')
  const [key,server]=Object.entries(meta?.mcpServers||{})[0]||[]
  const coded=type===3?code.match(/FastMCP\(\s*(?:name\s*=\s*)?["']([^"'\r\n]{1,80})["']/)?.[1]||code.match(/new\s+(?:Mcp)?Server\(\s*\{\s*["']?name["']?\s*:\s*["']([^"'\r\n]{1,80})["']/)?.[1]:''
- const name=(plugin&&zh(meta.displayName)||text(meta?.name).replace(/^@[^/]+\//,'')||text(key)||text(coded)||own.title||guide.title||file.name.replace(/\.zip$/i,'')).slice(0,80)
+ const identity=text(meta?.name).replace(/^@[^/]+\//,'')||text(key)||text(coded)||own.title||guide.title||file.name.replace(/\.zip$/i,'')
+ const name=titled(meta?.displayName,identity)
  const version=String(meta?.version||meta?.metadata?.version||'').trim().replace(/^v/,'')
  const described=plugin&&zh(meta.displayDescription)||text(meta?.description)||own.text
  const known={'streamable-http':'Streamable HTTP','streamable_http':'Streamable HTTP',stdio:'stdio',sse:'SSE',WorkBuddy:'WorkBuddy','Claude Code':'Claude Code',Codex:'Codex'}
@@ -106,5 +109,5 @@ export function projectMeta(file,files,path,body,type,docs=[],paths=[]){
  else runtime=known[meta?.platform]||only([['WorkBuddy',/workbuddy/i],['Claude Code',/claude code|(^|\/)(\.claude\/|claude\.md$)/im],['Codex',/\bcodex\b|(^|\/)\.codex\//im]],[body,readme?.text||'',...paths].join('\n'))
  const from=[path]
  if(readme&&readme.path!==path&&(!described&&guide.text||name===guide.title))from.push(readme.path)
- return {name,description:(described||guide.text).slice(0,500),version,files,path,from,runtime,slug:text(meta?.name).replace(/^@[^/]+\//,''),notes:plugin?expertNotes(meta,plugin[1]||'',docs,paths):[]}
+ return {name,description:(described||guide.text).slice(0,500),version,files,path,from,runtime,slug:text(meta?.name).replace(/^@[^/]+\//,''),display:!!zh(meta?.displayName),notes:plugin?expertNotes(meta,plugin[1]||'',docs,paths):[]}
 }

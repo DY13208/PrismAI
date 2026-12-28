@@ -36,7 +36,8 @@ export function createSync(db,{versions,fresh,report}){
     if(old?.data.deleted)return stop('skipped','产品「'+old.data.name+'」已在平台删除，恢复后再同步')
     if(old&&!own)return stop('conflict','标识 '+identifier+' 已被「'+old.data.name+'」使用。如果是同一个产品，请编辑它并把来源改为这个仓库')
     if(own&&own.data.type!==found.type)return stop('conflict','类型与平台中的「'+old.data.name+'」不一致')
-    if(own&&found.type===2&&own.data.pack.name!==info.name)return stop('conflict','技能名称由 '+own.data.pack.name+' 改成了 '+info.name+'，请放到新的文件夹作为新技能')
+    const skillId=info.slug||info.name
+    if(own&&found.type===2&&own.data.pack.name!==skillId)return stop('conflict','技能名称由 '+own.data.pack.name+' 改成了 '+skillId+'，请放到新的文件夹作为新技能')
     const r=own?.data,d=own?.dev||fresh()
     item.version=info.version||r?.version||'1.0.0'
     if(r){
@@ -47,8 +48,8 @@ export function createSync(db,{versions,fresh,report}){
      if(order===0)return stop('changed','内容有变化，版本号仍是 '+r.version+'，请升高后再推送')
     }
     const id=r?r.id:rows.length
-    const x={type:found.type,id,name:info.name,identifier,owner:at.author,contact:'',email:'',status:'草稿',deleted:false,...r,
-     version:item.version,description:info.description||r?.description||'',runtime:info.runtime||r?.runtime||defaults[found.type],
+    const x={type:found.type,id,identifier,owner:at.author,contact:'',email:'',status:'草稿',deleted:false,...r,
+     name:info.display||!r?info.name:r.name,version:item.version,description:info.description||r?.description||'',runtime:info.runtime||r?.runtime||defaults[found.type],
      history:r?versions({...r}).map(v=>({...v,history:undefined})):[],
      repo:{url:repo.url,ref:at.ref,commit:at.commit,path:found.path},saved:Date.now()}
     if(r&&r.status!=='已停用')x.status='草稿'

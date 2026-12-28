@@ -1,5 +1,5 @@
 import {review} from './review.mjs'
-import {priority,projectMeta,supporting} from './project-meta.mjs'
+import {priority,projectMeta,supporting,titled,zh} from './project-meta.mjs'
 import {ZipReader,BlobReader} from '@zip.js/zip.js'
 import {parse} from 'yaml'
 
@@ -69,10 +69,12 @@ export async function inspect(file,type=2,onKind){
  if(!match||!match[2].trim())throw Error('SKILL.md 需要以 --- 包围的 YAML 信息和非空正文。')
  let meta
  try{meta=parse(match[1],{maxAliasCount:0})}catch{throw Error('SKILL.md 的 YAML 格式有误，请检查缩进和重复字段。')}
- const {name,description}=meta||{}
+ const {name,description,displayName}=meta||{}
  if(typeof name!=='string'||name.length>64||!/^[\p{Ll}\p{Lo}\p{N}]+(-[\p{Ll}\p{Lo}\p{N}]+)*$/u.test(name))throw Error('SKILL.md 里的 name 须为 1–64 位中文、小写字母或数字，可用单个连字符分隔，不能有空格或大写字母。')
  if(typeof description!=='string'||!description.trim()||[...description].length>1024)throw Error('description 必须为 1–1024 字的说明。')
  if(path!=='SKILL.md'&&(path!==name+'/SKILL.md'||seen.some(f=>!f.startsWith(name+'/')&&!f.startsWith('__MACOSX/'))))throw Error('请使用根目录或唯一的同名文件夹 '+name+'/ 存放技能。')
+ if(displayName!=null&&typeof displayName!=='string'&&(typeof displayName!=='object'||Array.isArray(displayName)))throw Error('displayName 须为 {"zh":"中文名","en":"English name"}。')
  const version=String(meta.metadata?.version??meta.version??'').replace(/^v/i,'')
- return finish({name,description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他'})
+ const notes=displayName!=null&&!zh(displayName)?['displayName 需要 zh 或 en']:[]
+ return finish({name:titled(displayName,name),slug:name,display:!!zh(displayName),description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他',notes})
 }

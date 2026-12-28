@@ -1,0 +1,6 @@
+{
+  "name": "my-mcp",
+  "displayName": { "zh": "服务名称", "en": "Service Name" },
+  "version": "1.0.0",
+  "description": "用一句话说明这个 MCP 服务提供什么能力。"
+}

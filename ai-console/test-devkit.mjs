@@ -30,6 +30,13 @@ try{
  r=check();assert.equal(r.code,1);assert.match(r.out,/版本号没有升高（已推送 1\.0\.0，当前 1\.0\.0）/)
  fs.writeFileSync(skill,(text+'\n更多内容\n').replace('"1.0.0"','"1.1.0"'))
  r=check();assert.equal(r.code,0,r.out)
+ git('add','.');git('commit','-qm','b');git('push','-q')
+ fs.writeFileSync(skill,fs.readFileSync(skill,'utf8').replace('zh: 技能名称','zh: 订单技能'))
+ r=check();assert.equal(r.code,1);assert.match(r.out,/版本号没有升高/)
+ fs.writeFileSync(skill,fs.readFileSync(skill,'utf8').replace('"1.1.0"','"1.1.1"'))
+ r=check();assert.equal(r.code,0,r.out);assert.match(r.out,/订单技能/);assert.match(r.out,/skill\.my-skill/)
+ fs.writeFileSync(skill,fs.readFileSync(skill,'utf8').replace('name: my-skill','name: other-skill').replace('"1.1.1"','"1.1.2"'))
+ r=check();assert.equal(r.code,1);assert.match(r.out,/技能名称由 my-skill 改成了 other-skill/)
  fs.writeFileSync(path.join(repo,'mcp/my-mcp/.env'),'A=1')
  r=check();assert.equal(r.code,1);assert.match(r.out,/敏感文件/)
  if(process.argv.includes('--mcp')){

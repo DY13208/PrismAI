@@ -59,7 +59,7 @@ try{
  await p.waitForTimeout(250);await p.screenshot({path:'repo-create.png'})
  await d.getByRole('button',{name:'创建仓库'}).click();await d.locator('.cloneLine code').filter({hasText:'git clone http://192.168.0.9:13002/prism/order-tools.git'}).waitFor();assert(!await d.getByText('只能在本机').count());assert.match(await d.locator('.repoPrompt pre').innerText(),/AGENTS\.md/);assert.match(await d.locator('.repoPrompt pre').innerText(),/仓库说明：订单工具/);await d.getByRole('button',{name:'复制开发提示词'}).waitFor()
  await p.waitForTimeout(200);await p.screenshot({path:'repo-created.png'});await d.getByRole('button',{name:'完成'}).click()
- await s.getByText('会自动出现在这里').waitFor()
+ await s.getByText('会自动出现在这里').waitFor();assert.equal(await s.locator('.syncError').count(),0);assert.equal(await s.locator('.syncEmpty code').count(),3)
  await s.getByRole('button',{name:'成员'}).click();await d.getByLabel('王小明 的权限').waitFor();assert.match(await d.getByLabel('王小明 的权限').innerText(),/可推送/);assert.match(await d.getByLabel('old-dev 的权限').innerText(),/只读/)
  await pick('李华 的权限','只读');await d.getByLabel('李华 的权限').filter({hasText:'只读'}).waitFor();await p.waitForTimeout(250);await p.screenshot({path:'repo-members.png'})
  await pick('王小明 的权限','未加入');await p.waitForTimeout(150);assert.deepEqual(team,{'gitea:old-dev':'read',u2:'read'})
