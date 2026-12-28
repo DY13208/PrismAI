@@ -151,6 +151,14 @@
 
 **客户如何配置：** 在「授权管理」创建 key 后，页面会显示各个工具的配置。WorkBuddy 等工具可以同时安装「棱镜入口技能」，下载地址为 `SHARE_URL` 加 `/mcp/skill.zip`，它告诉 AI 什么时候去棱镜查找能力，本身不含 key。
 
+## 管理 MCP
+
+管理员可以在「系统设置」创建管理凭证 `pa_…`，把 AI 工具连到 `/main/api/prism/admin-mcp`。这个地址只在工作台和 Core 上提供，客户分享端口访问不到。客户的 `pk_…` 不能使用管理 MCP。
+
+管理 MCP 覆盖控制台里的产品、客户、授权、调用记录、仓库、组合包、分享、账号、MCP 在线服务、证书状态和评测报告。删除、停用、暂停、更换提取码、关闭在线服务和移除证书时，第一次调用只返回确认码，确认后用相同参数再调一次。授权密钥和提取码只在创建或更换时返回一次。证书和私钥仍在系统设置里上传，管理 MCP 不接收私钥。
+
+凭证只保存摘要，完整值仅在创建时显示一次。最多保留 10 个，可随时撤销。账号停用或不再是系统管理员后，凭证立即失效。
+
 ## 客户端接口
 
 地址前缀为 `http://127.0.0.1:13001/main/api/prism/`，均为 POST，请求头带 `Authorization: Bearer pk_…`。`product` 填产品标识的完整值，例如 `skill.my-skill`，在产品详情的「基本信息」中查看。
@@ -167,7 +175,7 @@
 
 1. 修改 `ai-console` 的 React 源码，执行 `node build.mjs --core`。它会生成独立的 `preview.html`、Core 使用的 `client/pages/prism/console.txt`，以及 `server/routes` 下的 `prism-zip.mjs`、`prism-devkit.mjs` 和 `prism-share-page.mjs`，请勿手动修改生成文件。
 2. 用 `scripts/build-core.sh` 在 Linux 容器内构建，再用 `apps/core-app/Dockerfile` 制作镜像，更新 `compose.yml` 中的标签后重建 `core`。
-3. `scripts/prism-smoke.mjs` 在临时模式和临时组织中测试接口，`scripts/prism-mcp-smoke.mjs` 用官方客户端测试棱镜 MCP。运行命令写在文件开头，不影响正式数据。`node scripts/prism-account-smoke.mjs` 在运行中的平台测试统一账号，会创建一个用户和一个仓库，完成后删除。
+3. `scripts/prism-smoke.mjs` 在临时模式和临时组织中测试接口，`scripts/prism-mcp-smoke.mjs` 用官方客户端测试棱镜 MCP，`scripts/prism-admin-mcp-smoke.mjs` 测试管理 MCP。运行命令写在文件开头，不影响正式数据。`node scripts/prism-account-smoke.mjs` 在运行中的平台测试统一账号，会创建一个用户和一个仓库，完成后删除。
 4. `scripts/prism-share-smoke.mjs` 测试分享和组合包的接口，运行命令写在文件开头。`ai-console/test-shares.mjs` 用浏览器测试对应的页面。两者都使用临时模式，不影响正式数据。
 5. `ai-console/check-core.mjs` 检查登录、全屏和返回，加 `--portal` 则经工作台进入。只读。
 6. `ai-console/test-live.mjs` 和 `test-live-repo.mjs` 在真实页面走完整流程，仅在模块没有数据时运行，之后用 `scripts/prism-accept-clean.mjs` 清理。已有正式数据后不要使用。

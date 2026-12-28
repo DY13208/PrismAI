@@ -62,13 +62,19 @@
 .sharePills span{display:block;border:1px solid #dce2eb;border-radius:8px;padding:7px 14px;color:#141c2e}
 .sharePills :checked+span{background:#101727;border-color:#101727;color:white}
 .shareMore summary{cursor:pointer;font-size:13px;color:#475569;margin-bottom:12px}
-.sharePicker{list-style:none;margin:0 0 12px;padding:0 12px;border:1px solid #e3e7ee;border-radius:10px;max-height:280px;overflow:auto}
-.sharePicker li{display:flex;align-items:center;gap:10px;min-height:48px;border-top:1px solid #eef1f5}
-.sharePicker li:first-child{border:0}
-.sharePicker li label{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer;color:#667085}
+.sharePicker{list-style:none;margin:0 0 12px;padding:0;border:1px solid #e3e7ee;border-radius:10px;max-height:320px;overflow:auto}
+.sharePicker>li{border-top:1px solid #eef1f5}
+.sharePicker>li:first-child{border:0}
+.shareGroup>b,.shareGroup>span{font-size:12px;font-weight:500;color:#667085}
+.shareGroup{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 12px 0;background:#f8f9fb}
+.shareGroup ul{list-style:none;grid-column:1/-1;margin:0;padding:0}
+.shareGroup li{display:grid;grid-template-columns:minmax(0,1fr) 136px;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-top:1px solid #eef1f5}
+.shareGroup li label{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;color:#667085}
 .shareDialog .sharePicker input{width:16px;height:16px;margin:0;box-shadow:none;accent-color:#101727;flex:none}
-.shareDialog .sharePicker b{color:#141c2e;font-weight:500;overflow-wrap:anywhere}
-.shareDialog .sharePicker select{width:auto;max-width:150px;height:32px;margin:0;font-size:13px}
+.shareDialog .shareGroup li b{flex:1;min-width:0;color:#141c2e;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shareDialog .sharePicker label span{flex:none;margin-left:auto;font-size:12px;color:#667085}
+.shareDialog .sharePicker select{width:136px;max-width:136px;height:32px;margin:0;font-size:13px}
+.shareDialog .sharePicker select:disabled{opacity:1;color:#667085;background:#f8f9fb}
 .shareGiven{display:flex;align-items:center;gap:12px;background:#f5f6f9;border-radius:10px;padding:10px 10px 10px 14px;margin-bottom:12px}
 .shareGiven span{color:#5b6678;font-size:13px;white-space:nowrap}
 .shareGiven code{flex:1;min-width:0;overflow-wrap:anywhere;font:13px/1.6 Consolas,monospace;color:#101727}
@@ -88,5 +94,5 @@
 .shareOpen{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px solid #dfe4ec;border-radius:8px;color:#141c2e;text-decoration:none;font-size:13px}
 .shareOpen:hover{background:#f3f5f8}
 .shareOpen.dark{background:#101727;border-color:#101727;color:white}
-@media(max-width:560px){.shareChoices{grid-template-columns:1fr}.shareBundles{grid-template-columns:1fr}.shareTop label{width:100%}}
+@media(max-width:560px){.shareChoices{grid-template-columns:1fr}.shareBundles{grid-template-columns:1fr}.shareTop label{width:100%}.shareGroup li{grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 12px}.shareDialog .shareGroup li b{white-space:normal;overflow:visible;text-overflow:unset}.shareDialog .sharePicker select{width:calc(100% - 26px);max-width:none;margin-left:26px}}
 .shareChoice:has(:disabled){opacity:.55;cursor:default}

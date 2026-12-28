@@ -9,11 +9,11 @@ const useInfo=()=>{
  useEffect(()=>{api('services').then(set).catch(e=>warn(e.message))},[])
  return {info,set,error}
 }
-const json=(address:string,key:string)=>JSON.stringify({mcpServers:{prism:{type:'http',url:address,headers:{Authorization:'Bearer '+key}}}},null,2)
-const clients:[string,string,(address:string,key:string)=>string][]=[
+const json=(address:string,key:string,name='prism')=>JSON.stringify({mcpServers:{[name]:{type:'http',url:address,headers:{Authorization:'Bearer '+key}}}},null,2)
+const clients:[string,string,(address:string,key:string,name?:string)=>string][]=[
  ['WorkBuddy','在 MCP 设置中添加下面的配置，保存后启用。',json],
- ['Claude Code','在终端运行一次，然后重新打开 Claude Code。',(a,k)=>`claude mcp add --transport http --scope user prism ${a} --header "Authorization: Bearer ${k}"`],
- ['Codex','加到 ~/.codex/config.toml 的末尾，然后重新打开 Codex。',(a,k)=>`[mcp_servers.prism]\nurl = "${a}"\nhttp_headers = { Authorization = "Bearer ${k}" }`],
+ ['Claude Code','在终端运行一次，然后重新打开 Claude Code。',(a,k,name='prism')=>`claude mcp add --transport http --scope user ${name} ${a} --header "Authorization: Bearer ${k}"`],
+ ['Codex','加到 ~/.codex/config.toml 的末尾，然后重新打开 Codex。',(a,k,name='prism')=>`[mcp_servers.${name}]\nurl = "${a}"\nhttp_headers = { Authorization = "Bearer ${k}" }`],
  ['其他','支持 Streamable HTTP 和自定义请求头的 AI 工具都可以使用。',json],
 ]
 const local=(a:string)=>/\/\/(127\.0\.0\.1|localhost)[:/]/.test(a)
@@ -30,6 +30,30 @@ export function Connect({secret}:{secret:string}){
  <small>{secret?'配置里已经填好密钥，只发给这位客户。':'把「pk_客户的密钥」换成创建授权时复制的密钥。'}{local(info.address)&&'当前地址只能在这台电脑使用，给其他电脑用请先设置 SHARE_URL。'}</small>
  <small>WorkBuddy 等工具没有主动使用棱镜时，可以再安装<a href={info.skill} download>棱镜入口技能</a>。</small>
  </div>
+}
+type AdminInfo={address:string;tokens:{id:string;created:number;used:number|null}[];secret?:string}
+/** Admin MCP for operating the console from an AI client. Customer keys cannot use this address. */
+export function AdminConnect(){
+ const [info,set]=useState<AdminInfo|null>(null),[error,warn]=useState(''),[busy,wait]=useState(false),[at,pick]=useState(0),[secret,show]=useState('')
+ useEffect(()=>{api('mcp-tokens').then(set).catch(e=>warn(e.message))},[])
+ async function send(body:any){
+  wait(true);warn('')
+  try{const next=await api('mcp-tokens',body);set(next);show(next.secret||'')}
+  catch(e){warn((e as Error).message)}finally{wait(false)}
+ }
+ if(error&&!info)return <section className="connect" aria-label="管理 MCP"><p role="alert" className="dangerText">{error}</p></section>
+ if(!info)return <section className="connect" aria-label="管理 MCP"><p>正在读取管理 MCP…</p></section>
+ const key=secret||'pa_管理凭证',[name,hint,make]=clients[at],code=make(info.address,key,'prism-admin')
+ return <section className="connect" aria-label="管理 MCP">
+ <div className="connectHead"><b>管理 MCP</b><div role="group" aria-label="选择 AI 工具">{clients.map(([n],i)=><button type="button" key={n} aria-pressed={i===at} onClick={()=>pick(i)}>{n}</button>)}</div></div>
+ <p>给管理员自己的 AI 工具使用，可以查看和操作棱镜的产品、客户、授权、仓库、组合包和分享。客户的授权 key 不能连接这个地址。</p>
+ <p>{hint}</p>
+ <div className="connectCode"><pre>{code}</pre><CopyText text={code} label={'复制管理 '+name+' 配置'}/></div>
+ {secret?<small>凭证只显示这一次。配置里已经填好，请立即复制保存。</small>:<small>先创建凭证，再把「pa_管理凭证」换成完整值。</small>}
+ {error&&<p role="alert" className="dangerText">{error}</p>}
+ <div className="devButtons"><button className="primary" disabled={busy} onClick={()=>send({})}>{busy?'正在创建…':'创建凭证'}</button></div>
+ {!!info.tokens.length&&<ul className="adminTokens">{info.tokens.map(t=><li key={t.id}><code>{t.id}</code><span>{new Date(t.created).toLocaleString('zh-CN',{hour12:false})}</span><button type="button" disabled={busy} onClick={()=>send({op:'revoke',id:t.id})}>撤销</button></li>)}</ul>}
+ </section>
 }
 type Header={name:string;value:string|null}
 /** Where an MCP product runs. Customers never see this address; the platform checks their key and passes calls on. */

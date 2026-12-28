@@ -7,7 +7,7 @@ import {GitBranch,Package,ShieldCheck,CloudOff,Box,Building2,Link2,Unlink,ArrowL
 import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
 import Sync from './Sync'
-import {Connect,Service} from './Access'
+import {Connect,Service,AdminConnect} from './Access'
 import PagedTable from './PagedTable'
 import {type Entry,labels} from './Catalog'
 import {sourceLabel,Version,type Snapshot} from './Source'
@@ -264,7 +264,7 @@ function Services(){
  React.useEffect(refresh,[])
  return <div className="dev"><section className="health"><header><b>服务状态</b><button onClick={refresh}>重新检测</button></header>{error&&<p className="certError">{error}</p>}<div className="healthGrid">
  {['PostgreSQL','Gitea','MinIO'].map((k,i)=><div key={k}><span>{k}{mark(health[k]===undefined?'检测中':health[k]?'正常':'未连接')}</span><small>{['Core 数据库 · prism','本机私有仓库 · prism-bot','私有桶 · prism-packages'][i]}</small></div>)}
- </div></section><Certs/><Connect secret=""/></div>
+ </div></section><Certs/><AdminConnect/><Connect secret=""/></div>
 }
 type CertHost={id:string,title:string,host:string,ready:boolean,expires?:string,names?:string[],error?:string}
 async function readCertZip(file:File){

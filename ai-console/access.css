@@ -12,7 +12,12 @@
 .connect.connect .connectCode button{position:absolute;right:10px;top:10px;display:inline-flex;align-items:center;gap:6px;border:1px solid #dce2eb;background:#fff;border-radius:8px;height:30px;padding:0 10px;font-size:12.5px}
 .connect.connect small{display:block;margin:9px 0 0;padding:0;font-size:12px;line-height:1.6;color:#758094}
 .connect small a{color:#101727;text-underline-offset:3px;margin:0 2px}
-.dev section+.service{margin-top:16px}
+.dev section+.service,.dev .connect+.connect{margin-top:16px}
+.adminTokens{list-style:none;margin:12px 0 0;padding:0}
+.adminTokens li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #eef1f5;font-size:13px}
+.adminTokens code{flex:1;min-width:0;overflow-wrap:anywhere;font:12.5px/1.5 Consolas,monospace}
+.adminTokens span{color:#667085;white-space:nowrap}
+.adminTokens button{border:1px solid #dce2eb;border-radius:8px;height:30px;padding:0 10px;background:#fff}
 .service.service form,.service.service details{padding:0;margin:0}
 .service.service form p{margin:0 0 14px}
 .service.service form label{display:block;font-size:13px;color:#475569;margin:0 0 10px}

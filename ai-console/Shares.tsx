@@ -161,9 +161,9 @@ function EditBundle({bundle,data,act,close}:{bundle?:Bundle;data:Data;act:Act;cl
  <label>一句话介绍<input value={text} maxLength={60} placeholder="客户会在分享页看到" onChange={e=>tell(e.target.value)}/></label>
  <fieldset><legend>包含内容{!!items.length&&'，已选 '+items.length+' 项'}</legend>
  {!!gone.length&&<p className="shareTip warn">有 {gone.length} 项的版本已不可用。<button type="button" className="link" onClick={()=>set(items.filter(i=>!gone.includes(i)))}>移除它们</button></p>}
- {data.offers.length?<ul className="sharePicker">{data.offers.filter(o=>o.type!=='系统').map(o=>{const at=items.find(i=>i[0]===o.id);return <li key={o.id}>
- <label><input type="checkbox" checked={!!at} onChange={()=>{warn('');set(at?items.filter(i=>i!==at):[...items,[o.id,o.versions[0]]])}}/><b>{o.name}</b><span>{o.type}</span></label>
- {at&&<select aria-label={o.name+'的版本'} value={at[1]} onChange={e=>set(items.map(i=>i===at?[o.id,e.target.value]:i))}>{!o.versions.includes(at[1])&&<option value={at[1]}>v{at[1]}（不可用）</option>}{o.versions.map((v,n)=><option key={v} value={v}>v{v}{n?'':'（最新）'}</option>)}</select>}</li>})}</ul>
+ {data.offers.length?<ul className="sharePicker">{['技能','专家','MCP'].map(type=>{const list=data.offers.filter(o=>o.type===type);return !!list.length&&<li className="shareGroup" key={type}><b>{type}</b><span>{list.length}</span><ul>{list.map(o=>{const at=items.find(i=>i[0]===o.id),version=at?.[1]||o.versions[0],kind=o.name===type||o.name.endsWith(type)||o.name.endsWith(' '+type)?'':type;return <li key={o.id}>
+ <label><input type="checkbox" checked={!!at} onChange={()=>{warn('');set(at?items.filter(i=>i!==at):[...items,[o.id,o.versions[0]]])}}/><b title={o.name}>{o.name}</b>{kind&&<span>{kind}</span>}</label>
+ <select aria-label={o.name+'的版本'} disabled={!at} value={version} onChange={e=>set(items.map(i=>i[0]===o.id?[o.id,e.target.value]:i))}>{at&&!o.versions.includes(at[1])&&<option value={at[1]}>v{at[1]}（不可用）</option>}{o.versions.map((v,n)=><option key={v} value={v}>v{v}{n?'':'（最新）'}</option>)}</select></li>})}</ul></li>})}</ul>
  :<p className="shareTip">还没有已发布的产品。请先在「版本发布」中发布。</p>}
  <p className="shareTip">版本固定后，产品更新不影响客户下载到的内容，由你决定什么时候升级。在线使用始终是已发布的版本。</p></fieldset>
  {used&&<p className="shareTip">这个组合包已有分享，保存后客户会看到新的内容。</p>}
