@@ -102,6 +102,7 @@ const [keys,K]=state<Key[]>(()=>live?cloud.keys:JSON.parse(localStorage.getItem(
 const [selected,H]=state<Key>(keys[0]),[event,E]=state(logs[0])
 useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();M('全局搜索')}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[])
 function go(i:number,c=-1,p=-1){remember('page:'+i);if(route){history.replaceState(null,'',location.href.split('#')[0]);visit(undefined)}setRange([]);P(i);M('');C(c);R(p);J(0);revise(v=>v+1);window.scrollTo(0,0);setDrawer(false)}
+useEffect(()=>{const open=()=>go(15);window.addEventListener('prism:accounts',open);return()=>window.removeEventListener('prism:accounts',open)},[])
 const [savingKey,setSavingKey]=state(false)
 async function save(k:Key){
  if(live){

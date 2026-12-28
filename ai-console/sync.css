@@ -34,8 +34,7 @@
 .syncRepo li .link{text-align:left;font-weight:500}
 .sync small.say{color:#8a5a0a}
 .repoDialog p{line-height:1.65}
-.repoDialog a{display:inline-flex;align-items:center;gap:6px;color:#33445d;font-size:13px}
-.repoDialog footer>a{margin-right:auto}
+.repoDialog a{display:inline-flex;align-items:center;gap:6px;color:#33445d;font-size:13px;text-decoration:none}
 .peopleTitle{font-size:13px;color:#475569;margin-bottom:7px}
 .people{border:1px solid #e3e6eb;border-radius:10px;padding:4px 12px 11px;margin:0 0 4px}
 .people ul{list-style:none;margin:0;padding:0;max-height:232px;overflow:auto;scrollbar-width:thin}
@@ -43,8 +42,21 @@
 .people li i{flex:none;width:28px;height:28px;border-radius:8px;background:#eef0f3;color:#485366;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:600}
 .people li span{flex:1;min-width:0;overflow-wrap:anywhere;color:#151d2c}
 .people li small{margin:0;font-size:12px;color:#758094}
-.dialog .people li select{width:96px;flex:none;height:32px;margin:0;padding:0 8px;font-size:13px}
-.people>a{margin-top:11px}
+.peopleLevel{flex:none;height:32px;padding:0 8px 0 10px;border:1px solid #dce2eb;border-radius:8px;background:white;color:#596475;font-size:13px;gap:4px}
+.peopleLevel:hover{border-color:#bcc5d3;color:#151d2c}
+.peopleLevel.on{border-color:#101727;background:#101727;color:white}
+.peopleLevel.on:hover{background:#2a3242;color:white}
+.peopleLevel:focus-visible{outline:2px solid #bcc8f4;outline-offset:1px}
+.peopleMenu{z-index:20;min-width:118px;padding:4px;border:1px solid #e3e7ed;border-radius:10px;background:white;box-shadow:0 6px 22px #09173117;font-size:13px}
+.peopleMenu button{width:100%;justify-content:space-between;padding:8px 10px;border-radius:7px;color:#151d2c}
+.peopleMenu button:hover,.peopleMenu button[aria-selected=true]{background:#f1f5f9;color:#0d172a}
+.peopleAdd{margin-top:11px;color:#33445d;font-size:13px;gap:6px}
+.peopleAdd:hover{color:#101727}
+.repoPrompt{margin:0 0 12px;border:1px solid #e3e6eb;border-radius:10px;overflow:hidden}
+.repoPrompt>div{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 14px;background:#f6f7fa}
+.repoPrompt b{font-size:13px;font-weight:600;color:#151d2c}
+.repoPrompt button{flex:none;gap:6px;border:1px solid #dce2eb;background:white;border-radius:8px;height:32px;padding:0 10px;font-size:13px}
+.repoPrompt pre{margin:0;padding:12px 14px;font:12.5px/1.65 Consolas,"Microsoft YaHei",monospace;color:#33445d;white-space:pre-wrap}
 .dialog .people p{margin:10px 0 0}
 .peopleFind{display:flex;align-items:center;gap:8px;border-bottom:1px solid #edf0f4;color:#758094}
 .dialog .people .peopleFind input{border:0;box-shadow:none;margin:0;padding:0;outline-offset:4px}
