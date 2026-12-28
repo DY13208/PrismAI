@@ -30,12 +30,19 @@ export function createAccounts(db,{users,root}){
   check(r.ok,'无法更新代码仓库账号（Gitea '+r.status+'）',502)
   return true
  }
- /** The saved login is reused only while Gitea still has that account. */
- async function present(login){
-  const res=await fetch('http://gitea:3000/api/v1/users/'+encodeURIComponent(login),{headers:{Authorization:basic},redirect:'error',signal:AbortSignal.timeout(20000)})
-  if(res.status===404)return false
+ /** The Gitea account for a saved login. A renamed account comes back as its current login. */
+ async function lookup(login,hop=0){
+  const res=await fetch('http://gitea:3000/api/v1/users/'+encodeURIComponent(login),{headers:{Authorization:basic},redirect:'manual',signal:AbortSignal.timeout(20000)})
+  if(res.status===404)return
+  if(hop<1&&[301,302,307,308].includes(res.status)){
+   const next=decodeURIComponent((res.headers.get('location')||'').split('?')[0].split('/').filter(Boolean).pop()||'')
+   if(next&&next!==login&&next!==owner&&next!==bot)return lookup(next,hop+1)
+   return
+  }
   check(res.ok,'无法核对代码仓库账号（Gitea '+res.status+'）',502)
-  return true
+  const body=await res.json().catch(()=>null)
+  const name=String(body?.login||login)
+  return name===owner||name===bot?undefined:name
  }
  async function create(u,w){
   const base=slug(u.username||u.email.split('@')[0])
@@ -43,10 +50,11 @@ export function createAccounts(db,{users,root}){
   for(let i=0;i<30;i++){
    const login=i?base+'-'+i:base
    if(login===owner||login===bot)continue
-   // The Gitea account may already exist after the saved mapping was lost. Keep that login when nobody else holds it.
-   if(await present(login)){
-    if(await db('prism.git_accounts').where({login}).first())continue
-    if(await update(login,w))return login
+   // The Gitea account may already exist, including under the name it was renamed to.
+   const have=await lookup(login)
+   if(have){
+    if(await db('prism.git_accounts').where({login:have}).first())continue
+    if(await update(have,w))return have
     continue
    }
    let r=await admin('POST','',{username:login,email,full_name:w.name,password:randomBytes(24).toString('base64url')+'aA1!',must_change_password:false})
@@ -80,9 +88,13 @@ export function createAccounts(db,{users,root}){
    if(row.state!==state){
     if(await update(row.login,w))await mine().update({state})
     else{await mine().delete();row=undefined}
-   }else if(!await present(row.login)){
-    await mine().delete()
-    row=undefined
+   }else{
+    const have=await lookup(row.login)
+    if(!have){await mine().delete();row=undefined}
+    else if(have!==row.login&&!await db('prism.git_accounts').where({login:have}).whereNot({person:id}).first()){
+     await mine().update({login:have})
+     row={...row,login:have}
+    }
    }
    if(row)return w.off?undefined:row.login
   }
