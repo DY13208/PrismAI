@@ -12,6 +12,7 @@ const studioOrigin=(process.env.STUDIO_URL||('http://'+publicHost+':13000')).rep
 const coreOrigin=(process.env.CORE_URL||('http://'+publicHost+':13001')).replace(/\/+$/,'');
 const origins=new Set(['127.0.0.1','localhost',publicHost].map(h=>'http://'+h+':13000').concat([studioOrigin]));
 for(const origin of [...origins])if(origin.startsWith('http://'))origins.add('https://'+origin.slice(7));
+try{const host=new URL(studioOrigin).hostname;origins.add('https://'+host);origins.add('https://'+host+':13000')}catch{}
 const cookieName=(origin,fallbackPort)=>{
  let port=fallbackPort;
  try{const u=new URL(origin);port=u.port||''}catch{}

@@ -48,7 +48,7 @@ refresh() {
 core_url() {
   # The workbench is opened on the portal host, so Core is served there too and the login cookie stays on that host.
   if [ "$portal_tls" = 1 ]; then
-    printf 'https://%s:13000/core' "$portal_host"
+    printf '%s/core' "${studio_origin%/}"
   else
     printf '%s' "${CORE_URL:-}"
   fi

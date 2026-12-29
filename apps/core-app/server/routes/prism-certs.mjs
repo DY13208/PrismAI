@@ -56,7 +56,8 @@ export async function certStatus(){
  const ready=id=>hosts.find(x=>x.id===id)?.ready
  const portal=hosts.find(x=>x.id==='portal')
  const needed=hosts.filter(x=>x.host&&x.id!=='core')
- return {hosts,https:!!portal?.host&&!!portal.ready&&needed.every(x=>x.ready),address:portal?.host?'https://'+portal.host+':13000':''}
+ const studio=(process.env.STUDIO_URL||'').replace(/\/+$/,'')
+ return {hosts,https:!!portal?.host&&!!portal.ready&&needed.every(x=>x.ready),address:studio|| (portal?.host?'https://'+portal.host:'')}
 }
 export async function saveCert(body){
  const slot=slots.find(x=>x.id===body.id)
@@ -86,5 +87,10 @@ export function certReady(id){
 }
 export function httpsOrigin(id,host,fallback){
  const name=String(host||'').trim()
- return name&&!name.endsWith('.invalid')&&certReady(id)?'https://'+name+':13000':fallback
+ if(!(name&&!name.endsWith('.invalid')&&certReady(id)))return fallback
+ try{
+  const configured=new URL(fallback)
+  if(configured.protocol==='https:'&&configured.hostname===name)return configured.origin
+ }catch{}
+ return 'https://'+name
 }
