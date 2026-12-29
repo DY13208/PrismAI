@@ -143,7 +143,8 @@ async function handle(req,res){
    return send(200,u.admin?'linked':'member');
  }
  if(req.method!=='GET'||!['/studio','/sheets'].includes(path))return send(404);
- if(!entry||(path==='/studio'&&c!==entry.core))return send(401,'请先登录工作台的业务账号');
+ // Core's cookie is scoped to /core, so Studio requests on /main only carry the portal ticket.
+ if(!entry||(path==='/studio'&&c&&c!==entry.core))return send(401,'请先登录工作台的业务账号');
  const u=await profile(entry.core);if(!u||entry.email!==u.email){revoke(key);return send(401,'业务会话已过期')}
  if(path==='/studio'){
    if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,u.owner?(entry.studioEmail||studioAdmin):u.email,u.owner))entry.studio=null;
