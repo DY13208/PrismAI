@@ -85,7 +85,8 @@ let local=['127.0.0.1','localhost'].includes(location.hostname);
 const exitButton=document.querySelector('#logout');
 const linked=new Set(['dev','data','prism','sheets']);
 let admin=false, granted=false, exiting=false, pending;
-const handshake=async(path='')=>fetch('/main/_sso'+path,{method:'POST',headers:{'X-Portal':'1'},cache:'no-store'});
+let sso='/main/_sso';
+const handshake=async(path='')=>fetch(sso+path,{method:'POST',headers:{'X-Portal':'1'},cache:'no-store'});
 async function syncLogin(){
  if(!local||exiting)return;
  if(pending)return pending;
@@ -145,6 +146,7 @@ try{
  // Only a same-host deployment can share the Core session cookie.
  const configuredHost=response.headers.get('X-Portal-Host');
  if(location.hostname===configuredHost&&(!coreOrigin||new URL(coreOrigin).hostname===location.hostname))local=true;
+ if(coreOrigin&&new URL(coreOrigin).pathname.replace(/\/+$/,'')==='/core')sso='/core/_sso';
  if(coreOrigin&&!['localhost','127.0.0.1'].includes(location.hostname)&&!/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)){sources.core={...sources.core,base:coreOrigin+'/main'};}
  for(const item of apps){
    const {id,title,icon}=item, source=sources[item.source];

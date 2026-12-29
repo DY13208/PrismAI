@@ -12,8 +12,21 @@ const studioOrigin=(process.env.STUDIO_URL||('http://'+publicHost+':13000')).rep
 const coreOrigin=(process.env.CORE_URL||('http://'+publicHost+':13001')).replace(/\/+$/,'');
 const origins=new Set(['127.0.0.1','localhost',publicHost].map(h=>'http://'+h+':13000').concat([studioOrigin]));
 for(const origin of [...origins])if(origin.startsWith('http://'))origins.add('https://'+origin.slice(7));
-const coreName='main-13001__%2Fmain.session_token',studioName='main-13000__%2Fmain.session_token';
-const cookie=(req,name)=>(req.headers.cookie||'').split(/;\s*/).find(x=>x.startsWith(name+'='))||'';
+const cookieName=(origin,fallbackPort)=>{
+ let port=fallbackPort;
+ try{const u=new URL(origin);port=u.port||''}catch{}
+ return (port?'main-'+port:'main')+'__%2Fmain.session_token';
+};
+const coreName=cookieName(coreOrigin,'13001'),studioName=cookieName(studioOrigin,'13000');
+const cookie=(req,name)=>{
+ const parts=(req.headers.cookie||'').split(/;\s*/);
+ for(const n of [name,'__Secure-'+name]){
+  const hit=parts.find(x=>x.startsWith(n+'='));
+  if(hit)return hit;
+ }
+ return '';
+};
+const sessionCookie=(headers,name)=>headers.getSetCookie().map(v=>v.split(';')[0]).find(v=>v.startsWith(name+'=')||v.startsWith('__Secure-'+name+'='))||'';
 const ticket=(value)=>'nb_link='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?28800:0);
 async function auth(app,path,c='',data){
  const base=app==='core'?'http://core:13001':'http://studio:13000';
@@ -38,15 +51,23 @@ async function profile(c){
 }
 async function signStudio(email,pw){
  const r=await auth('studio','sign-in/email','',{email,password:pw})
- const c=r.headers.getSetCookie().find(v=>v.startsWith(studioName+'='))?.split(';')[0]
+ const c=sessionCookie(r.headers,studioName)
  if(!r.ok||!c)return
  return c
 }
+async function studioAdminSession(){
+ // The env email only applies when Studio is first created. An older database keeps the original admin.
+ for(const email of [...new Set([studioAdmin,'admin@studio.local'])]){
+  const c=await signStudio(email,password)
+  if(c&&await valid('studio',c,email))return {email,cookie:c}
+ }
+ throw Error('Studio sign in unavailable')
+}
 async function studioLogin(u){
  if(u.owner){
-  const c=await signStudio(studioAdmin,password)
-  if(!c||!await valid('studio',c,studioAdmin))throw Error('Studio sign in unavailable')
-  return c
+  const admin=await studioAdminSession()
+  u.studioEmail=admin.email
+  return admin.cookie
  }
  // A private, per-ID Studio credential never goes to the browser.
  const file='/home/node/portal-'+u.id
@@ -99,12 +120,13 @@ async function handle(req,res){
  const c=cookie(req,coreName),key=cookie(req,'nb_link').slice(8);
  let entry=sessions.get(key);
  if(entry&&entry.until<=Date.now()){revoke(key);entry=null}
- if(path==='/main/_sso'||path==='/main/_sso/logout'||path==='/main/api/auth/sign-out'){
+ if(path==='/main/_sso'||path==='/main/_sso/logout'||path==='/core/_sso'||path==='/core/_sso/logout'||path==='/main/api/auth/sign-out'){
    if(req.method!=='POST'||!origins.has(req.headers.origin)||(path!=='/main/api/auth/sign-out'&&req.headers['x-portal']!=='1'))return send(403);
    if(path.endsWith('logout')||path.endsWith('sign-out')){
      revoke(key);
      if(c&&!(await auth('core','sign-out',c,{})).ok)return send(502);
-     res.setHeader('Set-Cookie',[ticket(''),...[coreName,studioName].map(n=>n+'=; HttpOnly; Path=/main; Max-Age=0; SameSite=Lax')]);
+     const clear=(name,path,secure)=>name+'=; HttpOnly; Path='+path+'; Max-Age=0; SameSite=Lax'+(secure?'; Secure':'');
+     res.setHeader('Set-Cookie',[ticket(''),clear(coreName,'/main',false),clear(coreName,'/core',false),clear('__Secure-'+coreName,'/main',true),clear('__Secure-'+coreName,'/core',true),clear(studioName,'/main',false),clear('__Secure-'+studioName,'/main',true)]);
      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end('{"success":true}');
    }
    const u=await profile(c);if(!u){
@@ -124,8 +146,8 @@ async function handle(req,res){
  if(!entry||(path==='/studio'&&c!==entry.core))return send(401,'请先登录工作台的业务账号');
  const u=await profile(entry.core);if(!u||entry.email!==u.email){revoke(key);return send(401,'业务会话已过期')}
  if(path==='/studio'){
-   if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,u.email,u.owner))entry.studio=null;
-   entry.studio??=studioLogin(u).catch(err=>{entry.studio=null;throw err});
+   if(req.headers['x-forwarded-uri']?.split('?')[0]==='/main/api/auth/get-session'&&entry.studio&&!await valid('studio',await entry.studio,u.owner?(entry.studioEmail||studioAdmin):u.email,u.owner))entry.studio=null;
+   entry.studio??=studioLogin(u).then(cookie=>{entry.studioEmail=u.studioEmail;return cookie}).catch(err=>{entry.studio=null;throw err});
    const sc=await entry.studio;
    if(!sessions.has(key))return send(401);
    res.setHeader('X-Portal-Session',sc);

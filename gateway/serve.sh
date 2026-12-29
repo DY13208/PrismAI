@@ -46,9 +46,8 @@ refresh() {
 }
 
 core_url() {
-  if [ "$core_tls" = 1 ]; then
-    printf 'https://%s:13000' "$core_host"
-  elif [ "$portal_tls" = 1 ]; then
+  # The workbench is opened on the portal host, so Core is served there too and the login cookie stays on that host.
+  if [ "$portal_tls" = 1 ]; then
     printf 'https://%s:13000/core' "$portal_host"
   else
     printf '%s' "${CORE_URL:-}"
@@ -56,8 +55,12 @@ core_url() {
 }
 
 write_portal() {
-  if [ "$portal_tls" = 1 ] && [ "$core_tls" = 0 ]; then
+  if [ "$portal_tls" = 1 ]; then
     cat <<'EOF'
+    @coreSso path /core/_sso /core/_sso/logout
+    handle @coreSso {
+        reverse_proxy login:8080
+    }
     handle /core {
         redir * /core/main 302
     }

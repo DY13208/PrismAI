@@ -4,6 +4,14 @@ import net from "node:net";
 const prefix = "/core";
 const upstreamHost = process.env.CORE_UPSTREAM_HOST || "core";
 const upstreamPort = Number(process.env.CORE_UPSTREAM_PORT || 13001);
+const coreOrigin = (process.env.CORE_URL || "").replace(/\/+$/, "");
+
+function upstreamHeaders(req) {
+  const headers = { ...req.headers, host: `${upstreamHost}:${upstreamPort}`, "accept-encoding": "identity" };
+  // The portal host rewrites Origin to the Studio address. Core only accepts its own public origin.
+  if (coreOrigin) headers.origin = coreOrigin;
+  return headers;
+}
 
 function strip(url = "/") {
   if (url === prefix) return "/";
@@ -20,7 +28,8 @@ function rewriteHeaders(headers) {
   if (out.location) out.location = rewriteText(out.location);
   if (out["set-cookie"]) {
     const cookies = Array.isArray(out["set-cookie"]) ? out["set-cookie"] : [out["set-cookie"]];
-    out["set-cookie"] = cookies.map((cookie) => cookie.replace(/;\s*Path=\/main\b/i, "; Path=/core/main"));
+    // Path=/core keeps the Core cookie off Studio's /main paths, which use the same cookie name on this host.
+    out["set-cookie"] = cookies.map((cookie) => cookie.replace(/;\s*Path=\/main\b/i, "; Path=/core"));
   }
   delete out["content-length"];
   delete out["content-encoding"];
@@ -34,7 +43,7 @@ function textType(type = "") {
 
 const server = http.createServer((req, res) => {
   const path = strip(req.url);
-  const headers = { ...req.headers, host: `${upstreamHost}:${upstreamPort}`, "accept-encoding": "identity" };
+  const headers = upstreamHeaders(req);
   const upstream = http.request({ hostname: upstreamHost, port: upstreamPort, path, method: req.method, headers }, (incoming) => {
     const chunks = [];
     incoming.on("data", (chunk) => chunks.push(chunk));
@@ -59,7 +68,7 @@ server.on("upgrade", (req, socket, head) => {
   const path = strip(req.url);
   const upstream = net.connect(upstreamPort, upstreamHost, () => {
     const lines = [`${req.method} ${path} HTTP/1.1`];
-    for (const [key, value] of Object.entries(req.headers)) {
+    for (const [key, value] of Object.entries(upstreamHeaders(req))) {
       if (value === undefined) continue;
       lines.push(`${key}: ${Array.isArray(value) ? value.join(", ") : value}`);
     }

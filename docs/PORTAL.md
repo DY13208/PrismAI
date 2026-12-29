@@ -33,9 +33,9 @@
 
 - 工作台、业务应用与棱镜使用 Core 身份。棱镜管理接口和账号管理仅限 root。新成员不自动获得私有仓库、业务数据或管理权限。
 - 代码仓库使用 Core 用户名或邮箱及密码。每个平台账号默认建立对应的 Gitea 账号。启动时、每分钟以及打开账号管理时都会核对，发现缺失就立即创建。若提示账号已保存但未同步，请在原记录中重试。
-- 同一主机名的工作台通过 Core 会话进入开发环境。普通成员第一次访问时自动创建独立的 Studio 账号，系统按 Core ID 绑定。在线表格入口仅在本机提供，首次访问加入 Grist 工作区，默认没有文档权限。成员的内部邮箱是 p 加去掉连字符的 Core ID 加 @portal.invalid，可用来授予文档权限。
+- 从工作台域名进入时，Core 也走同一主机名下的 `/core`，已登录的 Core 会话会带进开发环境。普通成员第一次访问时自动创建独立的 Studio 账号，系统按 Core ID 绑定。`core` 子域名仍可单独打开 Core。在线表格入口仅在本机提供，首次访问加入 Grist 工作区，默认没有文档权限。成员的内部邮箱是 p 加去掉连字符的 Core ID 加 @portal.invalid，可用来授予文档权限。
 - 系统设置的主账号需同时满足 root、已验证邮箱和 CORE_ADMIN_EMAIL 匹配，才能沿用原 Studio 管理员与表格设计账号。部署前核对现有数据库管理员邮箱和 .env 里的 CORE_ADMIN_EMAIL、STUDIO_ADMIN_EMAIL、STUDIO_PASSWORD。更改初始变量不会更改已建账号。
-- 统一登录不复制 Core 密码。Studio 桥接凭据在 portal-identities 卷中，备份文件 portal-identities.tgz 必须保密，与 Studio 和 Core 数据一起还原。首次升级需重新构建 Core 并更新 login、gateway、grist。未接入系统及独立域名不共享会话。
+- 统一登录不复制 Core 密码。Studio 桥接凭据在 portal-identities 卷中，备份文件 portal-identities.tgz 必须保密，与 Studio 和 Core 数据一起还原。首次升级需更新 login 和 gateway。未接入系统不共享会话。
 - 从 http://127.0.0.1:13000/ 进入。表格入口可通过同一台机器的本地端口 13003 使用。
 
 - 绑定票据为 8 小时的 HttpOnly 严格同站 Cookie。业务会话失效时受保护的新请求会被拒绝。请使用顶部退出登录，关闭页面前先保存改动。当前浏览器以外的其他设备、独立登录的 CLI/API、已有长连接不保证同时注销。独立服务的原生登录仍保留。
