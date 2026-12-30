@@ -266,7 +266,7 @@ function Services(){
  {['PostgreSQL','Gitea','MinIO'].map((k,i)=><div key={k}><span>{k}{mark(health[k]===undefined?'检测中':health[k]?'正常':'未连接')}</span><small>{['Core 数据库 · prism','本机私有仓库 · prism-bot','私有桶 · prism-packages'][i]}</small></div>)}
  </div></section><Certs/><AdminConnect/><Connect secret=""/></div>
 }
-type CertHost={id:string,title:string,host:string,ready:boolean,expires?:string,names?:string[],error?:string}
+type CertHost={id:string,title:string,host:string,ready:boolean,expires?:string,names?:string[],error?:string,upstream?:string,insecure?:boolean,custom?:boolean}
 async function readCertZip(file:File){
  if(file.size>1024*1024)throw Error('压缩包超过 1 MB')
  const zip=new ZipReader(new BlobReader(file),{useWebWorkers:false,checkSignature:true})
@@ -286,7 +286,8 @@ async function readCertZip(file:File){
  return {cert:new File([cert.text],cert.name),key:new File([key.text],key.name)}
 }
 function Certs(){
- const [info,set]=useState<{hosts:CertHost[],https:boolean,address:string}|null>(null)
+ const [info,set]=useState<{hosts:CertHost[],sites?:CertHost[],https:boolean,address:string}|null>(null)
+ const [draft,setDraft]=useState({title:'',host:'',upstream:'https://',insecure:true})
  const [error,warn]=useState(''),[busy,wait]=useState('')
  const [files,setFiles]=useState<Record<string,{cert?:File,key?:File}>>({})
  const [active,setActive]=useState(''),[split,setSplit]=useState<Record<string,boolean>>({})
@@ -294,7 +295,7 @@ function Certs(){
  function refresh(){
   if(!live){
    const hosts=['portal','core','git','share'].map((id,i)=>({id,title:['工作台','Core','代码仓库','客户分享'][i],host:id+'.example.com',ready:i!==1,expires:i!==1?'2027/03/25 15:59:59':undefined}))
-   set({hosts,https:false,address:''});return
+   set({hosts,sites:[{id:'site-a1b2c3d4',title:'Liangce API',host:'open.example.com',upstream:'https://192.168.0.188:18743',insecure:true,ready:false,custom:true}],https:false,address:''});return
   }
   warn('');api('certs').then(set).catch(e=>warn(e.message))}
  React.useEffect(refresh,[])
@@ -319,9 +320,22 @@ function Certs(){
   finally{wait('')}
  }
  async function remove(id:string){
-  if(!confirm('移除后，这个地址会回到 HTTP。继续吗？'))return
+  if(!confirm(id.startsWith('site-')?'移除后，这个域名会停止转发。继续吗？':'移除后，这个地址会回到 HTTP。继续吗？'))return
   wait(id);warn('')
   try{set(await api('certs',{op:'remove',id}));toggle('')}
+  catch(e:any){warn(e.message)}
+  finally{wait('')}
+ }
+ async function addSite(e:React.FormEvent){
+  e.preventDefault();wait('site');warn('')
+  try{set(await api('certs',{op:'site',...draft}));setDraft({title:'',host:'',upstream:'https://',insecure:true})}
+  catch(e:any){warn(e.message)}
+  finally{wait('')}
+ }
+ async function dropSite(id:string){
+  if(!confirm('删除后，这个域名不再转发。继续吗？'))return
+  wait(id);warn('')
+  try{set(await api('certs',{op:'drop',id}));toggle('')}
   catch(e:any){warn(e.message)}
   finally{wait('')}
  }
@@ -378,5 +392,57 @@ function Certs(){
     </div>
    })}
   </div>}
+  <div className="certHead siteHead">
+   <div><div className="certHeading">域名转发</div>
+    <div className="certNote">新增的域名和上面四个服务共用网关。上传该域名的证书后开始转发。内部地址要能从网关访问，例如 https://192.168.0.188:18743。公网 80 和 443 需要转到这台网关。</div>
+   </div>
+  </div>
+  <div className="certRows">
+   <div className="certLine certLabels siteLine"><span>服务与域名</span><span>内部地址</span><span>证书状态</span><span>操作</span></div>
+   {(info?.sites||[]).map(host=>{
+    const id=host.id,picked=files[id]||{},apart=!!split[id],expanded=active===id
+    const state=host.error?'无法使用':host.ready?'已上传':'待上传'
+    const complete=!!picked.cert&&!!picked.key
+    const picker=(kind:'zip'|'cert'|'key')=>{
+     const zip=kind==='zip',label=zip?'选择 Nginx 压缩包':kind==='cert'?'选择证书':'选择私钥'
+     const Icon=zip?FileArchive:kind==='cert'?FileCode2:KeyRound
+     const name=zip?complete?picked.cert!.name+' · '+picked.key!.name:'':picked[kind]?.name
+     return <label className={'certPick'+(name?' picked':'')} title={name||label}>
+      <Icon size={18}/><span><strong>{name||label}</strong><small>{zip?'点击或拖入 ZIP，自动识别证书和私钥':kind==='cert'?'PEM、CRT、CER、TXT':'KEY、PEM、TXT'}</small></span>
+      {name&&<Check size={16}/>}
+      <input type="file" aria-label={host.host+' '+label} accept={zip?'.zip':kind==='cert'?'.pem,.crt,.cer,.txt':'.pem,.key,.txt'} disabled={!!busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';pick(id,kind==='key'?'key':'cert',file)}}/>
+     </label>
+    }
+    return <div className="certRow" key={id}>
+     <div className="certLine siteLine">
+      <div className="certMeta"><strong>{host.title}</strong><span title={host.host}>{host.host}</span></div>
+      <span className="certExpiry" title={host.upstream}>{host.upstream}</span>
+      <span className={'certMark'+(host.error?' bad':host.ready?' on':' pending')}>{state}</span>
+      <button className={'certToggle'+(!host.ready&&!expanded?' todo':'')} aria-expanded={expanded} disabled={!!busy} onClick={()=>toggle(expanded?'':id)}>
+       {expanded?'收起':host.ready?'管理证书':'上传证书'}<ChevronRight size={14}/></button>
+     </div>
+     {host.error&&<div className="certError">{host.error}</div>}
+     {expanded&&<div className="certEditor">
+      <div className="certModes">{['上传压缩包','分别上传'].map((name,i)=><button key={name} disabled={!!busy} aria-pressed={apart===!!i} onClick={()=>{if(apart!==!!i){setSplit({[id]:!!i});setFiles({});warn('')}}}>{name}</button>)}</div>
+      <div className="certInputs">{apart?<>{picker('cert')}{picker('key')}</>:picker('zip')}</div>
+      {error&&<div role="alert" className="certError">{error}</div>}
+      <div className="certButtons siteButtons">
+       <button className="danger" disabled={!live||!!busy} onClick={()=>dropSite(id)}>删除域名</button>
+       {host.ready&&<button disabled={!live||!!busy} onClick={()=>remove(id)}>移除证书</button>}
+       <button disabled={!!busy} onClick={()=>toggle('')}>取消</button>
+       <button className="primary" disabled={!live||!!busy||!complete} onClick={()=>upload(id)}>{busy?'处理中…':host.ready?'确认替换':'确认上传'}</button>
+      </div>
+     </div>}
+    </div>
+   })}
+   {!(info?.sites||[]).length&&<p className="siteEmpty">还没有额外的域名。</p>}
+   <form className="siteForm" onSubmit={addSite}>
+    <label>名称<input type="text" aria-label="站点名称" maxLength={40} placeholder="例如 Liangce API" value={draft.title} disabled={!live||!!busy} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
+    <label>域名<input type="text" aria-label="站点域名" maxLength={253} placeholder="open.liangce.ai" value={draft.host} disabled={!live||!!busy} onChange={e=>setDraft({...draft,host:e.target.value.trim().toLowerCase()})}/></label>
+    <label>内部地址<input type="text" aria-label="内部地址" maxLength={200} placeholder="https://192.168.0.188:18743" value={draft.upstream} disabled={!live||!!busy} onChange={e=>setDraft({...draft,upstream:e.target.value.trim()})}/></label>
+    <button className="primary" disabled={!live||!!busy||!draft.title||!draft.host||!draft.upstream}>添加</button>
+    <label className="siteCheck"><input type="checkbox" checked={draft.insecure} disabled={!live||!!busy} onChange={e=>setDraft({...draft,insecure:e.target.checked})}/>内部地址使用不受信任的证书时，仍然转发</label>
+   </form>
+  </div>
  </section>
 }

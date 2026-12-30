@@ -211,10 +211,36 @@ write_share() {
 EOF
 }
 
+write_sites() {
+  mode=$1
+  list=/certs/sites.list
+  [ -s "$list" ] || return 0
+  while IFS=' ' read -r id host upstream insecure || [ -n "$id" ]; do
+    [ -n "$id" ] || continue
+    case "$id" in site-[a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9][a-f0-9]) ;; *) continue ;; esac
+    case "$host" in *[!a-z0-9.-]*|'') continue ;; esac
+    case "$upstream" in http://*|https://*) ;; *) continue ;; esac
+    case "$upstream" in *[!A-Za-z0-9:/._-]*) continue ;; esac
+    if [ "$mode" = https ]; then
+      [ -s "/certs/$id.crt" ] && [ -s "/certs/$id.key" ] || continue
+      printf 'https://%s:13000 {\n    tls /certs/%s.crt /certs/%s.key\n' "$host" "$id" "$id"
+    else
+      printf 'http://%s:13000 {\n' "$host"
+    fi
+    printf '    reverse_proxy %s {\n        header_up Host {host}\n        header_up X-Forwarded-Host {host}\n        header_up X-Forwarded-Proto {scheme}\n' "$upstream"
+    if [ "$insecure" = 1 ]; then
+      printf '        transport http {\n            tls_insecure_skip_verify\n        }\n'
+    fi
+    printf '    }\n}\n\n'
+  done < "$list"
+}
+
 write_config() {
   refresh
   if [ "$portal_tls$core_tls$git_tls$share_tls" = 0000 ]; then
     cat /gateway/Caddyfile.http
+    printf '\n'
+    write_sites http
     return
   fi
   cat <<'EOF'
@@ -260,6 +286,7 @@ EOF
   printf ':13004 {\n'
   write_share
   printf '}\n\n'
+  write_sites https
 }
 
 write_config > /tmp/Caddyfile

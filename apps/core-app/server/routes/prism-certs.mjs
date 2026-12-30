@@ -1,4 +1,4 @@
-import {X509Certificate,createPrivateKey} from 'node:crypto'
+import {X509Certificate,createPrivateKey,randomBytes} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {mkdir,readFile,rename,rm,writeFile} from 'node:fs/promises'
 function check(ok,msg,status=400){if(!ok)throw Object.assign(Error(msg),{status,public:true})}
@@ -19,6 +19,60 @@ const hostOf=slot=>{
  return host&&!host.endsWith('.invalid')?host:''
 }
 const paths=id=>({cert:dir+'/'+id+'.crt',key:dir+'/'+id+'.key'})
+const siteFile=()=>dir+'/sites.json'
+const listFile=()=>dir+'/sites.list'
+const hostName=value=>String(value||'').trim().toLowerCase()
+const reserved=()=>new Set(slots.map(hostOf).filter(Boolean))
+function siteHost(value){
+ const host=hostName(value)
+ check(/^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host),'请填写域名，例如 open.liangce.ai')
+ check(!reserved().has(host),'这个域名已经用于工作台、Core、代码仓库或客户分享')
+ return host
+}
+function siteUpstream(value){
+ let url
+ try{url=new URL(String(value||'').trim())}catch{check(false,'请填写内部地址，例如 https://192.168.0.188:18743')}
+ check(url.protocol==='http:'||url.protocol==='https:','内部地址请使用 http 或 https')
+ check(!url.username&&!url.password&&(!url.pathname||url.pathname==='/')&&!url.search&&!url.hash,'内部地址只填写协议、主机和端口')
+ check(url.hostname&&url.hostname!=='localhost'&&url.hostname!=='127.0.0.1','内部地址要让网关容器访问得到，不要填 localhost')
+ return url.origin
+}
+async function readSites(){
+ try{
+  const rows=JSON.parse(await readFile(siteFile(),'utf8'))
+  return Array.isArray(rows)?rows.filter(row=>row&&/^site-[a-f0-9]{8}$/.test(row.id)) :[]
+ }catch(e){if(e.code==='ENOENT')return [];throw e}
+}
+async function writeSites(rows){
+ await mkdir(dir,{recursive:true})
+ const stamp=Date.now()
+ await writeFile(siteFile()+'.'+stamp,JSON.stringify(rows,null,2)+'\n',{mode:0o644})
+ await rename(siteFile()+'.'+stamp,siteFile())
+ await publishSites(rows)
+}
+export async function publishSites(rows){
+ await mkdir(dir,{recursive:true}).catch(()=>{})
+ const sites=rows||await readSites()
+ const lines=[]
+ for(const site of sites){
+  if(!existsSync(paths(site.id).cert)||!existsSync(paths(site.id).key))continue
+  lines.push([site.id,site.host,site.upstream,site.insecure?1:0].join(' '))
+ }
+ const stamp=Date.now()
+ await writeFile(listFile()+'.'+stamp,lines.join('\n')+(lines.length?'\n':''),{mode:0o644})
+ await rename(listFile()+'.'+stamp,listFile())
+}
+async function readSite(site){
+ const file=paths(site.id)
+ const base={id:site.id,title:site.title,host:site.host,upstream:site.upstream,insecure:!!site.insecure,custom:true}
+ try{
+  const cert=await readFile(file.cert,'utf8'),key=await readFile(file.key,'utf8')
+  return {...base,ready:true,...inspect(cert,key,site.host)}
+ }catch(e){
+  if(e.code==='ENOENT')return {...base,ready:false}
+  return {...base,ready:false,error:e.message||'证书无法使用'}
+ }
+}
 const pem=(text,label)=>{
  const value=String(text||'').trim()
  check(value.length>0&&value.length<=65536,label+'为空或超过 64 KB')
@@ -53,32 +107,61 @@ async function readSlot(slot){
 export async function certStatus(){
  await mkdir(dir,{recursive:true}).catch(()=>{})
  const hosts=await Promise.all(slots.map(readSlot))
- const ready=id=>hosts.find(x=>x.id===id)?.ready
+ const sites=await Promise.all((await readSites()).map(readSite))
+ await publishSites().catch(()=>{})
  const portal=hosts.find(x=>x.id==='portal')
  const needed=hosts.filter(x=>x.host&&x.id!=='core')
  const studio=(process.env.STUDIO_URL||'').replace(/\/+$/,'')
- return {hosts,https:!!portal?.host&&!!portal.ready&&needed.every(x=>x.ready),address:studio|| (portal?.host?'https://'+portal.host:'')}
+ return {hosts,sites,https:!!portal?.host&&!!portal.ready&&needed.every(x=>x.ready),address:studio|| (portal?.host?'https://'+portal.host:'')}
+}
+export async function saveSite(body){
+ const sites=await readSites()
+ check(sites.length<20||sites.some(x=>x.id===body.id),'最多添加 20 个域名')
+ const title=String(body.title||'').trim()
+ check(title&&title.length<=40,'请填写名称，不超过 40 个字')
+ const host=siteHost(body.host),upstream=siteUpstream(body.upstream)
+ check(!sites.some(x=>x.host===host&&x.id!==body.id),'这个域名已经添加过')
+ const current=body.id?sites.find(x=>x.id===body.id):null
+ check(!body.id||current,'这个域名不存在')
+ const site={id:current?.id||('site-'+randomBytes(4).toString('hex')),title,host,upstream,insecure:upstream.startsWith('https://')&&body.insecure!==false}
+ const next=current?sites.map(x=>x.id===site.id?site:x):[...sites,site]
+ if(current&&current.host!==host){await rm(paths(site.id).cert,{force:true});await rm(paths(site.id).key,{force:true})}
+ await writeSites(next)
+ return certStatus()
+}
+export async function removeSite(id){
+ const sites=await readSites()
+ check(sites.some(x=>x.id===id),'这个域名不存在')
+ await writeSites(sites.filter(x=>x.id!==id))
+ await rm(paths(id).cert,{force:true})
+ await rm(paths(id).key,{force:true})
+ await publishSites()
+ return certStatus()
 }
 export async function saveCert(body){
  const slot=slots.find(x=>x.id===body.id)
- check(slot,'未知的证书位置')
- const host=hostOf(slot)
+ const site=slot?null:(await readSites()).find(x=>x.id===body.id)
+ check(slot||site,'未知的证书位置')
+ const host=slot?hostOf(slot):site.host
  check(host,'还没有配置这个域名，请先在 .env 中填写对应地址')
  const cert=pem(body.cert,'证书'),key=pem(body.key,'私钥')
  inspect(cert,key,host)
  await mkdir(dir,{recursive:true})
- const file=paths(slot.id),stamp=Date.now()
+ const file=paths(body.id),stamp=Date.now()
  await writeFile(file.cert+'.'+stamp,cert,{mode:0o644})
  await writeFile(file.key+'.'+stamp,key,{mode:0o600})
  await rename(file.cert+'.'+stamp,file.cert)
  await rename(file.key+'.'+stamp,file.key)
+ await publishSites()
  return certStatus()
 }
 export async function removeCert(id){
- check(slots.some(x=>x.id===id),'未知的证书位置')
+ const known=slots.some(x=>x.id===id)||(await readSites()).some(x=>x.id===id)
+ check(known,'未知的证书位置')
  const file=paths(id)
  await rm(file.cert,{force:true})
  await rm(file.key,{force:true})
+ await publishSites()
  return certStatus()
 }
 export function certReady(id){

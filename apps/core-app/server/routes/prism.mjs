@@ -14,7 +14,7 @@ import {createAdminMcp} from './prism-admin-mcp.mjs'
 import {applyChange} from './prism-change.mjs'
 import {mountGuard,packageBytes} from './prism-guard.mjs'
 import {health,get,put,detect,evaluate,sha,token,check,gitOrigin} from './prism-storage.mjs'
-import {certStatus,saveCert,removeCert} from './prism-certs.mjs'
+import {certStatus,saveCert,removeCert,saveSite,removeSite,publishSites} from './prism-certs.mjs'
 
 const versions=r=>[r,...r.history||[]]
 const fresh=()=>({tests:{},grants:[],audit:[]})
@@ -36,6 +36,7 @@ export default defineApiRoutes(app=>{
  const mcp=createMcp(db,{versions,url:shareOrigin})
  const adminMcp=createAdminMcp(db,{users,root,shares,sync,repos,accounts,mcp})
  accounts.tick()
+ publishSites().catch(()=>{})
  setInterval(()=>{repos.prepare();sync.tick();accounts.tick()},60000).unref()
  const guarded=async(c,fn)=>{
  c.header('Cache-Control','no-store')
@@ -186,7 +187,10 @@ export default defineApiRoutes(app=>{
  router.get(base+'/certs',c=>guarded(c,async()=>c.json(await certStatus())))
  router.post(base+'/certs',c=>guarded(c,async()=>{
   const b=await c.req.json()
-  return c.json(b.op==='remove'?await removeCert(b.id):await saveCert(b))
+  if(b.op==='remove')return c.json(await removeCert(b.id))
+  if(b.op==='site')return c.json(await saveSite(b))
+  if(b.op==='drop')return c.json(await removeSite(b.id))
+  return c.json(await saveCert(b))
  }))
  router.get(base+'/mcp-tokens',c=>guarded(c,async()=>c.json({address:adminMcp.address(c),tokens:await adminMcp.tokens()})))
  router.post(base+'/mcp-tokens',c=>guarded(c,async()=>{

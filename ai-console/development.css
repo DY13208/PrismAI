@@ -86,7 +86,18 @@
 .certPick.picked{border-style:solid;border-color:#99d2bc;color:#237656}
 .certs .certPick input{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .certButtons{justify-content:flex-end}
+.siteHead{padding-bottom:12px}
+.siteLine{grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) 1fr 108px}
+.siteEmpty{margin:0;padding:16px 20px;color:#697486;border-top:1px solid #edf0f4}
+.siteForm{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:10px;align-items:end;padding:16px 20px;border-top:1px solid #edf0f4;background:#f8f9fb}
+.siteForm label{display:grid;gap:6px;font-size:12px;color:#687385}
+.siteForm input[type=text],.siteForm input:not([type]){height:36px;border:1px solid #dce2eb;border-radius:8px;padding:0 10px;background:white;color:#151d2c;font-size:14px}
+.siteForm .primary{height:36px;padding:0 14px}
+.siteCheck{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:13px;color:#485366}
+.siteCheck input{width:15px;height:15px}
 .certButtons button:nth-last-child(3){color:#b42318;margin-right:auto;padding:0}
+.certButtons.siteButtons button:nth-last-child(3){color:inherit;margin-right:0;padding:0 12px}
+.certButtons.siteButtons button.danger{color:#b42318;margin-right:auto;padding:0}
 .certButtons button:disabled{opacity:.45;cursor:not-allowed}
 .dev .certError{color:#b42318;margin:8px 16px;overflow-wrap:anywhere}
 @media(max-width:800px){.healthGrid{grid-template-columns:1fr}}
@@ -94,7 +105,8 @@
  .certLabels,.certIcon{display:none}
  .certProgress{margin:0;display:flex;gap:4px;align-items:center}
  .certProgress progress{margin:0 0 0 6px}
- .certRow .certLine{grid-template-columns:minmax(0,1fr) auto;padding:14px 10px;gap:10px}
+ .certRow .certLine,.siteLine{grid-template-columns:minmax(0,1fr) auto;padding:14px 10px;gap:10px}
+ .siteForm{grid-template-columns:1fr}
  .certMark{justify-self:end}
  .certExpiry{font-size:12px}
  .certEditor{padding:10px;margin:0 6px 10px}
