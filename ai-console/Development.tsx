@@ -56,7 +56,7 @@ function testOf(d:RecordInfo,v:Snapshot){
  const t=d.tests[v.version]
  return t?.source===signature(v)?t:undefined
 }
-type Props={refresh:()=>void;addSample:(r:Entry)=>void;page:number;tools:Entry[];clients:string[];keys:Key[];logs:Log[];days:number;edit:(r:Entry)=>void;go:(i:number,c?:number,p?:number)=>void;open:(r:Entry,tab?:number,v?:string)=>void;back:()=>void;route?:{id:number,tab:number,version:string}}
+type Props={refresh:()=>void;addSample:(r:Entry)=>void;page:number;tools:Entry[];clients:string[];customers:{id:number;name:string}[];keys:Key[];logs:Log[];days:number;edit:(r:Entry)=>void;go:(i:number,c?:number,p?:number)=>void;open:(r:Entry,tab?:number,v?:string)=>void;back:()=>void;route?:{id:number,tab:number,version:string}}
 export function Development(props:Props){
  const {page,tools,open,route,edit}=props
  const [,S]=useState(read),[msg,say]=useState(''),[busy,wait]=useState(false)
@@ -142,7 +142,7 @@ export function Development(props:Props){
  <div className="devHint">{live?<><ShieldCheck size={15}/>{["ZIP 自动归档至 Gitea，仓库来源锁定到提交","发布后已授权客户可下载，支持回滚","静态检查文件、路径、入口和版本，不执行脚本","MinIO 私有存储 · 在产品来源中生成 24 小时下载链接"][page-8]}</>:<><CloudOff size={15}/>本地工作空间 · {['集中管理产品来源，仓库信息仅登记','发布与回滚仅更新本机版本状态','仅做静态检查，不执行脚本，也不代替安全审计','ZIP 保存在当前浏览器，MinIO 未连接'][page-8]}</>}</div>
  {totals&&<div className="devNumbers">{totals.map(([n,v])=><div key={n}>{n}<b>{v}</b></div>)}</div>}
  {toast}
- {live&&page===8&&<Sync tools={tools} open={open} refresh={props.refresh}/>}
+ {live&&page===8&&<Sync tools={tools} open={open} refresh={props.refresh} customers={props.customers}/>}
  <PagedTable id={page} days={7} setDays={()=>{}} range={[]} setRange={()=>{}} index={idx} jump={jump} size={count} resize={resize} data={rows} heads={sections[page-8]} initial={{}} identity={x=>x.r.id+'-'+x.v.version}
  toolActions={<>{!live&&!tools.some(r=>!r.deleted&&r.pack)&&<button onClick={sample} disabled={busy}>生成本地示例</button>}<button className="primary" onClick={()=>pick(true)}><Plus size={15}/>{page===8?'绑定来源':page===9?'新建版本':page===10?'选择产品检查':'导入安装包'}</button></>}
  facets={{'类型':x=>labels[x.r.type],[extra]:x=>page===8?x.source:String(values(x)[5])}}

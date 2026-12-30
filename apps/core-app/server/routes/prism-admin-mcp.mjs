@@ -38,9 +38,9 @@ const tools=[
  tool('admin_license_save','保存授权','新建授权，或修改套餐、到期时间和暂停状态。新建时完整密钥只返回一次。',{id:str('授权编号，更新时必填'),customer:num('客户编号，新建时必填'),plan:str('体验版、专业版或旗舰版'),end:num('到期时间的毫秒时间戳，永久则不填'),paused:bool('是否暂停')}),
  tool('admin_product_save','保存产品','新建或更新产品。更换内容时必须升高版本号。',{id:num('产品编号，更新时必填'),type:num('1 专家、2 技能、3 MCP、5 系统'),name:str('名称'),identifier:str('英文标识'),version:str('版本号'),description:str('说明'),runtime:str('运行环境或交付方式'),status:str('草稿、已发布或已停用'),customerIds:{type:'array',items:{type:'integer'},description:'所属客户编号'},hash:str('已上传 ZIP 的指纹'),file:str('ZIP 文件名'),repo:{type:'object',description:'仓库来源，含 url、path、ref'},systemUrl:str('系统访问网址'),deleted:bool('删除或恢复')},['type','name','identifier','version']),
  tool('admin_product_action','产品操作','检查、发布、撤回、停用、恢复草稿，或设置授权。',{id:num('产品编号'),action:str('scan、release、status 或 grants'),version:str('版本号'),status:str('草稿或已停用'),note:str('发布说明'),grants:{type:'array',items:{type:'string'},description:'授权编号列表'},text:str('操作说明')},['id','action']),
- tool('admin_repo_add','添加同步仓库','把已有 Gitea 仓库加入自动同步。',{url:str('仓库地址'),ref:str('分支，可空')},['url']),
+ tool('admin_repo_add','添加同步仓库','把已有 Gitea 仓库加入自动同步。',{url:str('仓库地址'),ref:str('分支，可空'),customer:num('所属企业客户编号，可空')},['url']),
  tool('admin_repo_sync','立即同步','立即检查一个仓库的新提交。',{id:num('仓库编号')},['id']),
- tool('admin_repo_create','新建开发仓库','从模板新建私有仓库并开启同步。',{name:str('小写字母、数字和连字符'),description:str('说明'),members:{type:'array',items:{type:'object'},description:'[{id,name,permission}]，permission 为 read、write 或 admin'}},['name']),
+ tool('admin_repo_create','新建开发仓库','从模板新建私有仓库并开启同步。创建人默认拥有管理权限。',{name:str('小写字母、数字和连字符'),description:str('说明'),customer:num('所属企业客户编号，可空'),members:{type:'array',items:{type:'object'},description:'[{id,name,permission}]，permission 为 read、write 或 admin'}},['name']),
  tool('admin_repo_member','仓库成员','设置或移除仓库成员权限。',{id:num('仓库编号'),person:str('平台账号编号'),permission:str('read、write、admin，空则移除')},['id','person']),
  tool('admin_repo_remove','停止同步','停止同步一个仓库。已有产品和版本会保留。',{id:num('仓库编号')},['id']),
  tool('admin_bundle_save','保存组合包','新建或更新组合包，需 2 至 20 个已发布产品。',{id:num('组合包编号，更新时必填'),name:str('名称'),text:str('介绍'),items:{type:'array',items:{type:'array'},description:'[[产品编号, 版本号], ...]'}},['name','items']),
@@ -212,7 +212,7 @@ export function createAdminMcp(db,{users,root,shares,sync,repos,accounts,mcp,act
    check(row,'产品不存在',404)
    return text(await change(who,{op:'dev',id:args.id,action:args.action,version:args.version||row.data.version,status:args.status,note:args.note,grants:args.grants,text:args.text||args.action+' · '+row.data.name}))
   }
-  if(name==='admin_repo_add'){await sync.add({url:args.url,ref:args.ref});return text(await sync.list())}
+  if(name==='admin_repo_add'){await sync.add({url:args.url,ref:args.ref,customer:args.customer});return text(await sync.list())}
   if(name==='admin_repo_sync'){await sync.run(args.id,true);return text(await sync.list())}
   if(name==='admin_repo_create')return text({...await repos.create(args,who.id),list:await sync.list()})
   if(name==='admin_repo_member')return text(await repos.member(args,who.id))

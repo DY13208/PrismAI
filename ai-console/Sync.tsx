@@ -1,7 +1,7 @@
 import {api,gitOpen,gitShown} from './live'
 import {parseRepo} from './Source'
 import {downloadFile} from './Packages'
-import {CopyText,CreateRepo,Members} from './RepoDialogs'
+import {CopyText,CreateRepo,Members,RepoCustomer,type Customer} from './RepoDialogs'
 import {labels,type Entry} from './Catalog'
 import React,{useEffect,useState} from 'react'
 import {GateFrame} from './GateFrame'
@@ -9,7 +9,7 @@ import * as D from '@radix-ui/react-dialog'
 import {ArrowUpRight,ChevronDown,Download,FolderGit2,Plus,RefreshCw,Trash2,Users} from 'lucide-react'
 import './sync.css'
 type Item={path:string;type:number;name:string;version?:string;product?:number;state:string;text?:string;notes?:string[]}
-type Repo={id:number;url:string;ref:string;commit?:string;checked?:number;synced?:number;data:{items:Item[];error:string;ref?:string;author?:string;managed?:boolean}}
+type Repo={id:number;url:string;ref:string;commit?:string;checked?:number;synced?:number;data:{items:Item[];error:string;ref?:string;author?:string;managed?:boolean;customer?:number|null}}
 const states:Record<string,[string,string]>={added:['新增草稿','good'],updated:['新版本','good'],same:['已同步','plain'],changed:['需升版本号','warn'],older:['版本较低','warn'],conflict:['有冲突','warn'],failed:['未通过','bad'],skipped:['已跳过','plain'],gone:['已移出仓库','plain']}
 const attention=['changed','older','conflict','failed']
 const ago=(t?:number)=>{
@@ -17,9 +17,9 @@ const ago=(t?:number)=>{
  const m=Math.floor((Date.now()-t)/60000)
  return m<1?'刚刚检查':m<60?m+' 分钟前检查':m<1440?Math.floor(m/60)+' 小时前检查':new Date(t).toLocaleDateString('zh-CN')+' 检查'
 }
-export default function Sync({tools,open,refresh}:{tools:Entry[];open:(r:Entry,tab?:number,v?:string)=>void;refresh:()=>void}){
+export default function Sync({tools,open,refresh,customers}:{tools:Entry[];open:(r:Entry,tab?:number,v?:string)=>void;refresh:()=>void;customers:Customer[]}){
  const [repos,set]=useState<Repo[]|null>(null),[error,warn]=useState('')
- const [adding,add]=useState(false),[url,type]=useState(''),[busy,wait]=useState<number|null>(null)
+ const [adding,add]=useState(false),[url,type]=useState(''),[customer,assign]=useState<number|null>(null),[busy,wait]=useState<number|null>(null)
  const [gone,drop]=useState<Repo|null>(null)
  const [making,make]=useState(false),[team,manage]=useState<Repo|null>(null)
  const seen=React.useRef<string|null>(null)
@@ -46,7 +46,7 @@ export default function Sync({tools,open,refresh}:{tools:Entry[];open:(r:Entry,t
  async function submit(e:React.FormEvent){
   e.preventDefault()
   const {url:clean,ref}=parseRepo({url:url.trim(),ref:'',commit:'',path:''})
-  if(await act(0,{op:'add',url:clean,ref})){type('');add(false)}
+  if(await act(0,{op:'add',url:clean,ref,customer})){type('');assign(null);add(false)}
  }
  async function devkit(){try{downloadFile(await api('devkit'),'prism-dev.zip')}catch(e){warn((e as Error).message)}}
  const form=adding||repos?.length===0
@@ -56,6 +56,7 @@ export default function Sync({tools,open,refresh}:{tools:Entry[];open:(r:Entry,t
  {form&&<form onSubmit={submit}>
  <div><label htmlFor="syncUrl">{repos?.length?'已有仓库的地址':'已有仓库？填写地址直接同步'}</label><div className="syncAdd"><input id="syncUrl" autoFocus={adding} maxLength={512} placeholder={gitShown('http://127.0.0.1:13002/owner/project')} value={url} disabled={busy!==null} onChange={e=>{type(e.target.value);warn('')}}/>
  <button className="primary" disabled={!url.trim()||busy!==null}>{busy===0?'读取中':'开始同步'}</button></div>
+ <RepoCustomer customers={customers} value={customer} change={assign} disabled={busy!==null}/>
  <small>支持平台自带的 Gitea。私有仓库请先把读取权限授予 prism-bot。</small></div>
  <pre aria-label="仓库目录约定">{`skills/   每个文件夹一个技能
 experts/  每个文件夹一个专家
@@ -68,6 +69,7 @@ mcp/      每个文件夹一个 MCP`}</pre></form>}
  return <div className="syncRepo" key={r.id}>
  <div className="syncHead"><FolderGit2 size={18}/><div className="grow"><a href={gitOpen(r.url)} target="_blank" rel="noopener noreferrer">{new URL(r.url).pathname.slice(1)}<ArrowUpRight size={13}/></a>
  <span className="syncMeta">{[r.data.ref||r.ref||'默认分支',r.commit?.slice(0,8),r.data.author,ago(r.checked)].filter(Boolean).map(text=><i key={text}>{text}</i>)}</span></div>
+ <RepoCustomer compact customers={customers} value={Number.isInteger(r.data.customer)?r.data.customer!:null} change={id=>act(r.id,{op:'customer',id:r.id,customer:id})} disabled={busy!==null}/>
  {r.data.managed&&<button onClick={()=>manage(r)}><Users size={14}/>成员</button>}
  <CopyText text={'git clone '+gitShown(r.url)+'.git'} label="复制克隆命令">克隆命令</CopyText>
  <button disabled={busy!==null} onClick={()=>act(r.id,{op:'sync',id:r.id})}><RefreshCw size={14} className={busy===r.id?'spin':''}/>{busy===r.id?'同步中':'立即同步'}</button>
@@ -82,7 +84,7 @@ mcp/      每个文件夹一个 MCP`}</pre></form>}
  {i.text&&<small className={attention.includes(i.state)?'say':''}>{i.text}</small>}
  {i.notes?.map(n=><small className="say" key={n}>提醒：{n}</small>)}</div><b className={tone}>{label}</b></li>})}</ul></details>}
  </div>})}
- <CreateRepo open={making} close={()=>make(false)} created={show}/>
+ <CreateRepo open={making} close={()=>make(false)} created={show} customers={customers}/>
  <Members repo={team} close={()=>manage(null)}/>
  <D.Root open={!!gone} onOpenChange={o=>!o&&drop(null)}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}><GateFrame title="停止同步这个仓库？">
  <p>{gone&&new URL(gone.url).pathname.slice(1)} 之后的提交不再读取，已经同步的产品和版本都会保留。</p>

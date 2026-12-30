@@ -81,12 +81,16 @@ export function createRepos(db,sync,{users,accounts}){
    const live=new Set((await users.list({userIds:items.map(u=>u.id),status:'enabled',pageSize:50})).items.map(u=>u.id))
    return items.filter(u=>live.has(u.id)).map(u=>({id:u.id,account:u.username||u.email,name:u.name||''}))
   },
-  async create({name,description,members:people=[]},actor){
+  async create({name,description,members:people=[],customer},actor){
    check(/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name||'')&&name.length<=50,'仓库名请使用小写字母、数字和连字符，例如 order-tools')
    check(name!==template,'这个名称留给模板库使用')
    check(typeof (description??'')==='string'&&(description||'').length<=200,'说明不能超过 200 字')
    check(Array.isArray(people)&&people.length<=50&&people.every(p=>levels.includes(p?.permission)),'开发人员权限无效')
    people.forEach(p=>valid(p.id))
+   // The person creating the repository keeps management unless they were already given a permission.
+   if(actor&&!people.some(p=>p.id===actor))people=[...people,{id:actor,permission:'admin'}]
+   check(people.length<=50,'开发人员权限无效')
+   const assigned=await sync.customer(customer)
    check((await sync.list()).length<50,'最多同步 50 个仓库')
    await ensure()
    const made=await gitea('POST','repos/'+org+'/'+template+'/generate',{owner:org,name,description:description||'',private:true,git_content:true,default_branch:'main'})
@@ -96,7 +100,7 @@ export function createRepos(db,sync,{users,accounts}){
    // The repository exists by now, so a wrong account is reported and does not undo it.
    for(const p of people)try{await grant(base,p.id,p.permission)}catch(e){failed.push(String(p.name||p.id).slice(0,80)+'：'+(e.public?e.message:'设置失败'))}
    const url=gitHome+'/'+org+'/'+name
-   await sync.add({url})
+   await sync.add({url,customer:assigned})
    await db('prism.audit').insert({actor,event:'新建仓库 · '+org+'/'+name+' · '+people.length+' 名开发人员'})
    return {url,failed}
   },

@@ -17,6 +17,13 @@ export function createSync(db,{versions,fresh,report}){
  // Created here and not in scripts/prism.sql, which only runs on an empty database.
  let setup
  const ready=()=>setup??=db.raw("CREATE TABLE IF NOT EXISTS prism.repos(id integer generated always as identity primary key, url text unique not null, ref text not null default '', commit text, checked timestamptz, synced timestamptz, data jsonb not null)").catch(e=>{setup=undefined;throw e})
+ async function customerId(value){
+  if(value===undefined||value===null||value==='')return null
+  check(Number.isInteger(value),'请选择企业客户')
+  const row=await db('prism.customers').where({id:value}).first()
+  check(row&&!row.data.deleted,'客户不存在或已删除')
+  return value
+ }
  async function place(repo,at,found){
   const folder=found.path.split('/').pop()||at.name
   const item={path:found.path,type:found.type,name:folder}
@@ -52,6 +59,12 @@ export function createSync(db,{versions,fresh,report}){
      name:info.display||!r?info.name:r.name,version:item.version,description:info.description||r?.description||'',runtime:info.runtime||r?.runtime||defaults[found.type],
      history:r?versions({...r}).map(v=>({...v,history:undefined})):[],
      repo:{url:repo.url,ref:at.ref,commit:at.commit,path:found.path},saved:Date.now()}
+    // A repository belongs to one customer. Only a product created by this sync inherits that customer.
+    if(!r){
+     const customer=repo.data?.customer
+     const row=Number.isInteger(customer)?await tx('prism.customers').where({id:customer}).first():null
+     x.customerIds=row&&!row.data.deleted?[customer]:[]
+    }
     if(r&&r.status!=='已停用')x.status='草稿'
     delete x.mirror;delete x.link
     await put(zip)
@@ -103,19 +116,29 @@ export function createSync(db,{versions,fresh,report}){
  const list=async()=>(await ready(),db('prism.repos').orderBy('id').select('id','url','ref','commit','data',db.raw('(extract(epoch from checked)*1000)::float8 as checked'),db.raw('(extract(epoch from synced)*1000)::float8 as synced')))
  return {
   list,run,
-  async add({url,ref}){
+  customer:customerId,
+  async add({url,ref,customer}){
    const u=new URL(stored(url))
    // A branch page's address names the branch; a folder page's does too, but the whole repository is followed.
    const [owner,name,src,kind,...rest]=u.pathname.split('/').filter(Boolean).map(decodeURIComponent)
    check(owner&&name,'请填写完整的仓库地址')
    const clean=u.origin+'/'+owner+'/'+name.replace(/\.git$/i,'')
    const branch=String(ref||(src==='src'&&kind==='branch'&&rest[0])||'').slice(0,180)
+   const assigned=await customerId(customer)
    check(!(await list()).some(r=>same(r.url,clean)),'这个仓库已经添加过')
    check((await list()).length<50,'最多同步 50 个仓库')
    const {managed}=await locate({url:clean,ref:branch},true)
-   const [{id}]=await db('prism.repos').insert({url:clean,ref:branch,data:{items:[],error:'',managed}}).returning('id')
+   const [{id}]=await db('prism.repos').insert({url:clean,ref:branch,data:{items:[],error:'',managed,customer:assigned}}).returning('id')
    await run(id,true)
    return id
+  },
+  async assign(id,customer){
+   await ready()
+   check(Number.isInteger(id),'仓库记录不存在',404)
+   const row=await db('prism.repos').where({id}).first()
+   check(row,'仓库记录不存在',404)
+   const assigned=await customerId(customer)
+   await db('prism.repos').where({id}).update({data:{...row.data,customer:assigned}})
   },
   async remove(id){await ready();check(await db('prism.repos').where({id}).del(),'仓库记录不存在',404)},
   async tick(){

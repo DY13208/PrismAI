@@ -7,7 +7,8 @@ const page=fs.readFileSync('preview.html')
 const now=Date.now(),url='http://127.0.0.1:13002/team/prism-products'
 const tool=(id,type,name,identifier,version)=>({id,type,name,identifier,version,status:'草稿',owner:'dev',contact:'',email:'',description:'d',runtime:'WorkBuddy',deleted:false,saved:now,history:[],pack:{hash:'a'.repeat(64),file:'a.zip',size:9,files:1,name,path:'SKILL.md',version},repo:{url,ref:'main',commit:'b'.repeat(40),path:'skills/'+name}})
 let tools=[],repos=[],fail=false,team={u1:'write','gitea:old-dev':'read'}
-const staff=[{id:'u1',account:'xiaoming',name:'王小明'},{id:'u2',account:'lihua',name:'李华'},{id:'u3',account:'zhang.wei',name:''}]
+const staff=[{id:'u0',account:'admin',name:'管理员'},{id:'u1',account:'xiaoming',name:'王小明'},{id:'u2',account:'lihua',name:'李华'},{id:'u3',account:'zhang.wei',name:''}]
+const customers=[{id:0,name:'广州云帆电商有限公司',deleted:false}]
 const item=(o)=>({notes:[],text:'',...o})
 const synced=()=>({id:1,url,ref:'',commit:'9f8e7d6c5b4a',checked:Date.now(),synced:Date.now(),data:{managed:true,error:'',ref:'main',author:'xiaoming',items:[
  item({path:'experts/price',type:1,name:'行情价管家',version:'1.0.0',product:0,state:'added',notes:['找不到头像文件 avatars/expert.png']}),
@@ -21,7 +22,7 @@ const server=http.createServer(async(q,s)=>{
  if(q.url==='/'){s.setHeader('Content-Type','text/html');return s.end('<style>*{margin:0}iframe{border:0;width:100vw;height:100vh}</style><iframe data-prism-user="t" src="/frame"></iframe>')}
  const path=q.url.split('/admin/')[1]||''
  let b='';for await(const c of q)b+=c
- if(path==='state')return send({revision:1,git:'http://192.168.0.9:13002',catalog:{people:[],tools},dev:Object.fromEntries(tools.map(t=>[t.id,{tests:{},grants:[],audit:[]}])),keys:[],logs:[]})
+ if(path==='state')return send({revision:1,git:'http://192.168.0.9:13002',me:{id:'u0',name:'管理员',account:'admin'},catalog:{people:customers,tools},dev:Object.fromEntries(tools.map(t=>[t.id,{tests:{},grants:[],audit:[]}])),keys:[],logs:[]})
  if(path==='logs')return send([])
  if(path==='devkit'){s.setHeader('Content-Type','application/zip');return s.end('zip')}
  if(path.startsWith('developers'))return send(staff)
@@ -31,9 +32,10 @@ const server=http.createServer(async(q,s)=>{
   if(q.method==='POST'){
    if(fail)return send({error:'找不到仓库，请核对地址，并把读取权限授予 prism-bot'},404)
    const {op,...rest}=JSON.parse(b)
-   if(op==='create'){assert.deepEqual(rest.members,[{id:'u2',name:'李华',permission:'write'}]);repos=[{...synced(),url:'http://127.0.0.1:13002/prism/'+rest.name,data:{managed:true,items:[],error:'还没有技能、专家或 MCP。按 skills/、experts/、mcp/ 放好并推送后，会自动出现在这里'}}];return send({url:repos[0].url,failed:['小陈：找不到这个账号，或账号已停用'],list:repos})}
+   if(op==='create'){assert.equal(rest.customer,0);assert.deepEqual(rest.members,[{id:'u0',name:'管理员',permission:'admin'},{id:'u2',name:'李华',permission:'write'}]);repos=[{...synced(),url:'http://127.0.0.1:13002/prism/'+rest.name,data:{managed:true,customer:0,items:[],error:'还没有技能、专家或 MCP。按 skills/、experts/、mcp/ 放好并推送后，会自动出现在这里'}}];return send({url:repos[0].url,failed:['小陈：找不到这个账号，或账号已停用'],list:repos})}
    if(op==='member'){if(rest.permission)team[rest.person]=rest.permission;else delete team[rest.person];return send(members())}
-   if(op==='add'){assert.equal(rest.url,url);tools=[tool(0,1,'行情价管家','expert.price','1.0.0'),tool(1,2,'order-report','skill.order-report','1.3.0')];repos=[synced()]}
+   if(op==='customer'){repos=repos.map(r=>r.id===rest.id?{...r,data:{...r.data,customer:rest.customer}}:r)}
+   if(op==='add'){assert.equal(rest.url,url);assert.equal(rest.customer,null);tools=[tool(0,1,'行情价管家','expert.price','1.0.0'),tool(1,2,'order-report','skill.order-report','1.3.0')];repos=[synced()]}
    if(op==='sync')await new Promise(r=>setTimeout(r,400)),repos=[synced()]
    if(op==='remove')repos=[]
   }
@@ -55,16 +57,17 @@ try{
  const d=f.getByRole('dialog')
  await d.getByLabel('仓库名').fill('Bad Name');assert(await d.getByRole('button',{name:'创建仓库'}).isDisabled())
  const pick=async(label,level)=>{await d.getByLabel(label).click();await f.getByRole('listbox',{name:label}).getByRole('option',{name:level}).click()}
- await d.getByLabel('仓库名').fill('order-tools');await d.getByLabel('说明').fill('订单工具');await d.getByLabel('李华 的权限').waitFor();assert.equal(await d.getByLabel('李华 的权限').innerText(),'未加入');assert.equal(await d.getByRole('link',{name:'查看模板库'}).count(),0);await pick('李华 的权限','可推送');assert.equal(await d.getByRole('button',{name:'去账号管理添加人员'}).count(),1)
+ await d.getByLabel('仓库名').fill('order-tools');await d.getByLabel('说明').fill('订单工具');await d.getByLabel('管理员 的权限').waitFor();assert.match(await d.getByLabel('管理员 的权限').innerText(),/管理/);assert.equal(await d.getByLabel('李华 的权限').count(),0);await d.getByRole('button',{name:'所属客户'}).click();await f.getByRole('button',{name:'广州云帆电商有限公司'}).click();await d.getByRole('button',{name:'添加开发人员'}).click();await f.getByRole('option',{name:/李华/}).click();await d.getByLabel('李华 的权限').waitFor();assert.equal(await d.getByRole('link',{name:'查看模板库'}).count(),0);assert.equal(await f.getByRole('button',{name:'去账号管理添加人员'}).count(),1);await f.getByLabel('搜索开发人员').press('Escape')
  await p.waitForTimeout(250);await p.screenshot({path:'repo-create.png'})
  await d.getByRole('button',{name:'创建仓库'}).click();await d.locator('.cloneLine code').filter({hasText:'git clone http://192.168.0.9:13002/prism/order-tools.git'}).waitFor();assert(!await d.getByText('只能在本机').count());assert.match(await d.locator('.repoPrompt pre').innerText(),/AGENTS\.md/);assert.match(await d.locator('.repoPrompt pre').innerText(),/仓库说明：订单工具/);await d.getByRole('button',{name:'复制开发提示词'}).waitFor()
  await p.waitForTimeout(200);await p.screenshot({path:'repo-created.png'});await d.getByRole('button',{name:'完成'}).click()
  await s.getByText('会自动出现在这里').waitFor();assert.equal(await s.locator('.syncError').count(),0);assert.equal(await s.locator('.syncEmpty code').count(),3)
+ await s.getByRole('button',{name:'更改所属客户'}).filter({hasText:'广州云帆电商有限公司'}).waitFor()
  await s.getByRole('button',{name:'成员'}).click();await d.getByLabel('王小明 的权限').waitFor();assert.match(await d.getByLabel('王小明 的权限').innerText(),/可推送/);assert.match(await d.getByLabel('old-dev 的权限').innerText(),/只读/)
- await pick('李华 的权限','只读');await d.getByLabel('李华 的权限').filter({hasText:'只读'}).waitFor();await p.waitForTimeout(250);await p.screenshot({path:'repo-members.png'})
+ await d.getByRole('button',{name:'添加开发人员'}).click();await f.getByRole('option',{name:/李华/}).click();await d.getByLabel('李华 的权限').waitFor();await pick('李华 的权限','只读');await d.getByLabel('李华 的权限').filter({hasText:'只读'}).waitFor();await p.waitForTimeout(250);await p.screenshot({path:'repo-members.png'})
  await pick('王小明 的权限','未加入');await p.waitForTimeout(150);assert.deepEqual(team,{'gitea:old-dev':'read',u2:'read'})
  await d.getByRole('button',{name:'完成'}).click();await p.screenshot({path:'repo-new-row.png'})
- await s.getByRole('button',{name:'新建仓库'}).click();await d.getByRole('button',{name:'去账号管理添加人员'}).click();await f.getByRole('heading',{name:'账号管理'}).waitFor();assert.equal(await d.count(),0)
+ await s.getByRole('button',{name:'新建仓库'}).click();await d.getByRole('button',{name:'添加开发人员'}).click();await f.getByRole('button',{name:'去账号管理添加人员'}).click();await f.getByRole('heading',{name:'账号管理'}).waitFor();assert.equal(await d.count(),0)
  await f.locator('aside').getByRole('button',{name:'代码仓库'}).click();await s.getByRole('button',{name:'新建仓库'}).waitFor()
  await s.getByRole('button',{name:'移除仓库'}).click();await d.getByRole('button',{name:'停止同步'}).click()
  fail=true

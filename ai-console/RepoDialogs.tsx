@@ -1,9 +1,11 @@
-import {api,gitOpen,gitShown,gitLocal} from './live'
-import React,{useEffect,useState} from 'react'
+import {api,cloud,gitOpen,gitShown,gitLocal} from './live'
+import React,{useEffect,useMemo,useState} from 'react'
+import {motion,AnimatePresence} from 'motion/react'
 import {GateFrame} from './GateFrame'
 import * as D from '@radix-ui/react-dialog'
-import {Check,ChevronDown,Copy,Search,UserPlus} from 'lucide-react'
+import {Check,ChevronDown,Copy,Plus,Search,UserPlus} from 'lucide-react'
 import * as Pop from '@radix-ui/react-popover'
+export type Customer={id:number;name:string}
 type Person={id:string;account:string;name:string}
 type Member=Person&{permission:string}
 const levels=[['','未加入'],['read','只读'],['write','可推送'],['admin','管理']]
@@ -57,31 +59,79 @@ export function CopyText({text,label,children='复制'}:{text:string;label:strin
  <footer><D.Close className="primary">完成</D.Close></footer></GateFrame>
  </D.Content></D.Portal></D.Root></>
 }
-/** Everyone with an account of the platform, each with a permission; those already chosen come first. */
-function People({value,chosen=[],change,busy,leave}:{value:Record<string,string>;chosen?:Person[];change:(p:Person,level:string)=>void;busy:boolean;leave:()=>void}){
- const [all,set]=useState<Person[]|null>(null),[q,find]=useState(''),[error,warn]=useState('')
- const [first]=useState(()=>chosen),had=(p:Person)=>first.some(f=>f.id===p.id)
- useEffect(()=>{const t=setTimeout(()=>api('developers?q='+encodeURIComponent(q)).then(r=>{set(r);warn('')}).catch(e=>warn(e.message)),q?250:0);return()=>clearTimeout(t)},[q])
- const missing=q?[]:first.filter(f=>all&&!all.some(p=>p.id===f.id))
- const rows=[...missing,...all||[]].sort((a,b)=>Number(had(b))-Number(had(a)))
- return <div className="people">
- {(q||rows.length>6)&&<label className="peopleFind"><Search size={14}/><input aria-label="搜索开发人员" placeholder="搜索账号或姓名" value={q} onChange={e=>find(e.target.value)}/></label>}
+const labelOf=(p:Person)=>p.name||p.account
+/** Selected people stay visible as avatars. Everyone else is found from the add button, so a long list cannot hide them. */
+function People({value,chosen=[],known={},change,busy,leave}:{value:Record<string,string>;chosen?:Person[];known?:Record<string,Person>;change:(p:Person,level:string)=>void;busy:boolean;leave:()=>void}){
+ const [all,set]=useState<Person[]|null>(null),[q,find]=useState(''),[error,warn]=useState(''),[open,show]=useState(false)
+ useEffect(()=>{const t=setTimeout(()=>api('developers?q='+encodeURIComponent(q)).then((r:Person[])=>{set(r.map(p=>({...p,id:String(p.id)})));warn('')}).catch(e=>warn(e.message)),q?250:0);return()=>clearTimeout(t)},[q])
+ const book=useMemo(()=>{
+  const next:Record<string,Person>={...known}
+  for(const p of chosen)next[String(p.id)]={...p,id:String(p.id)}
+  for(const p of all||[])next[String(p.id)]=p
+  return next
+ },[all,chosen,known])
+ const selected=Object.keys(value).filter(id=>value[id]).map(id=>book[id]||{id,account:id,name:''})
+ const query=q.trim().toLowerCase()
+ const choices=(all||[]).filter(p=>!query||labelOf(p).toLowerCase().includes(query)||p.account.toLowerCase().includes(query))
+  .sort((a,b)=>Number(!!value[b.id])-Number(!!value[a.id]))
+ return <div className="peoplePick">
+ <div className="peopleAvatars">
+  <AnimatePresence initial={false}>
+  {selected.map(p=><motion.div layout key={p.id} className="peopleAvatar" initial={{opacity:0,scale:.92}} animate={{opacity:1,scale:1}} exit={{opacity:0,scale:.92}} transition={{duration:.16}}>
+   <i aria-hidden="true">{labelOf(p).slice(0,1).toUpperCase()}</i>
+   <span title={labelOf(p)}>{labelOf(p)}</span>
+   <Level name={labelOf(p)} value={value[p.id]} busy={busy} change={level=>change(p,level)}/>
+  </motion.div>)}
+  </AnimatePresence>
+  <div className="peopleAddWrap">
+   <Pop.Root open={open} onOpenChange={next=>{show(next);if(!next)find('')}}>
+    <Pop.Trigger type="button" className={open?'peoplePlus on':'peoplePlus'} aria-label="添加开发人员" disabled={busy}><i aria-hidden="true"><Plus size={20}/></i><span>添加</span></Pop.Trigger>
+    <Pop.Portal><Pop.Content className="peopleDrop" role="listbox" aria-label="可选开发人员" align="start" sideOffset={8} collisionPadding={12}>
+     <label className="peopleFind"><Search size={14}/><input aria-label="搜索开发人员" placeholder="搜索账号或姓名" value={q} autoFocus onChange={e=>find(e.target.value)}/></label>
+     <div className="peopleDropList">
+      {choices.map(p=>{const on=!!value[p.id];return <button type="button" role="option" aria-selected={on} key={p.id} disabled={busy} onClick={()=>change(p,on?'':'write')}>
+       <i aria-hidden="true">{labelOf(p).slice(0,1).toUpperCase()}</i>
+       <span><b>{labelOf(p)}</b>{p.name&&<small>{p.account}</small>}</span>
+       <em className={on?'on':''}>{on&&<Check size={12} strokeWidth={3}/>}</em>
+      </button>})}
+      {all&&!choices.length&&<p>{query?'没有找到匹配的账号。':'平台里还没有其他人员。'}</p>}
+     </div>
+     <button type="button" className="peopleAdd" onClick={()=>{leave();window.dispatchEvent(new Event('prism:accounts'))}}><UserPlus size={14}/>去账号管理添加人员</button>
+    </Pop.Content></Pop.Portal>
+   </Pop.Root>
+  </div>
+ </div>
  {error&&<p role="alert" className="dangerText">{error}</p>}
- <ul>{rows.map(p=><li key={p.id}><i aria-hidden="true">{(p.name||p.account).slice(0,1).toUpperCase()}</i><span>{p.name||p.account}{p.name&&<small>{p.account}</small>}</span>
- <Level name={p.name||p.account} value={value[p.id]||''} busy={busy} change={level=>change(p,level)}/></li>)}</ul>
- {all&&!rows.length&&<p>{q?'没有找到匹配的账号。':'平台里还没有其他人员。'}</p>}
- <button type="button" className="peopleAdd" onClick={()=>{leave();window.dispatchEvent(new Event('prism:accounts'))}}><UserPlus size={14}/>去账号管理添加人员</button>
  </div>
 }
-export function CreateRepo({open,close,created}:{open:boolean;close:()=>void;created:(list:any[])=>void}){
- const [name,call]=useState(''),[description,tell]=useState(''),[people,pick]=useState<Record<string,Person&{permission:string}>>({})
+export function RepoCustomer({customers,value,change,disabled,compact}:{customers:Customer[];value:number|null;change:(id:number|null)=>void;disabled?:boolean;compact?:boolean}){
+ const [open,set]=useState(false),[q,find]=useState('')
+ const current=customers.find(c=>c.id===value)
+ const rows=customers.filter(c=>c.name.toLowerCase().includes(q.trim().toLowerCase()))
+ return <div className={compact?'repoCustomer compact':'repoCustomer'}>{!compact&&'所属客户'}
+ <Pop.Root open={open} onOpenChange={next=>{set(next);find('')}}>
+  <Pop.Trigger type="button" aria-label={compact?'更改所属客户':'所属客户'} disabled={disabled}>{current?.name||(compact?'指定客户':'选择客户（可选）')}<ChevronDown size={16}/></Pop.Trigger>
+  <Pop.Portal><Pop.Content className="customerOptions" aria-label="可选客户" align="start" sideOffset={5} collisionPadding={12}>
+   <input aria-label="搜索客户" placeholder="搜索客户" value={q} onChange={e=>find(e.target.value)}/>
+   <div className="customerChoices">
+    <button type="button" disabled={disabled} onClick={()=>{change(null);set(false)}}><span>不指定客户</span></button>
+    {rows.map(c=><button type="button" key={c.id} title={c.name} disabled={disabled} onClick={()=>{change(c.id);set(false)}}><span>{c.name}</span>{c.id===value&&<Check size={14}/>}</button>)}
+    {!customers.length&&<p>请先新增企业客户</p>}
+    {!!customers.length&&!rows.length&&<p>没有匹配的客户</p>}
+   </div>
+  </Pop.Content></Pop.Portal>
+ </Pop.Root>
+ {!compact&&<small>一个仓库对应一家客户。之后新同步的产品会记到这家客户，已经在平台里的产品不会改。</small>}</div>
+}
+export function CreateRepo({open,close,created,customers}:{open:boolean;close:()=>void;created:(list:any[])=>void;customers:Customer[]}){
+ const [name,call]=useState(''),[description,tell]=useState(''),[people,pick]=useState<Record<string,Person&{permission:string}>>({}),[customer,assign]=useState<number|null>(null)
  const [busy,wait]=useState(false),[error,warn]=useState(''),[made,done]=useState<{url:string;failed:string[]}|null>(null)
- useEffect(()=>{if(open){call('');tell('');pick({});warn('');done(null)}},[open])
+ useEffect(()=>{if(open){call('');tell('');assign(null);warn('');done(null);const me=cloud.me;pick(me?{[me.id]:{id:me.id,name:me.name,account:me.account,permission:'admin'}}:{})}},[open])
  const bad=!!name&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
  async function submit(e:React.FormEvent){
   e.preventDefault();wait(true);warn('')
   try{
-   const {list,...out}=await api('repos',{op:'create',name,description:description.trim(),members:Object.values(people).filter(p=>p.permission).map(({id,name,account,permission})=>({id,name:name||account,permission}))})
+   const {list,...out}=await api('repos',{op:'create',name,description:description.trim(),customer,members:Object.values(people).filter(p=>p.permission).map(({id,name,account,permission})=>({id,name:name||account,permission}))})
    done(out);created(list)
   }catch(e){warn((e as Error).message)}finally{wait(false)}
  }
@@ -99,15 +149,16 @@ export function CreateRepo({open,close,created}:{open:boolean;close:()=>void;cre
  <label>仓库名<input autoFocus required maxLength={50} placeholder="例如 order-tools" value={name} disabled={busy} aria-invalid={bad} onChange={e=>{call(e.target.value.trim());warn('')}}/></label>
  {bad&&<p className="dangerText">请使用小写字母、数字和连字符。</p>}
  <label>说明（可选）<input maxLength={200} placeholder="这个项目做什么" value={description} disabled={busy} onChange={e=>tell(e.target.value)}/></label>
+ <RepoCustomer customers={customers} value={customer} change={assign} disabled={busy}/>
  <div className="peopleTitle">开发人员</div>
- <People value={Object.fromEntries(Object.values(people).map(p=>[p.id,p.permission]))} busy={busy} leave={close} change={(p,permission)=>pick({...people,[p.id]:{...p,permission}})}/>
+ <People value={Object.fromEntries(Object.values(people).map(p=>[p.id,p.permission]))} known={people} busy={busy} leave={close} change={(p,permission)=>pick(permission?{...people,[p.id]:{...p,permission}}:(Object.fromEntries(Object.entries(people).filter(([id])=>id!==p.id)) as typeof people))}/>
  {error&&<p role="alert" className="dangerText">{error}</p>}
  <footer><button type="button" disabled={busy} onClick={close}>取消</button><button className="primary" disabled={busy||!name||bad}>{busy?'创建中':'创建仓库'}</button></footer></form>}
  </GateFrame></D.Content></D.Portal></D.Root>
 }
 export function Members({repo,close}:{repo:{id:number;url:string}|null;close:()=>void}){
  const [people,set]=useState<Member[]|null>(null),[busy,wait]=useState(false),[error,warn]=useState('')
- useEffect(()=>{set(null);warn('');if(repo)api('repos/'+repo.id+'/members').then(set).catch(e=>warn(e.message))},[repo])
+ useEffect(()=>{set(null);warn('');if(repo)api('repos/'+repo.id+'/members').then((rows:Member[])=>set(rows.map(p=>({...p,id:String(p.id)})))).catch(e=>warn(e.message))},[repo])
  async function change(who:Person,level:string){
   wait(true);warn('')
   try{

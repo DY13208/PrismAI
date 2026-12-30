@@ -102,7 +102,8 @@ export default defineApiRoutes(app=>{
  const keys=await tx('prism.licenses').orderBy('data','asc').pluck('data')
  return {revision:rev.value,catalog:{people,tools:products.map(p=>p.data)},dev:Object.fromEntries(products.map(p=>[p.id,p.dev])),keys}
  })
- return c.json({...data,git:gitOrigin(),logs:await logs()})
+ const me=await users.get(c.get('auth').user.id)
+ return c.json({...data,git:gitOrigin(),logs:await logs(),me:me&&{id:String(me.id),name:me.name||'',account:me.username||me.email||''}})
  }))
  router.get(base+'/evaluation/:id/:version',c=>guarded(c,async()=>{
   const row=await db('prism.products').where({id:Number(c.req.param('id'))}).first()
@@ -175,6 +176,7 @@ export default defineApiRoutes(app=>{
  if(b.op==='create')return c.json({...await repos.create(b,actor),list:await sync.list()})
  if(b.op==='member')return c.json(await repos.member(b,actor))
  if(b.op==='add')await sync.add(b)
+ else if(b.op==='customer')await sync.assign(b.id,b.customer)
  else{
  check(Number.isInteger(b.id)&&['sync','remove'].includes(b.op),'未知操作')
  await (b.op==='sync'?sync.run(b.id,true):sync.remove(b.id))

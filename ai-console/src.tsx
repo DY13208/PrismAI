@@ -362,7 +362,7 @@ return <div className={compact?'app small':'app'}>
 {!route&&page===15&&<Accounts/>}
 {sharing&&<ProductShare product={sharing} status={publication(sharing)} keys={keys} clients={clients} close={()=>setSharing(null)} refresh={()=>reread().catch(()=>{})}/>}
 {!route&&(page===13||page===14)&&<Shares key={page} page={page} keys={keys} clients={clients} go={go} refresh={()=>{reread().catch(()=>{})}}/>}
-{(route||page>=8&&page<=12)&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
+{(route||page>=8&&page<=12)&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} customers={people.filter(p=>!p.deleted).map(p=>({id:p.id,name:p.name}))} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
 <div hidden={!!route}>{page===0?<Overview clients={clients} live={people.map(r=>!r.deleted)} logs={logs} go={go} detail={detail} open={M} people={people} licenses={keys}/>:null}
 {analytics&&!route&&live&&<div className="vh vhAnalysis"><div className="vhTabs"><button aria-pressed={!reportTool} onClick={()=>showReport(null)}>用量概览</button><button disabled={!products.length} aria-pressed={!!reportTool} onClick={()=>{if(!reportTool||reportTool.deleted)inspectReport(products[0].p)}}>评测报告</button></div>
  {reportTool&&!reportTool.deleted&&reportRow&&<section><div className="vhPair">
