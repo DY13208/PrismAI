@@ -288,10 +288,16 @@ async function readCertZip(file:File){
 function Certs(){
  const [info,set]=useState<{hosts:CertHost[],sites?:CertHost[],https:boolean,address:string}|null>(null)
  const [draft,setDraft]=useState({title:'',host:'',upstream:'https://',insecure:true})
+ const [editing,setEditing]=useState('')
  const [error,warn]=useState(''),[busy,wait]=useState('')
  const [files,setFiles]=useState<Record<string,{cert?:File,key?:File}>>({})
  const [active,setActive]=useState(''),[split,setSplit]=useState<Record<string,boolean>>({})
  function toggle(id:string){setActive(id);setFiles({});setSplit({});warn('')}
+ function startEdit(site:CertHost){
+  setEditing(site.id);toggle('')
+  setDraft({title:site.title,host:site.host,upstream:site.upstream||'https://',insecure:site.insecure!==false})
+ }
+ function cancelEdit(){setEditing('');setDraft({title:'',host:'',upstream:'https://',insecure:true});warn('')}
  function refresh(){
   if(!live){
    const hosts=['portal','core','git','share'].map((id,i)=>({id,title:['工作台','Core','代码仓库','客户分享'][i],host:id+'.example.com',ready:i!==1,expires:i!==1?'2027/03/25 15:59:59':undefined}))
@@ -327,9 +333,14 @@ function Certs(){
   finally{wait('')}
  }
  async function addSite(e:React.FormEvent){
-  e.preventDefault();wait('site');warn('')
-  try{set(await api('certs',{op:'site',...draft}));setDraft({title:'',host:'',upstream:'https://',insecure:true})}
-  catch(e:any){warn(e.message)}
+  e.preventDefault()
+  const current=(info?.sites||[]).find(x=>x.id===editing)
+  if(current&&current.host!==draft.host&&current.ready&&!confirm('修改域名后，已上传的证书会移除，需要重新上传。继续吗？'))return
+  wait('site');warn('')
+  try{
+   set(await api('certs',{op:'site',...(editing?{id:editing}:{}),...draft}))
+   setEditing('');setDraft({title:'',host:'',upstream:'https://',insecure:true})
+  }catch(e:any){warn(e.message)}
   finally{wait('')}
  }
  async function dropSite(id:string){
@@ -418,8 +429,11 @@ function Certs(){
       <div className="certMeta"><strong>{host.title}</strong><span title={host.host}>{host.host}</span></div>
       <span className="certExpiry" title={host.upstream}>{host.upstream}</span>
       <span className={'certMark'+(host.error?' bad':host.ready?' on':' pending')}>{state}</span>
-      <button className={'certToggle'+(!host.ready&&!expanded?' todo':'')} aria-expanded={expanded} disabled={!!busy} onClick={()=>toggle(expanded?'':id)}>
-       {expanded?'收起':host.ready?'管理证书':'上传证书'}<ChevronRight size={14}/></button>
+      <div className="siteActions">
+       <button className="certToggle" disabled={!!busy} onClick={()=>startEdit(host)}>编辑</button>
+       <button className={'certToggle'+(!host.ready&&!expanded?' todo':'')} aria-expanded={expanded} disabled={!!busy} onClick={()=>toggle(expanded?'':id)}>
+        {expanded?'收起':host.ready?'管理证书':'上传证书'}<ChevronRight size={14}/></button>
+      </div>
      </div>
      {host.error&&<div className="certError">{host.error}</div>}
      {expanded&&<div className="certEditor">
@@ -437,10 +451,14 @@ function Certs(){
    })}
    {!(info?.sites||[]).length&&<p className="siteEmpty">还没有额外的域名。</p>}
    <form className="siteForm" onSubmit={addSite}>
+    {editing&&<p className="siteEditNote">正在编辑「{(info?.sites||[]).find(x=>x.id===editing)?.title||'这个域名'}」</p>}
     <label>名称<input type="text" aria-label="站点名称" maxLength={40} placeholder="例如 Liangce API" value={draft.title} disabled={!live||!!busy} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
     <label>域名<input type="text" aria-label="站点域名" maxLength={253} placeholder="open.liangce.ai" value={draft.host} disabled={!live||!!busy} onChange={e=>setDraft({...draft,host:e.target.value.trim().toLowerCase()})}/></label>
     <label>内部地址<input type="text" aria-label="内部地址" maxLength={200} placeholder="https://192.168.0.188:18743" value={draft.upstream} disabled={!live||!!busy} onChange={e=>setDraft({...draft,upstream:e.target.value.trim()})}/></label>
-    <button className="primary" disabled={!live||!!busy||!draft.title||!draft.host||!draft.upstream}>添加</button>
+    <div className="siteFormButtons">
+     {editing&&<button type="button" disabled={!!busy} onClick={cancelEdit}>取消</button>}
+     <button className="primary" disabled={!live||!!busy||!draft.title||!draft.host||!draft.upstream}>{editing?'保存':'添加'}</button>
+    </div>
     <label className="siteCheck"><input type="checkbox" checked={draft.insecure} disabled={!live||!!busy} onChange={e=>setDraft({...draft,insecure:e.target.checked})}/>内部地址使用不受信任的证书时，仍然转发</label>
    </form>
   </div>

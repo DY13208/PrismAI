@@ -87,7 +87,11 @@
 .certs .certPick input{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .certButtons{justify-content:flex-end}
 .siteHead{padding-bottom:12px}
-.siteLine{grid-template-columns:minmax(0,1.2fr) minmax(0,1.2fr) 1fr 108px}
+.siteLine{grid-template-columns:minmax(0,1.1fr) minmax(0,1.1fr) 1fr 168px}
+.siteActions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.siteEditNote{grid-column:1/-1;margin:0;color:#485366;font-size:13px}
+.siteFormButtons{display:flex;align-items:center;gap:8px}
+.siteFormButtons button{height:36px;padding:0 14px}
 .siteEmpty{margin:0;padding:16px 20px;color:#697486;border-top:1px solid #edf0f4}
 .siteForm{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:10px;align-items:end;padding:16px 20px;border-top:1px solid #edf0f4;background:#f8f9fb}
 .siteForm label{display:grid;gap:6px;font-size:12px;color:#687385}
@@ -106,6 +110,7 @@
  .certProgress{margin:0;display:flex;gap:4px;align-items:center}
  .certProgress progress{margin:0 0 0 6px}
  .certRow .certLine,.siteLine{grid-template-columns:minmax(0,1fr) auto;padding:14px 10px;gap:10px}
+ .siteActions{justify-content:flex-end;flex-wrap:wrap}
  .siteForm{grid-template-columns:1fr}
  .certMark{justify-self:end}
  .certExpiry{font-size:12px}

@@ -44,6 +44,11 @@ assert.equal(listed[2],'https://192.168.0.188:18743')
 assert.equal(listed[3],'1')
 
 const siteId=info.sites[0].id
+info=await saveSite({id:siteId,title:'API Token',host:'open.example.com',upstream:'https://192.168.0.188:18743',insecure:false})
+assert.equal(info.sites[0].title,'API Token')
+assert.equal(info.sites[0].insecure,false)
+assert.equal(info.sites[0].ready,true)
+assert.equal((await readFile(join(dir,'sites.list'),'utf8')).trim().split(' ')[3],'0')
 info=await saveSite({id:siteId,title:'Liangce API',host:'api.example.com',upstream:'http://192.168.0.188:18740'})
 assert.equal(info.sites[0].ready,false)
 assert.equal((await readFile(join(dir,'sites.list'),'utf8')).trim(),'')
