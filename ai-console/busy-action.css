@@ -1,0 +1,17 @@
+/* Saving feedback shared by the create / add / confirm dialogs. */
+.busyDots{display:inline-block;min-width:1.15em;text-align:left}
+@media(prefers-reduced-motion:no-preference){
+ .busyDots::after{content:"";display:inline-block;width:1.15em;animation:busyDots 1.15s steps(4,end) infinite}
+ @keyframes busyDots{0%{content:""}25%{content:"."}50%{content:".."}75%,100%{content:"..."}}
+}
+@media(prefers-reduced-motion:reduce){
+ .busyDots::after{content:"\2026"}
+}
+.busyActionBar{display:flex;align-items:center;gap:10px;margin:0 0 15px;padding:11px 12px;border-radius:12px;background:#f7f8fa;box-shadow:inset 0 0 0 1px #eef0f4;color:#3d4759;font-size:13px}
+.busyActionBar .lattice-loader{flex:none;font-weight:500}
+.busyActionBar .lattice-loader__timer{font-size:11px;padding:.28em .48em;background:rgba(61,71,89,.07)}
+.busyActionBar>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6b7486}
+.busyActionBar [data-status=error] .lattice-loader__label{color:#b23c3c}
+.gateBody [aria-busy=true]{cursor:progress}
+.gateBody form[aria-busy=true] .entry{opacity:.9;pointer-events:none}
+@media(max-width:480px){.busyActionBar{padding:9px 10px;gap:8px;font-size:12px}}
