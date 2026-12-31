@@ -1,11 +1,12 @@
 // What the recogniser reads out of typical experts, skills and MCP projects.
-import {ZipWriter,TextReader,BlobWriter} from '@zip.js/zip.js'
+import {ZipWriter,TextReader,BlobWriter,Uint8ArrayReader} from '@zip.js/zip.js'
 import assert from 'node:assert/strict'
 import {inspect} from './inspect.mjs'
 import {identify} from './project-meta.mjs'
+import {pack,unpack} from './server-zip.mjs'
 async function read(type,files,name='upload.zip',options){
  const zip=new ZipWriter(new BlobWriter())
- for(const [path,text] of Object.entries(files))await zip.add(path,new TextReader(text))
+ for(const [path,text] of Object.entries(files))await zip.add(path,typeof text==='string'?new TextReader(text):new Uint8ArrayReader(text))
  return inspect(new File([await zip.close()],name),type,undefined,options)
 }
 const has=async(label,got,want)=>{const r=await got;for(const k in want)assert.deepEqual(r[k],want[k],label+' · '+k+': '+JSON.stringify(r[k]));console.log('ok',label)}
@@ -26,14 +27,27 @@ await assert.rejects(read(2,{'a/SKILL.md':'x','b/SKILL.md':'y'}),/多个 SKILL/)
 const basic='---\nname: example-skill\ndescription: 示例用途\n---\n# Example\n'
 const sparse=await read(2,{'SKILL.md':basic+'仅供演示。'})
 const upload=(files,type=2)=>read(type,files,'upload.zip',{manualUpload:true})
-const delivery={'wcpd-cli-setup/SKILL.md':basic.replace('example-skill','wcpd-cli-setup'),'wcpd-cli-setup/WCPD-Setup.exe':'MZ','wcpd-cli-setup/.env.local':'TEST=private-value','wcpd-cli-setup/client.key':'dummy'}
+const installer=Buffer.from([0x4d,0x5a,0x00,0xff,0x0d,0x0a])
+const inner=await pack([{path:'install.cmd',content:Buffer.from('@echo off\r\n')}])
+const delivery={'wcpd-cli-setup/SKILL.md':basic.replace('example-skill','wcpd-cli-setup'),'wcpd-cli-setup/WCPD-Setup.exe':installer,'wcpd-cli-setup/.env.local':'TEST=private-value','wcpd-cli-setup/client.key':'dummy','wcpd-cli-setup/inner.zip':inner}
 const checked=await upload(delivery)
-assert.equal(checked.files,4)
-assert.equal(checked.notes.length,2)
+assert.equal(checked.files,5)
+assert.equal(checked.notes.length,3)
 assert(!JSON.stringify(checked).includes('private-value'))
-await assert.rejects(read(2,delivery),/可执行文件/)
-await assert.rejects(upload(delivery,3),/可执行文件/)
-await assert.rejects(upload({...delivery,'inner.zip':'x'}),/嵌套压缩包/)
+assert.deepEqual(await read(2,delivery),checked)
+for(const [type,manifest] of [[1,{'AGENT.md':'# 安装专家\n负责安装。'}],[3,{'server.json':'{"name":"installer-mcp","version":"1.0.0"}'}],[5,{}]]){
+ const files={...manifest,'setup.exe':installer,'setup.zip':inner,'.env.local':'TEST=private-value'}
+ const synced=await read(type,files)
+ assert.equal(synced.files,Object.keys(files).length)
+ assert.equal(synced.notes.length,3)
+ assert.deepEqual(await upload(files,type),synced)
+ assert(!JSON.stringify(synced).includes('private-value'))
+}
+const fullZip=await pack(Object.entries(delivery).map(([path,content])=>({path,content:Buffer.from(content)})))
+const preserved=new Map((await unpack(fullZip)).map(f=>[f.path,f.content]))
+assert.deepEqual(preserved.get('wcpd-cli-setup/WCPD-Setup.exe'),installer)
+assert.deepEqual(preserved.get('wcpd-cli-setup/inner.zip'),inner)
+assert.equal((await inspect(new File([fullZip],'delivery.zip'),2)).files,5)
 await assert.rejects(upload({...delivery,'../key.pem':'x'}),/异常路径|Unsafe filename/)
 await assert.rejects(upload({...delivery,'.git/config':'x'}),/\.git/)
 const detailed=await read(2,{'SKILL.md':basic+'请在授权后脱敏，注意事项。输入文件，输出结果。异常时重试并检查。预期结果示例。','tests/private.test.py':'private-test-body'})

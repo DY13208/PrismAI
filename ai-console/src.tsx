@@ -1,5 +1,5 @@
 import {Accounts} from './Accounts'
-import {live,api,change as persist,cloud,load,reload,dated,gitShown,gitOpen} from './live'
+import {live,api,change as persist,cloud,load,reload,dated,gitShown,gitOpen,profile,memberApi,canWrite,canViewPage} from './live'
 import {storageKey} from './scope'
 import {Development,logProduct,publication,canPublish} from './Development'
 import Evaluation from './Evaluation.jsx'
@@ -14,6 +14,8 @@ import {Account} from './Account'
 import {Customers} from './customers'
 import './packages.css'
 import {EntryPanel,Actions,CustomerPicker,empty,labels,type Entry,type Mode,type StatusAction} from './Catalog'
+import {ActionStatus,usePending} from './Busy'
+import './busy-action.css'
 import PagedTable from './PagedTable'
 import React,{useState as state,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -101,7 +103,7 @@ const [page,P]=state(locationInfo()?.page||(import.meta.env.DEV&&!live&&new URLS
 const [keys,K]=state<Key[]>(()=>live?cloud.keys:JSON.parse(localStorage.getItem(storageKey('prism-demo'))||'null')||initial)
 const [selected,H]=state<Key>(keys[0]),[event,E]=state(logs[0])
 useEffect(()=>{const f=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();M('全局搜索')}};window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)},[])
-function go(i:number,c=-1,p=-1){remember('page:'+i);if(route){history.replaceState(null,'',location.href.split('#')[0]);visit(undefined)}setRange([]);P(i);M('');C(c);R(p);J(0);revise(v=>v+1);window.scrollTo(0,0);setDrawer(false)}
+function go(i:number,c=-1,p=-1){if(!canViewPage(i))return;remember('page:'+i);if(route){history.replaceState(null,'',location.href.split('#')[0]);visit(undefined)}setRange([]);P(i);M('');C(c);R(p);J(0);revise(v=>v+1);window.scrollTo(0,0);setDrawer(false)}
 useEffect(()=>{const open=()=>go(15);window.addEventListener('prism:accounts',open);return()=>window.removeEventListener('prism:accounts',open)},[])
 const [savingKey,setSavingKey]=state(false)
 async function save(k:Key){
@@ -119,6 +121,7 @@ const productPage=page===16||page>=1&&page<=3
 const entries=page===4?people:tools
 const deleted=entries.filter(r=>r.type===entryType&&r.deleted)
 function edit(r:Entry,m:Mode){
+ if(m!=='详情'&&!canWrite())return
  if(r.type===4&&m==='详情')remember('customer:'+r.id)
  if(r.type!==4&&m==='详情'){openProduct(r);return}
  setEntry(r);setMode(m);setStorageError('')
@@ -177,7 +180,9 @@ async function applyStatus(){
  }catch(e){setStorageError((e as Error).message)}
  finally{setSavingStatus(false)}
 }
-const [batchList,setBatchList]=state<Entry[]>([]),[batchCustomers,setBatchCustomers]=state<number[]>([])
+const [batchList,setBatchList]=state<Entry[]>([]),[batchCustomers,setBatchCustomers]=state<number[]>([]),[batchDone,setBatchDone]=state(0)
+const batchPending=usePending(savingStatus?220:0)
+const statusPending=usePending(savingStatus?220:0)
 const batchStatus=(r:Entry)=>publication(r)
 const batchReady=(op:string,rows:Entry[])=>rows.filter(r=>{
  const s=batchStatus(r)
@@ -190,6 +195,7 @@ const batchReady=(op:string,rows:Entry[])=>rows.filter(r=>{
 })
 function openBatch(op:string,rows:Entry[]){setBatchList(rows);setBatchCustomers([]);setReason('');setStorageError('');M('批量'+op)}
 function batchBar(rows:Entry[]){
+ if(!canWrite())return null
  const n=(op:string)=>rows.filter(r=>{
   const s=batchStatus(r)
   if(op==='发布')return s!=='已发布'&&s!=='已停用'
@@ -211,7 +217,7 @@ async function applyBatch(){
  if(savingStatus||!modal.startsWith('批量'))return
  const op=modal.slice(2),targets=batchReady(op,batchList)
  if(!targets.length||op==='发布'&&!reason.trim()||op==='分配客户'&&!batchCustomers.length)return
- setSavingStatus(true);setStorageError('')
+ setSavingStatus(true);setStorageError('');setBatchDone(0)
  const nextTools=[...tools],failed:string[]=[]
  let done=0
  for(const r of targets){
@@ -227,7 +233,7 @@ async function applyBatch(){
     else logProduct(product,text,r,true)
     nextTools[r.id]=product
    }
-   done++
+   done++;setBatchDone(done)
   }catch(e){failed.push(r.name+'：'+(e as Error).message)}
  }
  const next={...catalog,tools:nextTools}
@@ -240,7 +246,7 @@ async function applyBatch(){
  else M('')
  setSavingStatus(false)
 }
-const bin=entryPage&&deleted.length>0?<button className="bin" onClick={()=>M('已删除')}>已删除 · {deleted.length}</button>:null
+const bin=canWrite()&&entryPage&&deleted.length>0?<button className="bin" onClick={()=>M('已删除')}>已删除 · {deleted.length}</button>:null
 
 const [range,setRange]=state<string[]>([])
 const current=logs.filter(l=>page===6&&range.length?l.t>=+new Date(range[0]+'T00:00:00')&&l.t<=+new Date(range[1]+'T23:59:59.999'):l.a<days),prev=logs.filter(l=>l.a>=days&&l.a<2*days)
@@ -259,7 +265,7 @@ const product=(p:number)=><button className="item" aria-label={productLabels[p]}
 const badge=(s:string)=><span className={'pill '+(['成功','正常','活跃','已发布'].includes(s)?'good':s==='失败'?'bad':'warn')}>{s}</span>
 function exportData(){if(page===6||page===7)return download.current();writeLogs(current)}
 function writeLogs(filtered:typeof logs){const quote=(v:string|number)=>typeof v==='number'?v:'"'+(/^[=+@-]/.test(v)?"'":"")+v.replaceAll('"','""')+'"';let csv=['时间,客户,产品,类型,任务编号,耗时ms,状态',...filtered.map(l=>[stamp(l.t),clients[l.c],productLabels[l.p],types[kind[l.p]],'T'+l.task,l.ms,l.ok?'成功':'失败'].map(quote).join(','))].join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));a.download='调用记录.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
-const toolActions=<>{!route&&(page===6||page===7)&&<button className="primary" onClick={exportData}><Download size={16}/>导出记录</button>}{!route&&page===5&&<button className="primary addEntry" onClick={()=>(A(''),M('新增授权'))}><Plus size={16}/>新增授权</button>}{page===4&&<button onClick={()=>{setStorageError('');M('导入企业客户')}}>导入表格</button>}{entryPage&&<button className="primary addEntry" onClick={()=>edit(empty(entryType,entries.length),'新增')}><Plus size={16}/>新增{labels[entryType]}</button>}</>
+const toolActions=<>{!route&&(page===6||page===7)&&<button className="primary" onClick={exportData}><Download size={16}/>导出记录</button>}{canWrite()&&!route&&page===5&&<button className="primary addEntry" onClick={()=>(A(''),M('新增授权'))}><Plus size={16}/>新增授权</button>}{canWrite()&&page===4&&<button onClick={()=>{setStorageError('');M('导入企业客户')}}>导入表格</button>}{canWrite()&&entryPage&&<button className="primary addEntry" onClick={()=>edit(empty(entryType,entries.length),'新增')}><Plus size={16}/>新增{labels[entryType]}</button>}</>
 const shared={download,range,setRange,toolActions,bin,id:page,days,setDays:N,index:idx,size,jump:J,resize:setSize}
 const initialFilters:Record<string,string[]>={}
 if(cust>=0)initialFilters['企业客户']=[clients[cust]]
@@ -347,7 +353,7 @@ const sidebar=<aside ref={rail} className="side" aria-label="主导航">
 <button className="query" title="搜索" onClick={search}><Search/><span className="txt">搜索…</span><kbd>Ctrl K</kbd></button>
 <small>工作平台</small>{[0,4,1,2,3,16,13,7].map(item)}
 <small>研发中心</small>{[8,9,10,11].map(item)}
-<small>管理</small>{[5,14,6,15,12].map(item)}
+<small>管理</small>{[5,14,6,15,12].filter(canViewPage).map(item)}
 <div className="spacer"/>
 <div className="news"><div><Sparkles/>工作提醒</div><button onClick={()=>M('到期提醒')}>即将到期 · {due.length}</button><button onClick={()=>go(4)}>客户跟进</button><button onClick={()=>go(6)}>全部调用记录</button></div>
 <button title="帮助中心" onClick={()=>M('帮助中心')}><CircleHelp/><span className="txt">帮助中心</span></button>
@@ -357,12 +363,12 @@ const sidebar=<aside ref={rail} className="side" aria-label="主导航">
 if(sessionStorage.getItem(storageKey('prism-exit'))==='1')return account('入口')
 return <div className={compact?'app small':'app'}>
 {mobile?<D.Root open={drawer} onOpenChange={setDrawer}><D.Portal><D.Overlay className="drawer-bg"/><D.Content aria-describedby={undefined} asChild><div><D.Title style={{position:'absolute',clipPath:'inset(100%)'}}>导航菜单</D.Title>{sidebar}</div></D.Content></D.Portal></D.Root>:sidebar}
-<main><nav><button className="mobileToggle" aria-label="打开导航" onClick={toggle}><PanelLeft size={18}/></button><h1>{route?'产品详情':pages[page]}</h1><div className="grow"/><div className="actions"><button onClick={()=>M('AI 运营简报')}><Sparkles size={16}/>AI 简报</button><button aria-label="更多操作" onClick={()=>M('更多操作')}><ChevronDown size={14}/></button></div></nav>
+<main><nav><button className="mobileToggle" aria-label="打开导航" onClick={toggle}><PanelLeft size={18}/></button><h1>{route?'产品详情':pages[page]}</h1>{!canWrite()&&<span className="pill warn">只读</span>}<div className="grow"/><div className="actions"><button onClick={()=>M('AI 运营简报')}><Sparkles size={16}/>AI 简报</button><button aria-label="更多操作" onClick={()=>M('更多操作')}><ChevronDown size={14}/></button></div></nav>
 <article>
-{!route&&page===15&&<Accounts/>}
+{!route&&page===15&&canViewPage(15)&&<Accounts/>}
 {sharing&&<ProductShare product={sharing} status={publication(sharing)} keys={keys} clients={clients} close={()=>setSharing(null)} refresh={()=>reread().catch(()=>{})}/>}
 {!route&&(page===13||page===14)&&<Shares key={page} page={page} keys={keys} clients={clients} go={go} refresh={()=>{reread().catch(()=>{})}}/>}
-{(route||page>=8&&page<=12)&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} customers={people.filter(p=>!p.deleted).map(p=>({id:p.id,name:p.name}))} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
+{(route||page>=8&&page<=12&&canViewPage(page))&&<Development refresh={()=>{if(live)reread().catch(()=>{})}} addSample={commit} key={page+'-'+(route?.id??'list')+'-'+(route?.tab??0)} route={route} page={page} tools={tools} clients={clients} customers={people.filter(p=>!p.deleted).map(p=>({id:p.id,name:p.name}))} keys={keys} logs={current} days={days} open={openProduct} back={back} go={go} edit={r=>edit(r,'编辑')}/>}
 <div hidden={!!route}>{page===0?<Overview clients={clients} live={people.map(r=>!r.deleted)} logs={logs} go={go} detail={detail} open={M} people={people} licenses={keys}/>:null}
 {analytics&&!route&&live&&<div className="vh vhAnalysis"><div className="vhTabs"><button aria-pressed={!reportTool} onClick={()=>showReport(null)}>用量概览</button><button disabled={!products.length} aria-pressed={!!reportTool} onClick={()=>{if(!reportTool||reportTool.deleted)inspectReport(products[0].p)}}>评测报告</button></div>
  {reportTool&&!reportTool.deleted&&reportRow&&<section><div className="vhPair">
@@ -395,7 +401,7 @@ return <div className={compact?'app small':'app'}>
 {page===5&&<PagedTable {...shared} heads="企业客户 授权密钥 套餐 到期日期 状态 操作" data={keys} identity={k=>k.id} initial={initialFilters}
  facets={{'企业客户':k=>clients[k.c],'套餐':k=>k.plan,'状态':keyStatus,'有效期':k=>k.end===null?'永久有效':k.end<=now?'已到期':k.end-now<=7*day?'7 天内到期':'超过 7 天'}}
  values={k=>[clients[k.c],masked(k),k.plan,k.end??Number.MAX_SAFE_INTEGER,keyStatus(k)]}
- cells={k=>[company(k.c),masked(k),k.plan,k.end===null?'永久有效':new Date(k.end).toLocaleDateString(),badge(keyStatus(k)),<button className="blue" onClick={()=>keyDetail(k)}>管理</button>]}/>}
+ cells={k=>[company(k.c),masked(k),k.plan,k.end===null?'永久有效':new Date(k.end).toLocaleDateString(),badge(keyStatus(k)),<button className="blue" onClick={()=>keyDetail(k)}>{canWrite()?'管理':'详情'}</button>]}/>}
 {page===6&&<PagedTable {...shared} heads="调用时间 企业客户 产品名称 类型 耗时 状态 操作" data={current} identity={l=>l.id||l.task+'-'+l.t+'-'+l.ms} initial={initialFilters}
  facets={{'企业客户':l=>clients[l.c],'产品名称':l=>productLabels[l.p],'类型':l=>types[kind[l.p]],'状态':l=>l.ok?'成功':'失败'}}
  values={l=>[l.t,clients[l.c],productLabels[l.p],types[kind[l.p]],l.ms,l.ok?'成功':'失败']}
@@ -403,12 +409,13 @@ return <div className={compact?'app small':'app'}>
  cells={l=>[stamp(l.t),company(l.c),product(l.p),types[kind[l.p]],(l.ms/1000).toFixed(2)+' s',badge(l.ok?'成功':'失败'),<button className="blue" onClick={()=>{E(l);M('调用详情')}}>详情</button>]}/>}
 </div></div></article></main>
 <D.Root open={!!modal} onOpenChange={v=>{if(!v&&!savingStatus&&!savingKey)M('')}}><D.Portal><D.Overlay className="overlay"/><D.Content aria-describedby={undefined} className={modal==='全局搜索'?'gs-modal':licenseModal?'dialog licenseGate':modal==='导入企业客户'?'dialog catalog importer':isPanel?'dialog catalog':'dialog'}>{modal==='全局搜索'?<GlobalSearch pages={pages} icons={icons} page={page} people={people} tools={tools} keys={keys} grants={cloud.dev} go={go} product={r=>openProduct(r)} customer={detail} license={keyDetail}/>:licenseModal?<AgentGate current={modal==='授权详情'?selected:undefined} clients={people} customer={cust>=0&&people[cust]&&!people[cust].deleted?cust:people.findIndex(r=>!r.deleted)} name={selected?clients[selected.c]:''} live={live} secret={secret} masked={selected?masked(selected):''} notice={notice} saving={savingKey} save={save}/>:<GateFrame title={modal} disabled={savingStatus}>
-{modal==='更多操作'&&<><button className="row" onClick={search}>全局搜索</button><button className="row" onClick={()=>(A(''),M('新增授权'))}>新增授权</button><button className="row" onClick={exportData}>{page===6||page===7?'导出筛选结果':'导出近 '+days+' 天调用记录'}</button></>}
+{modal==='更多操作'&&<><button className="row" onClick={search}>全局搜索</button>{canWrite()&&<button className="row" onClick={()=>(A(''),M('新增授权'))}>新增授权</button>}<button className="row" onClick={exportData}>{page===6||page===7?'导出筛选结果':'导出近 '+days+' 天调用记录'}</button></>}
 {modal==='AI 运营简报'&&<><p>{live?'基于已上报的调用记录汇总':'本地演示 · 由模拟数据汇总'}</p><h3>近 {days} 天共有 {totals[2]} 家活跃客户</h3><p>完成 {totals[1]} 项业务任务，调用 {totals[0]} 次。{rank[0]?.count?rank[0].name+' 使用最多。':''}</p><button className="row" onClick={()=>M('到期提醒')}>未来 7 天有 {due.length} 份授权到期 <ChevronRight/></button></>}
 {modal&&account(modal)}
-{modal.startsWith('批量')&&(()=>{
+ {modal.startsWith('批量')&&(()=>{
  const op=modal.slice(2),ready=batchReady(op,batchList),blocked=batchList.length-ready.length
  return <>
+ {batchPending&&<ActionStatus phase={{working:'正在'+op+' '+ready.length+' 条',done:'已'+op,error:op+'失败'}} detail={'已处理 '+batchDone+' / '+ready.length+' 条'} status={storageError?'error':'working'}/>}
  <p>已选 {batchList.length} 条{op!=='分配客户'&&ready.length!==batchList.length?'，其中 '+ready.length+' 条可以'+op:''}。</p>
  {op==='发布'&&<>
   <p>发布后，已授权客户可使用对应版本。未通过检查的产品会留在原状态。</p>
@@ -424,18 +431,19 @@ return <div className={compact?'app small':'app'}>
  {batchList.length>8&&<p>还有 {batchList.length-8} 条未列出。</p>}
  {storageError&&<p role="alert">{storageError}</p>}
  <footer><button disabled={savingStatus} onClick={()=>M('')}>取消</button>
- <button className={'primary'+(op==='删除'||op==='撤回发布'||op==='停用'?' destructive':'')} disabled={savingStatus||!ready.length||op==='发布'&&!reason.trim()||op==='分配客户'&&!batchCustomers.length} onClick={applyBatch}>{savingStatus?'保存中…':'确认'+op+(ready.length?' · '+ready.length+' 条':'')}</button></footer>
+ <button className={'primary'+(op==='删除'||op==='撤回发布'||op==='停用'?' destructive':'')} disabled={savingStatus||!ready.length||op==='发布'&&!reason.trim()||op==='分配客户'&&!batchCustomers.length} aria-busy={savingStatus} onClick={applyBatch}>{savingStatus?<span className="busyDots">正在{op}</span>:'确认'+op+(ready.length?' · '+ready.length+' 条':'')}</button></footer>
  </>
 })()}
 {modal==='更改发布状态'&&<>
  <h3>{entry.name}</h3><p>{entry.identifier} · {publication(entry)} → {publishing?'已发布':operation==='停用'?'已停用':'草稿'}</p>
+ {statusPending&&<ActionStatus phase={{working:'正在'+operation,done:operation+'完成',error:operation+'失败'}} detail={entry.identifier+' · v'+entry.version} status={storageError?'error':'working'}/>}
  {publishing?<><p>发布 v{entry.version} 后，已授权客户可使用此版本。</p>
  {canPublish(entry)?<input placeholder="填写变更说明" maxLength={160} value={reason} onChange={e=>setReason(e.target.value)}/>:<p>请先在合规检查中完成版本检查。</p>}</>:
  <p>{operation==='恢复为草稿'?'恢复后仍需手动发布，客户才能使用。':'客户将无法继续下载或调用该产品，已安装的 Guard 包会在下次验权时停止。已有授权关系保留。'}</p>}
  {storageError&&<p role="alert">{storageError}</p>}
  <footer><button disabled={savingStatus} onClick={()=>M('')}>取消</button>
  {publishing&&!canPublish(entry)?<button className="primary" onClick={()=>{M('');openProduct(entry,3)}}>前往检查</button>:
- <button className={'primary'+(['撤回发布','停用'].includes(operation)?' destructive':'')} disabled={savingStatus||publishing&&!reason.trim()} onClick={applyStatus}>{savingStatus?'保存中…':'确认'+operation}</button>}</footer>
+ <button className={'primary'+(['撤回发布','停用'].includes(operation)?' destructive':'')} disabled={savingStatus||publishing&&!reason.trim()} aria-busy={savingStatus} onClick={applyStatus}>{savingStatus?<span className="busyDots">正在{operation}</span>:'确认'+operation}</button>}</footer>
  </>}
 {modal==='导入企业客户'&&<><Customers people={people} save={async list=>{
  const next={...catalog,people:[...people,...list]}
@@ -482,4 +490,12 @@ if(live||previewBoot)root.render(<div className="prismBoot" role="status" aria-l
 load().then(()=>{
  if(previewBoot)window.setTimeout(()=>root.render(<App/>),5000)
  else root.render(<App/>)
+ if(live){
+  // Role changes become visible in an existing tab without giving a stale UI more authority.
+  const checkRole=async()=>{
+   try{const next=await memberApi('portal');if(next.role!==profile?.role)location.reload()}catch{}
+  }
+  window.setInterval(()=>{if(!document.hidden)void checkRole()},15000)
+  window.addEventListener('focus',checkRole)
+ }
 }).catch(e=>root.render(<div style={{padding:32}}><h3>棱镜 AI</h3><p>{e.message}</p><button onClick={()=>location.reload()}>重新加载</button><button onClick={()=>window.parent.postMessage('prism:return',window.origin)}>返回工作台</button></div>))

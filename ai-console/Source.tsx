@@ -1,4 +1,4 @@
-import {live,share,gitOpen,gitShown,gitStored} from './live'
+import {live,share,gitOpen,gitShown,gitStored,canWrite} from './live'
 import {copyText} from './RepoDialogs'
 import React,{useState} from 'react'
 import {FileArchive,GitBranch,LoaderCircle,ScanText,ArrowUpRight,Download,Link2,History,FolderOpen} from 'lucide-react'
@@ -85,6 +85,7 @@ export function Version({v,compact=false,selector}:{v:Snapshot,compact?:boolean,
  const [opened,setOpened]=useState(false)
  const [msg,say]=useState('')
  const {pack,repo}=v
+ if(!canWrite())return <div className="versionInfo">{selector}<b>{v.identifier} · v{v.version}</b>{pack&&<div>{pack.file} · {(pack.size/1024).toFixed(1)} KB · {pack.files} 个文件</div>}{repo&&<p><a href={gitOpen(repo.url)} target="_blank" rel="noopener noreferrer">{gitShown(repo.url)} <ArrowUpRight size={14}/></a></p>}<p>源码和安装包需另行授权；可通过已获授权的 Gitea 账号查看仓库。</p></div>
  const download=pack&&<button type="button" onClick={async()=>{try{downloadFile(await storePackage(pack.hash),pack.file);say('')}catch{say('文件不可用')}}}><Download size={14}/>下载压缩包</button>
  if(pack&&!compact)return <>
   <FileTree key={pack.hash} hash={pack.hash} actions={<div className="ft-actions">{selector}{download}</div>}/>

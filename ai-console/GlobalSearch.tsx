@@ -2,6 +2,7 @@ import React,{useState,useMemo,useRef,useEffect} from 'react'
 import * as D from '@radix-ui/react-dialog'
 import {ArrowUpRight,ChevronDown,ChevronUp,CornerDownLeft,Search,SearchX,X,type LucideIcon} from 'lucide-react'
 import {storageKey} from './scope'
+import {canViewPage} from './live'
 import type {Entry} from './Catalog'
 import './global-search.css'
 
@@ -66,7 +67,7 @@ export function GlobalSearch({pages,icons,page,people,tools,keys,go,product,cust
    info:['授权',k.plan,k.paused?'已暂停':k.end===null?'永久有效':k.end<=Date.now()?'已到期':'正常'].join(' · '),
    fields:[k.id.slice(-4),'密钥','key'],open:()=>license(k)
   }))
-  const rows=[...customers,...products,...licenses,...nav]
+  const rows=[...customers,...products,...licenses,...nav.filter((_,i)=>canViewPage(i))]
   const last=recent().map(id=>rows.find(row=>row.id===id)).find(Boolean)
   return {rows,history:last||nav[page]||nav[0],jumps:[4,5,1,2,3,14].map(id=>nav[id])}
  },[people,tools,keys,grants,pages,icons,page,go,product,customer,license])

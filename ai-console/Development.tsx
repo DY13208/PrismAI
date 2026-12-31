@@ -1,5 +1,5 @@
 import {packageHash} from './package-hash'
-import {live,api,readDev,change as persist,cloud,gitShown} from './live'
+import {live,api,readDev,change as persist,cloud,gitShown,isRoot,canWrite} from './live'
 import {storageKey} from './scope'
 import {makeExample} from './sample'
 import React,{useState} from 'react'
@@ -144,7 +144,7 @@ export function Development(props:Props){
  {toast}
  {live&&page===8&&<Sync tools={tools} open={open} refresh={props.refresh} customers={props.customers}/>}
  <PagedTable id={page} days={7} setDays={()=>{}} range={[]} setRange={()=>{}} index={idx} jump={jump} size={count} resize={resize} data={rows} heads={sections[page-8]} initial={{}} identity={x=>x.r.id+'-'+x.v.version}
- toolActions={<>{!live&&!tools.some(r=>!r.deleted&&r.pack)&&<button onClick={sample} disabled={busy}>生成本地示例</button>}<button className="primary" onClick={()=>pick(true)}><Plus size={15}/>{page===8?'绑定来源':page===9?'新建版本':page===10?'选择产品检查':'导入安装包'}</button></>}
+ toolActions={canWrite()?<>{!live&&!tools.some(r=>!r.deleted&&r.pack)&&<button onClick={sample} disabled={busy}>生成本地示例</button>}<button className="primary" onClick={()=>pick(true)}><Plus size={15}/>{page===8?'绑定来源':page===9?'新建版本':page===10?'选择产品检查':'导入安装包'}</button></>:null}
  facets={{'类型':x=>labels[x.r.type],[extra]:x=>page===8?x.source:String(values(x)[5])}}
  searchText={x=>[x.v.identifier,x.v.repo?.commit,x.v.repo&&gitShown(x.v.repo.url),x.v.pack?.hash].join(' ')} values={values}
  cells={x=>{
@@ -155,7 +155,7 @@ export function Development(props:Props){
  if(page===9||page===10)fields[5]=mark(String(fields[5]))
  if(page===11)fields[4]=size(v.pack!.size)
  return [...fields,<div className="entryActions"><button onClick={visit}>{page===9?'管理版本':page===10?'报告':'详情'}</button>
- {page===11?<button onClick={()=>download(v)}><Download size={14}/>下载</button>:!v.pack&&!v.repo?<button onClick={()=>edit(r)}>绑定</button>:page===10?<button disabled={busy} onClick={()=>check(r,v)}>检查</button>:null}</div>]
+ {canWrite()&&(page===11?<button onClick={()=>download(v)}><Download size={14}/>下载</button>:!v.pack&&!v.repo?<button onClick={()=>edit(r)}>绑定</button>:page===10?<button disabled={busy} onClick={()=>check(r,v)}>检查</button>:null)}</div>]
  }}/>
  {!rows.length&&<p className="devHint">选择上方操作按钮，为已有产品绑定文件或创建记录。</p>}
  <D.Root open={picker} onOpenChange={pick}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog" aria-describedby={undefined}><GateFrame title="选择产品">
@@ -196,17 +196,17 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  return <div className="dev productPage">
  <button className="back" onClick={back}><ArrowLeft size={15}/>返回列表</button>
  <div className="productTitle"><span className="productMark"><Box size={24}/></span><div><h2>{r.name}</h2><small>{labels[r.type]}　·　{r.identifier}　·　v{r.version}</small></div>
- <div className="grow"/>{mark(active?'已发布':r.status)}{!r.deleted&&<button className="editProduct" onClick={()=>edit(r)}><Pencil size={14}/>编辑产品</button>}</div>
+ <div className="grow"/>{mark(active?'已发布':r.status)}{canWrite()&&!r.deleted&&<button className="editProduct" onClick={()=>edit(r)}><Pencil size={14}/>编辑产品</button>}</div>
  <div className="devTabs" role="group" aria-label="产品详情导航">{tabs.map((n,i)=>{const Icon=tabIcons[i];return <button key={n} aria-current={i===tab?'page':undefined} ref={i===tab?activeTab:null} onClick={()=>open(r,i,v.version)}><Icon size={15}/>{n}</button>})}</div>
  {tab!==4&&notice}
  {tab===0&&<div className="devSplit"><section><header>产品资料</header><dl>{[...(r.type===5?[[r.runtime,r.systemUrl||r.installer?.file||r.pack?.file]]:[]),['产品标识',r.identifier],['所属客户',r.customerIds?.map(id=>clients[id]).join('、')||'未分配'],['产品负责人',r.owner],['当前版本',r.version],['发布版本',active],...(r.type===5?[]:[['运行环境',r.runtime]]),['来源',sourceLabel(r)],['绑定时间',time(r.saved)],['功能说明',r.description]].map(([k,val])=><div key={k}><dt>{k}</dt><dd>{val||'—'}</dd></div>)}</dl></section>
  <section><header>研发与交付</header>{[['源代码',sourceLabel(r)],['版本管理',vs.length+' 个版本'],['合规检查',testOf(d,r)?.result||'未检查'],['客户授权',d.grants.length+' 条关联']].map(([n,val],i)=><button className="deliveryLink" key={n} onClick={()=>open(r,i+1,r.version)}>{n}<span>{val}<ChevronRight aria-hidden="true" size={16} strokeWidth={1.8}/></span></button>)}</section></div>}
- {tab===1&&<div className="sourceBrowser">{!v.pack&&<div className="ft-actions">{selector}</div>}{v.pack||v.repo?<Version key={v.version} v={v} selector={selector}/>:<button className="drop" disabled={r.deleted} onClick={()=>edit(r)}><FolderGit2 size={17}/>绑定 ZIP 或代码仓库</button>}</div>}
- {tab===2&&<section><header>版本历史<button className="primary" disabled={r.deleted} onClick={()=>edit(r)}>新建版本</button></header>
+ {tab===1&&<div className="sourceBrowser">{!v.pack&&<div className="ft-actions">{selector}</div>}{v.pack||v.repo?<Version key={v.version} v={v} selector={selector}/>:canWrite()?<button className="drop" disabled={r.deleted} onClick={()=>edit(r)}><FolderGit2 size={17}/>绑定 ZIP 或代码仓库</button>:<p>尚未绑定来源</p>}</div>}
+ {tab===2&&<section><header>版本历史{canWrite()&&<button className="primary" disabled={r.deleted} onClick={()=>edit(r)}>新建版本</button>}</header>
  <VersionHistory versions={vs} selected={v} active={active} releases={d.releases} onSelect={(s:Snapshot)=>open(r,2,s.version)}>
  <div className="devHint">选择要管理的版本。{live?'发布或回滚将切换授权下载版本，已安装的副本不会自动更新。':'发布或回滚仅更新演示记录。'}</div>
  <div className="devButtons"><button onClick={()=>open(r,1,v.version)}>查看来源</button><button onClick={()=>open(r,3,v.version)}>检查此版本</button>
- {active!==v.version&&!r.deleted&&<button className="primary" disabled={!allowed||r.status==='已停用'} onClick={()=>set(true)}>{v===r?'发布':'回滚至'} v{v.version}</button>}</div>
+ {canWrite()&&active!==v.version&&!r.deleted&&<button className="primary" disabled={!allowed||r.status==='已停用'} onClick={()=>set(true)}>{v===r?'发布':'回滚至'} v{v.version}</button>}</div>
  {r.status==='已停用'&&<p>请先编辑产品并恢复为草稿。</p>}{!allowed&&active!==v.version&&<p>请先完成 ZIP 检查，或登记仓库提交并检查后人工复核。</p>}</VersionHistory></section>}
  {tab===3&&<section><header>评测报告 {selector}</header>
  {live&&t?.result==='通过'&&<Evaluation url={window.origin+'/main/api/prism/admin/evaluation/'+r.id+'/'+encodeURIComponent(v.version)} version={v.version}/>}
@@ -214,20 +214,20 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
  <div className="devHint">归档检查 · 校验文件指纹、压缩包结构及入口</div>
  <div className="row">版本来源 {sourceLabel(v)} {mark(t?.result||'未检查')}</div>
  <p>{t?.reason||'点击下方按钮检查当前所选版本。'}</p>{t&&<p>{time(t.date)}</p>}
- <div className="devButtons">{!v.pack&&!v.repo?<button disabled={r.deleted} onClick={()=>edit(r)}>绑定来源</button>:<button disabled={busy} className="primary" onClick={()=>check(r,v)}>{busy?'检查中…':t?'重新检查':'开始检查'}</button>}<button onClick={()=>open(r,2,v.version)}>版本管理</button></div>
+ <div className="devButtons">{canWrite()&&(!v.pack&&!v.repo?<button disabled={r.deleted} onClick={()=>edit(r)}>绑定来源</button>:<button disabled={busy} className="primary" onClick={()=>check(r,v)}>{busy?'检查中…':t?'重新检查':'开始检查'}</button>)}<button onClick={()=>open(r,2,v.version)}>版本管理</button></div>
  </section>}
  {tab===4&&<div className="productGrants">
   <div className="grantHead">
    <div><h3>已关联授权 <span>{linked.length}</span></h3>
     {notice?<div className="grantNotice" role="status">{notice}</div>:<p>{live?'客户可使用已发布版本。密钥暂停、到期或解除关联后，下一次调用将被拒绝。':'选择已有演示密钥，关联到当前产品。'}</p>}
    </div>
-   <div className="grantForm">
+ {canWrite()&&<div className="grantForm">
     <select aria-label="选择客户授权" disabled={!available.length||r.deleted||busy} value={grant?.id||''} onChange={e=>choose(e.target.value)}>
      <option value="">{available.length?'选择客户授权':'暂无可关联的密钥'}</option>
      {available.map(k=><option key={k.id} value={k.id}>{clients[k.c]} · {k.plan} · {k.id.slice(-4)}</option>)}
     </select>
     <button className="primary" disabled={!grant||r.deleted||busy} onClick={()=>{if(grant){change(r,'关联授权 · '+clients[grant.c],x=>x.grants.push(grant.id));choose('')}}}><Link2 size={15}/>关联</button>
-   </div>
+   </div>}
   </div>
   {linked.length?<PagedTable id={54} days={days} range={[]} setRange={()=>{}} setDays={()=>{}} index={grantPage} jump={setGrantPage} size={grantSize} resize={setGrantSize}
    heads="企业客户 授权密钥 套餐 到期日期 状态 操作" data={linked} identity={k=>k.id} initial={{}}
@@ -236,10 +236,10 @@ function Product({r,d,clients,keys,logs,route,open,edit,go,back,change,check,bus
    cells={k=>[
     <button className="grantClient" title={clients[k.c]} onClick={()=>go(5,k.c)}><Building2 size={15}/><span>{clients[k.c]}</span></button>,
     <code>{maskedKey(k)}</code>,k.plan,k.end===null?'永久有效':new Date(k.end).toLocaleDateString(),mark(grantStatus(k)),
-    <button className="unlinkGrant" disabled={busy} onClick={()=>change(r,'解除关联 · '+clients[k.c],x=>x.grants=x.grants.filter(i=>i!==k.id))}><Unlink size={14}/>解除关联</button>
+    canWrite()?<button className="unlinkGrant" disabled={busy} onClick={()=>change(r,'解除关联 · '+clients[k.c],x=>x.grants=x.grants.filter(i=>i!==k.id))}><Unlink size={14}/>解除关联</button>:<span>—</span>
    ]}/>:<div className="grantEmpty"><KeyRound size={23}/>尚未关联客户授权</div>}
  </div>}
- {live&&tab===4&&r.type===3&&<Service id={r.id} disabled={!!r.deleted}/>}
+ {live&&tab===4&&r.type===3&&canWrite()&&<Service id={r.id} disabled={!!r.deleted}/>}
  {tab===5&&<><div className="devNumbers">{counts.map(([n,value])=><div key={n}>{n}<b>{value}</b></div>)}</div>
  <section><header>近 {days} 天客户用量<button className="more" onClick={()=>go(6,-1,r.id)}>全部记录 <ArrowRight size={14}/></button></header>
  {clients.map((name,c)=>({name,c,n:ls.filter(l=>l.c===c).length})).filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,10).map(x=><button className="row" key={x.c} onClick={()=>go(6,x.c,r.id)}>{x.name}<span>{x.n} 次</span></button>)}
@@ -264,7 +264,7 @@ function Services(){
  React.useEffect(refresh,[])
  return <div className="dev"><section className="health"><header><b>服务状态</b><button onClick={refresh}>重新检测</button></header>{error&&<p className="certError">{error}</p>}<div className="healthGrid">
  {['PostgreSQL','Gitea','MinIO'].map((k,i)=><div key={k}><span>{k}{mark(health[k]===undefined?'检测中':health[k]?'正常':'未连接')}</span><small>{['Core 数据库 · prism','本机私有仓库 · prism-bot','私有桶 · prism-packages'][i]}</small></div>)}
- </div></section><Certs/><AdminConnect/><Connect secret=""/></div>
+ </div></section>{isRoot()&&<><Certs/><AdminConnect/></>}<Connect secret=""/></div>
 }
 type CertHost={id:string,title:string,host:string,ready:boolean,expires?:string,names?:string[],error?:string,upstream?:string,insecure?:boolean,custom?:boolean}
 async function readCertZip(file:File){

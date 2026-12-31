@@ -8,8 +8,10 @@ import {motion} from 'motion/react'
 import {Share2,Rocket,Undo2,PowerOff,X} from 'lucide-react'
 import * as Pop from '@radix-ui/react-popover'
 import {Check,ChevronDown,Ellipsis, Pencil, Trash2, Activity, KeyRound, ChevronRight, AlertTriangle, ArchiveRestore, CircleCheck} from 'lucide-react'
-import {live} from './live'
+import {live,canWrite} from './live'
+import {ActionStatus,usePending} from './Busy'
 import './catalog.css'
+import './busy-action.css'
 
 export type Entry={
  mirror?:{url:string;commit:string;path:string};systemUrl?:string;installer?:{hash:string;file:string;size:number};customerIds?:number[];repo?:Repo;history?:Snapshot[];saved?:number;pack?:Pack;link?:string;id:number;type:number;name:string;version:string;status:string;owner:string;contact:string
@@ -25,6 +27,7 @@ export function empty(type:number,id:number):Entry{
 export type Mode='新增'|'编辑'|'详情'|'删除'|'恢复'
 export type StatusAction='发布'|'撤回发布'|'停用'|'恢复为草稿'
 export function Actions({open,customer,history,status,change,share}:{share?:()=>void,open:(m:Mode)=>void,customer:boolean,history:()=>void,status:string,change:(action:StatusAction)=>void}){
+ if(!canWrite())return <div className="entryActions"><button className="blue" onClick={()=>open('详情')}>详情</button></div>
  return <div className="entryActions"><button className="blue" onClick={()=>open('详情')}>详情</button>
  <Pop.Root><Pop.Trigger aria-label="更多行操作"><Ellipsis size={17}/></Pop.Trigger>
  <Pop.Portal><Pop.Content className="tableMenu" align="end" sideOffset={4} collisionPadding={10}>
@@ -44,6 +47,10 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  const [r,set]=useState(entry)
  const [invalid,block]=useState(false)
  const [file,upload]=useState<File|null>(null),[busy,wait]=useState(false)
+ // Which save step is running: the instant button label plus the delayed React Bits status row.
+ const [saving,setSaving]=useState<''|'file'|'commit'>('')
+ const pending=usePending(busy?240:0)
+ const condBusy=saving==='commit'
  const [error,warn]=useState('')
  const t=r.type,customer=t===4
  // A new product shows its source first; the rest appears once something has been read from it.
@@ -89,24 +96,29 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
    if(entry.pack&&entry.pack.hash!==next.pack.hash&&entry.version===next.version)return refuse('更换文件时请更新版本号。')
    if(entry.pack&&entry.pack.hash===next.pack.hash&&entry.version!==next.version)return refuse('新版本需要上传对应的 ZIP。')
    if(next.link&&!/^https:\/\//i.test(next.link))return refuse('托管地址须使用 HTTPS。')
-   if(file){wait(true);try{await storePackage(next.pack.hash,file)}catch(e){return refuse((e as Error).message)}finally{wait(false)}}
+   if(file){wait(true);setSaving('file');try{await storePackage(next.pack.hash,file)}catch(e){return refuse((e as Error).message)}finally{wait(false);setSaving('')}}
   }
   if(t===5&&next.repo&&next.runtime==='下载安装包'&&installer){
-   wait(true)
+   wait(true);setSaving('file')
    try{
     await inspect(installer,5)
     const hash=await packageHash(installer)
     await storePackage(hash,installer)
     next.installer={hash,file:installer.name,size:installer.size}
-   }catch(e){return refuse((e as Error).message)}finally{wait(false)}
+   }catch(e){return refuse((e as Error).message)}finally{wait(false);setSaving('')}
   }
-  wait(true);try{await commit(next)}finally{wait(false)}
+  wait(true);setSaving('commit');try{await commit(next)}finally{wait(false);setSaving('')}
+ }
+ async function runDelete(){
+  if(condBusy)return
+  setSaving('commit')
+  try{await commit({...entry,deleted:mode==='删除'})}finally{setSaving('')}
  }
  if(mode==='删除'||mode==='恢复')return <div className="entry">
  <div className="confirmName">{mode==='删除'?<AlertTriangle size={19}/>:<ArchiveRestore size={19}/>}{r.name}</div>
  <p>{mode==='删除'?'将从当前列表和全局搜索中移除，历史调用记录保留。可在本页的「已删除」中恢复。':'恢复后可在列表中查看和编辑，历史数据仍关联原记录。'}</p>
  {customer&&keys>0&&<p>关联的 {keys} 份授权将保留原状态，仍可在授权管理中操作。</p>}
- <footer><button onClick={cancel}>取消</button><button className={mode==='删除'?'primary destructive':'primary'} onClick={()=>commit({...entry,deleted:mode==='删除'})}>确认{mode}</button></footer></div>
+ <footer><button type="button" disabled={condBusy} onClick={cancel}>取消</button><button type="button" className={mode==='删除'?'primary destructive':'primary'} disabled={condBusy} aria-busy={condBusy} onClick={()=>runDelete()}>{condBusy?<span className="busyDots">{'正在'+mode}</span>:'确认'+mode}</button></footer></div>
  if(mode==='详情')return <div className="entry">
  <div className="entryName">{r.name}<span>{r.deleted?'已删除':customer?'C'+String(r.id+1).padStart(4,'0'):r.status}</span></div>
  {!customer&&<Sources r={r} edit={()=>change('编辑')}/>}
@@ -115,14 +127,14 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  <h4>近 {days} 天使用情况</h4>
  <div className="quick">{['调用次数',customer?'业务任务':'活跃客户',customer?'授权数量':'成功率'].map((n,i)=><div key={n}>{n}<strong>{i===0?stats[0]:i===1?stats[customer?1:2]:customer?keys:stats[0]?stats[3].toFixed(1)+'%':'—'}</strong></div>)}</div>
  <div className="related">{links.map(l=><button className="row" key={l.name} onClick={l.visit}>{l.name}<span>{l.count} 次 <ChevronRight size={14}/></span></button>)}</div>
- <footer>{r.deleted?<button onClick={()=>change('恢复')}>恢复</button>:<button onClick={()=>change('编辑')}><Pencil size={14}/>编辑</button>}{customer&&<button onClick={licenses}>查看授权</button>}<button className="primary" onClick={history}>全部记录</button></footer></div>
+ <footer>{canWrite()&&(r.deleted?<button onClick={()=>change('恢复')}>恢复</button>:<button onClick={()=>change('编辑')}><Pencil size={14}/>编辑</button>)}{customer&&<button onClick={licenses}>查看授权</button>}<button className="primary" onClick={history}>全部记录</button></footer></div>
  const field=(key:keyof Entry,name:string,placeholder='',required=false)=><label key={key}>{name}{required&&<b> *</b>}<input type={key==='email'?'email':'text'} maxLength={80} readOnly={key==='identifier'&&!!(entry.pack||entry.repo)} required={required} placeholder={placeholder} value={String(r[key])} onChange={e=>{set({...r,[key]:e.target.value});warn('')}}/></label>
  const select=(key:'status'|'runtime',name:string,list:string[])=><div className="entrySelect">{name}
  <Pop.Root><Pop.Trigger type="button" aria-label={name}>{r[key]}<ChevronDown size={15}/></Pop.Trigger>
  <Pop.Portal><Pop.Content className="tableMenu entryMenu" align="start" sideOffset={4} collisionPadding={10}>
  {list.map(v=><Pop.Close type="button" key={v} onClick={()=>set({...r,[key]:v})}><Check size={14} style={{opacity:v===r[key]?1:0}}/>{v}</Pop.Close>)}
  </Pop.Content></Pop.Portal></Pop.Root></div>
- return <form className="entry" onSubmit={submit}>
+ return <form className="entry" onSubmit={submit} aria-busy={busy}>
  {!customer&&<CustomerPicker people={people} selected={r.customerIds||[]} disabled={busy} update={customerIds=>set({...r,customerIds})}/>}
  {t===5&&<div className="devHint">绑定内部 Git 仓库，或上传 ZIP 归档到私有仓库。读取后选择交付方式。</div>}
  {!customer&&<PackageInput switchType={switchType} products={all} r={r} set={set} busy={busy} report={!fresh} found={i=>{see(i);if(!i)open(false)}} update={(f,b,bad)=>{upload(f);wait(b);block(!!bad);warn('')}}/>}
@@ -145,8 +157,9 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  <div className="pair">{field('owner','产品负责人')}{select('status','发布状态',['草稿','已发布','已停用'])}</div></>}
  <label>{customer?'客户备注':'功能说明'}<textarea maxLength={t===2?1024:500} placeholder={customer?'可填写业务需求或跟进信息':'简述用途和适用场景'} value={r.description} onChange={e=>set({...r,description:e.target.value})}/></label>
  </fieldset>}
+ {pending&&saving&&<ActionStatus phase={{working:saving==='file'?'正在上传文件':'正在保存修改',done:'保存完成',error:'保存失败'}} detail={saving==='file'?file?.name||installer?.name||'正在上传附件到存储':'正在提交到服务端'}/>}
  {error&&<p role="alert" className="dangerText">{error}</p>}
- <footer><button type="button" onClick={cancel}>取消</button><button className="primary" disabled={busy||invalid||!ready} type="submit">{mode==='新增'?'确认新增':'保存修改'}</button></footer>
+ <footer><button type="button" onClick={cancel} disabled={busy}>取消</button><button className="primary" disabled={busy||invalid||!ready} aria-busy={busy} type="submit">{saving==='file'?<span className="busyDots">正在上传</span>:saving==='commit'?<span className="busyDots">{mode==='新增'?'正在新增':'正在保存'}</span>:mode==='新增'?'确认新增':'保存修改'}</button></footer>
  </form>
 }
 export function CustomerPicker({people,selected,disabled,update}:{people:Entry[],selected:number[],disabled:boolean,update:(ids:number[])=>void}){

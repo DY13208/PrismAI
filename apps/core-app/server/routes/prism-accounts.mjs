@@ -18,7 +18,24 @@ export function createAccounts(db,{users,root}){
  const running=new Map()
  let setup
  const ready=()=>setup??=db.raw('CREATE TABLE IF NOT EXISTS prism.git_accounts(person text primary key, login text unique not null, state text not null)')
-  .then(()=>db.raw('CREATE TABLE IF NOT EXISTS prism.portal_members(person text primary key)')).catch(e=>{setup=undefined;throw e})
+  .then(()=>db.raw('CREATE TABLE IF NOT EXISTS prism.portal_members(person text primary key)'))
+  .then(()=>db.raw("ALTER TABLE prism.portal_members ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'member' CHECK (role IN ('member','admin'))"))
+  .catch(e=>{setup=undefined;throw e})
+ async function enroll(id){
+  await ready()
+  await db('prism.portal_members').insert({person:String(id)}).onConflict('person').ignore()
+ }
+ async function role(id){
+  if(await root(id))return 'root'
+  await ready()
+  return (await db('prism.portal_members').where({person:String(id)}).first())?.role==='admin'?'admin':'member'
+ }
+ async function setRole(id,value){
+  check(['member','admin'].includes(value),'角色无效')
+  check(!await root(id),'超级管理员角色受保护',403)
+  await ready()
+  await db('prism.portal_members').insert({person:String(id),role:value}).onConflict('person').merge({role:value})
+ }
  const wanted=async u=>({name:u.name||'',email:u.email,admin:await root(u.id),off:!!u.disabledAt})
  /** False when the account no longer exists in Gitea. */
  async function update(login,w){
@@ -84,6 +101,8 @@ export function createAccounts(db,{users,root}){
    return
   }
   const w=await wanted(u),state=JSON.stringify(w)
+  // Core persons are automatically enrolled independently of Gitea availability.
+  if(!w.off)await enroll(id)
   if(row){
    if(row.state!==state){
     if(await update(row.login,w))await mine().update({state})
@@ -121,7 +140,7 @@ export function createAccounts(db,{users,root}){
   return ids
  }
  return {
-  ensure,ready,
+  ensure,ready,enroll,role,setRole,
   async known(){await ready();return new Map((await db('prism.git_accounts')).map(r=>[r.login,r.person]))},
   /** Finds Core accounts whose Gitea account is missing, then creates or restores that Gitea account. */
   async tick(){

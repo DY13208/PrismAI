@@ -22,9 +22,11 @@ const server=http.createServer(async(q,s)=>{
  if(q.url==='/'){s.setHeader('Content-Type','text/html');return s.end('<style>*{margin:0}iframe{border:0;width:100vw;height:100vh}</style><iframe data-prism-user="t" src="/frame"></iframe>')}
  const path=q.url.split('/admin/')[1]||''
  let b='';for await(const c of q)b+=c
+ if(q.url.endsWith('/prism/portal'))return send({id:'u0',name:'管理员',role:'root'})
  if(path==='state')return send({revision:1,git:'http://192.168.0.9:13002',me:{id:'u0',name:'管理员',account:'admin'},catalog:{people:customers,tools},dev:Object.fromEntries(tools.map(t=>[t.id,{tests:{},grants:[],audit:[]}])),keys:[],logs:[]})
  if(path==='logs')return send([])
  if(path==='devkit'){s.setHeader('Content-Type','application/zip');return s.end('zip')}
+ if(path==='repos/discover')return send({items:[{path:'team/prism-products',url,ref:'main',private:true,description:'已有仓库',canSync:true},{path:'liangce/hidden',url:'http://127.0.0.1:13002/liangce/hidden',ref:'main',private:true,description:'未授权仓库',canSync:false}].filter(r=>!repos.some(x=>x.url===r.url)),more:false})
  if(path.startsWith('developers'))return send(staff)
  const members=()=>Object.entries(team).map(([id,permission])=>({...staff.find(p=>p.id===id)||{id,account:'old-dev',name:''},permission}))
  if(path==='repos/1/members')return send(members())
@@ -52,6 +54,8 @@ try{
  const f=p.frameLocator('iframe')
  await f.locator('aside').getByRole('button',{name:'代码仓库'}).click()
  const s=f.getByRole('region',{name:'自动同步'})
+ await s.getByRole('link',{name:'team/prism-products'}).waitFor()
+ assert(await s.locator('.syncDiscoveredRepo').filter({hasText:'liangce/hidden'}).getByRole('button',{name:'添加同步'}).isDisabled())
  await s.getByLabel('已有仓库').waitFor();await p.waitForTimeout(200);await p.screenshot({path:'sync-empty.png'})
  await s.getByRole('button',{name:'新建仓库'}).click()
  const d=f.getByRole('dialog')
@@ -74,8 +78,11 @@ try{
  await s.getByLabel('已有仓库').fill(url.replace('127.0.0.1','192.168.0.9')+'/src/branch/main/skills');await s.getByRole('button',{name:'开始同步'}).click()
  assert.match(await s.getByRole('alert').innerText(),/prism-bot/)
  fail=false
+ await s.locator('.syncDiscoveredRepo').filter({hasText:'team/prism-products'}).getByRole('button',{name:'添加同步'}).click()
+ assert.equal(await s.getByLabel('已有仓库').inputValue(),url.replace('127.0.0.1','192.168.0.9'))
  await s.getByRole('button',{name:'开始同步'}).click()
- await s.getByText('2 项需要处理').waitFor();assert.equal(await s.locator('.syncHead a').getAttribute('href').then(h=>new URL(h).pathname+new URL(h).search),'/main/api/prism/git/open?next=%2Fteam%2Fprism-products');assert.match(await s.getByRole('link',{name:'打开 Gitea'}).getAttribute('href'),/git\/open\?next=%2F$/);assert(await s.getByText('2 项更新').isVisible())
+ await s.getByText('2 项需要处理').waitFor();assert.equal(await s.locator('.syncRepo .syncHead a').getAttribute('href').then(h=>new URL(h).pathname+new URL(h).search),'/main/api/prism/git/open?next=%2Fteam%2Fprism-products');assert.match(await s.getByRole('link',{name:'打开 Gitea'}).getAttribute('href'),/git\/open\?next=%2F$/);assert(await s.getByText('2 项更新').isVisible())
+ assert.equal(await s.locator('.syncDiscovery').getByRole('link',{name:'team/prism-products'}).count(),0)
  assert.match(await s.locator('li').first().innerText(),/需升版本号|未通过/)
  await s.getByRole('button',{name:'行情价管家'}).waitFor()
  await p.waitForTimeout(300);await p.screenshot({path:'sync-list.png',fullPage:true})

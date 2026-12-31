@@ -9,7 +9,7 @@ const git=(...args)=>execFileSync('git',['-c','core.quotepath=off',...args],{cwd
 const attempt=fn=>{try{return fn()}catch{return undefined}}
 const lines=b=>b.toString('utf8').split('\0').filter(Boolean)
 const top=attempt(()=>git('rev-parse','--show-toplevel').toString().trim())
-if(top&&fs.realpathSync(top)!==fs.realpathSync(root)){console.error('请在仓库根目录运行：'+top);process.exit(2)}
+if(top&&fs.realpathSync.native(top)!==fs.realpathSync.native(root)){console.error('请在仓库根目录运行：'+top);process.exit(2)}
 function walk(dir,base=''){
  return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>['.git','node_modules','.venv','__pycache__'].includes(e.name)?[]:e.isDirectory()?walk(path.join(dir,e.name),base+e.name+'/'):[base+e.name])
 }

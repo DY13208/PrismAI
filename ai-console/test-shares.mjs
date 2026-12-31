@@ -27,6 +27,7 @@ try{
 
  // With a license.
  await tap('分享');await d.getByRole('radio',{name:/授权 key/}).check();await d.getByLabel('客户授权').selectOption({index:1})
+ assert(await d.getByRole('radio',{name:'24 小时',exact:true}).isChecked())
  await d.getByText('创建时会一并开通').waitFor();await d.getByText('「订单查询」还没有连接在线服务').waitFor()
  const online=d.getByRole('checkbox',{name:/在线使用/}),files=d.getByRole('checkbox',{name:/^下载/});await online.uncheck();await files.uncheck()
  await tap('生成链接',d);await d.getByText('请至少选择一种使用方式').waitFor();await online.check();await files.check()
@@ -36,6 +37,8 @@ try{
  // With a code.
  await tap('分享管理',side);await f.getByRole('cell',{name:'广州云帆电商有限公司'}).waitFor();await tap('创建分享')
  await d.getByLabel('分享内容').selectOption({label:'财务对账助手'});await d.getByRole('radio',{name:'5 次',exact:true}).check();await d.getByRole('radio',{name:'1 次',exact:true}).check();await d.getByLabel('备注').fill('展会试用')
+ assert(await d.getByRole('radio',{name:'24 小时',exact:true}).isChecked())
+ await d.getByRole('radio',{name:'永久',exact:true}).check()
  await shot(p,'create-code');await tap('生成链接',d);await d.getByText('提取码只显示这一次').waitFor()
  const [codeUrl,code]=await d.locator('code').allInnerTexts();await shot(p,'created');await tap('完成',d);await shot(p,'list')
  console.log('shares: key and code')
@@ -68,7 +71,7 @@ try{
  await tab('Claude Code');assert((await copied()).startsWith('claude mcp add --transport http --scope user prism '+at+'/mcp '));await tab('Codex');assert((await copied()).includes('[mcp_servers.prism]\nurl = "'+at+'/mcp"'))
  await c.getByRole('button',{name:/装到你自己/}).click();await shot(c,'customer-download')
  await c.getByRole('button',{name:'复制给 AI 安装'}).click();for(let i=0;i<50&&!(await clip()).startsWith('请帮我安装');i++)await c.waitForTimeout(100)
- const prompt=await clip();assert(prompt.startsWith('请帮我安装')&&!prompt.includes('pk_'));const zip=await fetch(/http\S+/.exec(prompt)[0]);assert.equal(zip.status,200);assert.equal(Buffer.from(await zip.arrayBuffer()).subarray(0,2).toString(),'PK')
+ const prompt=await clip();assert(prompt.startsWith('请帮我安装')&&!prompt.includes('pk_'));assert.match(prompt,/下载地址（有效至 /);const zip=await fetch(/http\S+/.exec(prompt)[0]);assert.equal(zip.status,200);assert.equal(Buffer.from(await zip.arrayBuffer()).subarray(0,2).toString(),'PK')
  const save=async(act,name)=>{const [file]=await Promise.all([c.waitForEvent('download'),act()]);assert.equal(file.suggestedFilename(),name);assert.equal(fs.readFileSync(await file.path()).subarray(0,2).toString(),'PK')}
  await save(()=>c.getByRole('button',{name:'下载全部'}).click(),'财务自动化套装-1.1.0.zip')
  const folder=c.locator('.packFolder')
@@ -87,6 +90,9 @@ try{
  await m.getByRole('button',{name:'查看详情'}).click()
  await m.getByRole('button',{name:'关闭详情'}).click()
  await m.getByLabel('提取码').fill(code.toLowerCase());await m.getByText('还可以下载 1 次').waitFor()
+ await m.getByRole('button',{name:'复制给 AI 安装'}).click()
+ for(let i=0;i<50&&!(await m.evaluate(()=>navigator.clipboard.readText())).includes('下载地址（永久有效）');i++)await m.waitForTimeout(100)
+ assert.match(await m.evaluate(()=>navigator.clipboard.readText()),/下载地址（永久有效）/)
  await m.waitForTimeout(1500);await shot(m,'customer-phone');assert(await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
  await Promise.all([m.waitForEvent('download'),m.getByRole('button',{name:'下载 ZIP'}).click()]);await m.getByText('下载次数已用完，需要再次下载').waitFor();assert(await m.getByRole('button',{name:'下载 ZIP'}).isDisabled())
  const w=await guest();await w.goto(codeUrl);await w.getByRole('heading',{name:'下载次数已用完'}).waitFor();await w.goto(at+'/s/zzzzzzzzzz');await w.getByRole('heading',{name:'链接不存在'}).waitFor()

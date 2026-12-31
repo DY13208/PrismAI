@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto'
 import devkit,{template as starter} from './prism-devkit.mjs'
 import {unpack} from './prism-zip.mjs'
-import {gitea,bot,check,gitHome} from './prism-storage.mjs'
+import {gitea,giteaPersonRepos,bot,check,gitHome} from './prism-storage.mjs'
 import {owner} from './prism-accounts.mjs'
+import {memberRepoScope} from './prism-repo-scope.mjs'
 
 const org='prism',template='template'
 const kit='.codebuddy/skills/'
@@ -69,6 +70,39 @@ export function createRepos(db,sync,{users,accounts}){
  }
  return {
   members,
+  async forPerson(person){
+   const login=await accounts.ensure(String(person))
+   check(login,'代码仓库账号暂不可用，请稍后重试',503)
+   return memberRepoScope({registered:await sync.list(),fetchPage:page=>giteaPersonRepos(login,page),gitHome})
+  },
+  /** Discover existing development repositories, without importing their contents or changing permissions. */
+  async discover(isRoot=false){
+   const rows=await sync.list()
+   const pathKey=path=>path.replace(/^\//,'').replace(/\.git$/i,'').toLowerCase()
+   const registered=new Set(rows.map(row=>pathKey(new URL(row.url).pathname)))
+   async function search(asAdmin){
+    const result=new Map()
+    for(let page=1;page<=20;page++){
+     const out=must(await gitea('GET','repos/search?private=true&limit=50&page='+page,undefined,asAdmin),'无法读取 Gitea 仓库列表')
+     check(Array.isArray(out?.data),'Gitea 仓库列表格式无效',502)
+     for(const r of out.data){
+      const path=String(r.full_name||'')
+      if(!/^[\w.-]+\/[\w.-]+$/.test(path)||path.includes('..'))continue
+      const key=pathKey(path)
+      if(key===org+'/'+template||key.startsWith(bot+'/product-')||registered.has(key))continue
+      result.set(key,{path,url:gitHome+'/'+path,ref:r.default_branch||'',private:!!r.private,description:String(r.description||'').slice(0,200)})
+     }
+     if(out.data.length<50)return {result,more:false}
+    }
+    return {result,more:true}
+   }
+   const botList=await search(false)
+   // Only a Core root may discover repositories outside the bot's own access.
+   // Merely listing them does not grant the service account access.
+   const extra=isRoot?await search(true):botList
+   const all=new Map([...extra.result,...botList.result])
+   return {items:[...all].sort(([a],[b])=>a.localeCompare(b)).map(([key,row])=>({...row,canSync:botList.result.has(key)})),more:botList.more||extra.more}
+  },
   /** Once per start, so that the template exists before anyone looks for it. */
   async prepare(){
    if(prepared)return
@@ -94,15 +128,19 @@ export function createRepos(db,sync,{users,accounts}){
    check((await sync.list()).length<50,'最多同步 50 个仓库')
    await ensure()
    const made=await gitea('POST','repos/'+org+'/'+template+'/generate',{owner:org,name,description:description||'',private:true,git_content:true,default_branch:'main'})
-   check(made.status!==409,'仓库 '+name+' 已存在，请换一个名称',409)
+   check(made.status!==409,'仓库 '+name+' 已存在，请从已有仓库列表添加同步',409)
    must(made,'无法创建仓库')
    const base='repos/'+org+'/'+name+'/collaborators',failed=[]
    // The repository exists by now, so a wrong account is reported and does not undo it.
    for(const p of people)try{await grant(base,p.id,p.permission)}catch(e){failed.push(String(p.name||p.id).slice(0,80)+'：'+(e.public?e.message:'设置失败'))}
    const url=gitHome+'/'+org+'/'+name
-   await sync.add({url,customer:assigned})
+   let registrationError=''
+   try{await sync.add({url,customer:assigned})}catch(e){
+    registrationError=e.public?e.message:'暂时无法登记自动同步，请在已有仓库列表重试'
+    if(!e.public)console.error('Prism repository registration failed',e.name,e.code)
+   }
    await db('prism.audit').insert({actor,event:'新建仓库 · '+org+'/'+name+' · '+people.length+' 名开发人员'})
-   return {url,failed}
+   return {url,failed,registrationError}
   },
   async member({id,person,permission},actor){
    const {path,base}=await managed(id)

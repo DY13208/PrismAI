@@ -3,6 +3,9 @@ node_modules/
 __pycache__/
 .env
 .env.*
+!.env.example
+!.env.template
+!.env.sample
 *.pem
 *.key
 *.log

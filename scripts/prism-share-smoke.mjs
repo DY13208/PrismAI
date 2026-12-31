@@ -96,6 +96,7 @@ try{
  await admin('shares',{op:'create',target:'p3',mode:'code',days:7,max:5},400)
  await admin('shares',{op:'create',target:'p9',mode:'code',days:7,max:5},404)
  await admin('shares',{op:'create',target:'p0',mode:'code',days:0,max:5},400)
+ await admin('shares',{op:'create',target:'p0',mode:'code',expiresAt:Date.now()-1,max:5},400)
  step('offers')
 
  // A code: shown once, stored as a digest, forgiving about case and spaces.
@@ -142,7 +143,7 @@ try{
  const target='b'+r.bundles[0].id,revision=(await admin('state')).revision
  // Without a connected service, an MCP can only be downloaded.
  for(const more of [{},{ways:[]},{ways:['hosted']},{ways:['online']}])await admin('shares',{op:'create',target,mode:'key',license:keys[0].id,...more},400)
- r=await admin('shares',{op:'create',target,mode:'key',license:keys[0].id,ways:['download','online']})
+ r=await admin('shares',{op:'create',target,mode:'key',license:keys[0].id,ways:['download','online'],expiresAt:null})
  const link=r.made.id;assert.equal(r.made.code,undefined);assert(r.offers.slice(0,3).every(o=>o.grants.includes(keys[0].id)))
  assert.equal((await admin('state')).revision,revision+1,'pages with older grants must read again')
  const c=visitor()
@@ -231,6 +232,29 @@ try{
  const forever=await admin('shares',{op:'create',target:'p0',mode:'code',days:null,max:null})
  assert.equal(forever.links.find(l=>l.id===forever.made.id).ends,null)
  const open=visitor();assert.equal((await open(forever.made.id+'/state')).state,'open');assert.equal((await open(forever.made.id+'/open',{secret:forever.made.code})).ends,null)
+ const foreverId=forever.made.id,permanentTicket=await open(foreverId+'/ticket',{item:null,ai:true})
+ assert.equal(permanentTicket.expiresAt,null)
+ assert.equal((await db(s+'.passes').where({link:foreverId,kind:'ai'}).first()).expires,null)
+ await open(permanentTicket.path.slice(3))
+ const fixedUntil=Date.now()+3600000
+ let changed=await admin('shares',{op:'expiry',id:foreverId,expiresAt:fixedUntil})
+ assert.equal(changed.links.find(l=>l.id===foreverId).ends,fixedUntil)
+ assert.equal((await open(foreverId+'/ticket',{item:null,ai:true})).expiresAt,fixedUntil)
+ await db(s+'.links').where({id:foreverId}).update({ends:new Date(Date.now()-1)})
+ await open(permanentTicket.path.slice(3),undefined,403)
+ await admin('shares',{op:'expiry',id:foreverId,expiresAt:null})
+ await open(permanentTicket.path.slice(3))
+ await admin('shares',{op:'stop',id:foreverId})
+ await open(permanentTicket.path.slice(3),undefined,403)
+ const before=Date.now(),defaultShare=await admin('shares',{op:'create',target:'p0',mode:'code',max:null})
+ const defaultEnd=defaultShare.links.find(l=>l.id===defaultShare.made.id).ends
+ assert(defaultEnd>=before+86400000&&defaultEnd<=Date.now()+86400000)
+ const daily=visitor();await daily(defaultShare.made.id+'/open',{secret:defaultShare.made.code})
+ assert.equal((await daily(defaultShare.made.id+'/ticket',{item:null,ai:true})).expiresAt,defaultEnd)
+ // Old rows keep the original 24h ticket rule until explicitly updated.
+ await db(s+'.links').where({id:defaultShare.made.id}).update({ends:null,data:db.raw("data - 'aiExpiry'")})
+ const legacy=await daily(defaultShare.made.id+'/ticket',{item:null,ai:true})
+ assert(legacy.expiresAt>=before+86400000&&legacy.expiresAt<=Date.now()+86400000)
  step('pause, revoke, upgrade')
 
  const g=visitor(),h=visitor(),guess=r.made

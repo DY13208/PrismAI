@@ -2,6 +2,8 @@ import {api,cloud,gitOpen,gitShown,gitLocal} from './live'
 import React,{useEffect,useMemo,useState} from 'react'
 import {motion,AnimatePresence} from 'motion/react'
 import {GateFrame} from './GateFrame'
+import {ActionStatus,usePending} from './Busy'
+import './busy-action.css'
 import * as D from '@radix-ui/react-dialog'
 import {Check,ChevronDown,Copy,Plus,Search,UserPlus} from 'lucide-react'
 import * as Pop from '@radix-ui/react-popover'
@@ -12,7 +14,7 @@ const levels=[['','未加入'],['read','只读'],['write','可推送'],['admin',
 const levelName=(value:string)=>levels.find(([v])=>v===value)?.[1]||'未加入'
 function repoPrompt(url:string,description:string){
  const clone='git clone '+gitShown(url)+'.git'
- return ['请打开这个棱镜开发仓库，并按仓库里的规范开发。','','克隆命令：',clone,'','克隆时使用登录棱镜平台的账号和密码。用户名和邮箱都可以。','','打开仓库后先完整阅读 AGENTS.md，以及 .codebuddy/skills/prism-dev/SKILL.md。','技能放 skills/<英文名>/，专家放 experts/<英文名>/，MCP 放 mcp/<英文名>/。','改过的产品必须升高版本号。','完成后在仓库根目录运行 node .codebuddy/skills/prism-dev/scripts/check.mjs，有「✗」就修正。','不要写入密码、令牌和授权 key。提交和推送前先征得我同意。',...description?['仓库说明：'+description]:[],'','先完成克隆，确认目录和规范已经就绪，再问我这次要做什么。'].join('\n')
+ return ['请打开这个棱镜开发仓库，并按仓库里的规范开发。','','克隆命令：',clone,'','克隆时使用登录棱镜平台的账号和密码。用户名和邮箱都可以。','','打开仓库后先完整阅读 AGENTS.md，以及 .codebuddy/skills/prism-dev/SKILL.md。','技能放 skills/<英文名>/，专家放 experts/<英文名>/，MCP 放 mcp/<英文名>/。','安装包、可执行文件、配置模板和内嵌压缩包均可原样提交；不要仅因文件类型删除或改成源码版。','改过的产品必须升高版本号。','完成后在仓库根目录运行 node .codebuddy/skills/prism-dev/scripts/check.mjs，有「✗」就修正；「!」是风险提示，不阻止提交。','不要写入密码、令牌和授权 key。提交和推送前先征得我同意。',...description?['仓库说明：'+description]:[],'','先完成克隆，确认目录和规范已经就绪，再问我这次要做什么。'].join('\n')
 }
 function Level({name,value,busy,change}:{name:string;value:string;busy:boolean;change:(level:string)=>void}){
  const [open,set]=useState(false)
@@ -125,7 +127,8 @@ export function RepoCustomer({customers,value,change,disabled,compact}:{customer
 }
 export function CreateRepo({open,close,created,customers}:{open:boolean;close:()=>void;created:(list:any[])=>void;customers:Customer[]}){
  const [name,call]=useState(''),[description,tell]=useState(''),[people,pick]=useState<Record<string,Person&{permission:string}>>({}),[customer,assign]=useState<number|null>(null)
- const [busy,wait]=useState(false),[error,warn]=useState(''),[made,done]=useState<{url:string;failed:string[]}|null>(null)
+ const [busy,wait]=useState(false),[error,warn]=useState(''),[made,done]=useState<{url:string;failed:string[];registrationError?:string}|null>(null)
+ const pending=usePending(busy?240:0)
  useEffect(()=>{if(open){call('');tell('');assign(null);warn('');done(null);const me=cloud.me;pick(me?{[me.id]:{id:me.id,name:me.name,account:me.account,permission:'admin'}}:{})}},[open])
  const bad=!!name&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)
  async function submit(e:React.FormEvent){
@@ -139,13 +142,15 @@ export function CreateRepo({open,close,created,customers}:{open:boolean;close:()
  const prompt=made?repoPrompt(made.url,description.trim()):''
  return <D.Root open={open} onOpenChange={o=>!o&&!busy&&close()}><D.Portal><D.Overlay className="overlay"/><D.Content className="dialog catalog repoDialog" aria-describedby={undefined}>
  <GateFrame title={made?'仓库已创建':'新建仓库'} disabled={busy}>
- {made?<><p>已按模板放好目录、开发规则和检查脚本，并开启自动同步。把克隆命令或开发提示词发给开发人员，提示词可以直接交给 AI 工具。</p>
+ {made?<><p>已按模板放好目录、开发规则和检查脚本。{made.registrationError?'仓库已创建，但尚未登记自动同步。':'已开启自动同步。'}把克隆命令或开发提示词发给开发人员，提示词可以直接交给 AI 工具。</p>
+ {made.registrationError&&<p role="alert" className="repoFailed">{made.registrationError}。可在 Gitea 已有仓库列表中添加同步，不需要重新创建仓库。</p>}
  <div className="cloneLine"><code>{clone}</code><CopyText text={clone} label="复制克隆命令"/></div>
  <div className="repoPrompt"><div><b>开发提示词</b><CopyText text={prompt} label="复制开发提示词">复制提示词</CopyText></div><pre>{prompt}</pre></div>
  {!!made.failed.length&&<div role="alert" className="repoFailed">以下人员没有添加成功，可在仓库的「成员」中重试：{made.failed.map(f=><div key={f}>{f}</div>)}</div>}
  <p>克隆时使用各自登录棱镜平台的账号和密码。{gitLocal()&&'这个地址目前只能在本机使用。'}</p>
  <footer><a className="shareOpen" href={gitOpen(made.url)} target="_blank" rel="noopener noreferrer">在 Gitea 打开</a><button className="primary" onClick={close}>完成</button></footer></>:
- <form className="entry" onSubmit={submit}>
+ <form className="entry" onSubmit={submit} aria-busy={busy}>
+ {pending&&<ActionStatus phase={{working:'正在创建仓库',done:'仓库已创建',error:'创建失败'}} detail="正在按模板生成仓库并登记自动同步" status={error?'error':'working'}/>}
  <label>仓库名<input autoFocus required maxLength={50} placeholder="例如 order-tools" value={name} disabled={busy} aria-invalid={bad} onChange={e=>{call(e.target.value.trim());warn('')}}/></label>
  {bad&&<p className="dangerText">请使用小写字母、数字和连字符。</p>}
  <label>说明（可选）<input maxLength={200} placeholder="这个项目做什么" value={description} disabled={busy} onChange={e=>tell(e.target.value)}/></label>
@@ -153,7 +158,7 @@ export function CreateRepo({open,close,created,customers}:{open:boolean;close:()
  <div className="peopleTitle">开发人员</div>
  <People value={Object.fromEntries(Object.values(people).map(p=>[p.id,p.permission]))} known={people} busy={busy} leave={close} change={(p,permission)=>pick(permission?{...people,[p.id]:{...p,permission}}:(Object.fromEntries(Object.entries(people).filter(([id])=>id!==p.id)) as typeof people))}/>
  {error&&<p role="alert" className="dangerText">{error}</p>}
- <footer><button type="button" disabled={busy} onClick={close}>取消</button><button className="primary" disabled={busy||!name||bad}>{busy?'创建中':'创建仓库'}</button></footer></form>}
+ <footer><button type="button" disabled={busy} onClick={close}>取消</button><button type="submit" className="primary" disabled={busy||!name||bad} aria-busy={busy}>{busy?<span className="busyDots">创建中</span>:'创建仓库'}</button></footer></form>}
  </GateFrame></D.Content></D.Portal></D.Root>
 }
 export function Members({repo,close}:{repo:{id:number;url:string}|null;close:()=>void}){

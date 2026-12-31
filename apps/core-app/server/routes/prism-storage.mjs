@@ -35,9 +35,21 @@ async function git(path,body,optional=false,binary=false){
  return Buffer.concat(parts)
 }
 /** For calls whose failures mean something to the user: the caller looks at the status. */
-export async function gitea(method,path,body){
- const res=await fetch('http://gitea:3000/api/v1/'+path,{method,headers:{Authorization:gitAuth,'Content-Type':'application/json'},body:body&&JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(45000)})
+export async function gitea(method,path,body,asAdmin=false){
+ const authorization=asAdmin?'Basic '+Buffer.from('nbowner:'+process.env.PRISM_GIT_ADMIN_PASSWORD).toString('base64'):gitAuth
+ const res=await fetch('http://gitea:3000/api/v1/'+path,{method,headers:{Authorization:authorization,'Content-Type':'application/json'},body:body&&JSON.stringify(body),redirect:'error',signal:AbortSignal.timeout(45000)})
  return {ok:res.ok,status:res.status,data:await res.json().catch(()=>null)}
+}
+/** Read exactly the repositories available to the mapped Gitea identity. */
+export async function giteaPersonRepos(login,page){
+ check(typeof login==='string'&&/^[\w.-]{1,100}$/.test(login)&&login!==bot&&login!=='nbowner','代码仓库账号不可用',403)
+ // Same trusted, internal reverse-proxy identity header that the gateway
+ // uses for /api/v1/user after a Core session has been verified.
+ const identityHeader='X-Prism-'+process.env.PRISM_GIT_PASSWORD
+ const params=new URLSearchParams({limit:'50',page:String(page)})
+ const res=await fetch('http://gitea:3000/api/v1/user/repos?'+params,{headers:{[identityHeader]:login},redirect:'error',signal:AbortSignal.timeout(30000)})
+ check(res.ok,'无法读取个人仓库列表（Gitea '+res.status+'）',502)
+ return res.json()
 }
 async function bucket(){
  try{await s3.send(new HeadBucketCommand({Bucket}))}
@@ -81,12 +93,14 @@ export async function scan(v,type){
 /** With `lenient`, a repository that has no commits yet is accepted. */
 export async function locate(r,lenient=false){
  const repo=new URL(stored(r.url)).pathname.slice(1).replace(/\.git$/,'')
- check(/^[\w-]+\/[\w.-]+$/.test(repo)&&!repo.includes('..'),'仓库路径无效')
+ check(/^[\w.-]+\/[\w.-]+$/.test(repo)&&!repo.includes('..'),'仓库路径无效')
  const base='repos/'+repo
  const home=await git(base,null,true)
  check(home,'找不到仓库，请核对地址，并把读取权限授予 prism-bot',404)
  const managed=!!home.permissions?.admin
- if(lenient&&home.empty)return {managed}
+ // Registration must not depend on a branch/commit being readable yet. The
+ // subsequent sync reports that failure without losing the repository record.
+ if(lenient)return {managed}
  check(!home.empty,'仓库还是空的，推送后会自动读取')
  const ref=r.ref||home.default_branch
  const head=await git(base+'/git/commits/'+encodeURIComponent(r.commit||ref),null,true)

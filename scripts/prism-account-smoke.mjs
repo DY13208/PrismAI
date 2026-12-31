@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 const env=Object.fromEntries(fs.readFileSync(new URL('../.env',import.meta.url),'utf8').split(/\r?\n/).filter(l=>/^\w+=/.test(l)).map(l=>[l.slice(0,l.indexOf('=')),l.slice(l.indexOf('=')+1).trim()]))
 const host=env.PUBLIC_HOST||'127.0.0.1',core='http://'+host+':13001',git=env.GIT_URL||'http://'+host+':13002',api=core+'/main/api/'
-const s=Date.now().toString(36),name='acct-'+s,password='Test-'+s+'-pw1',mail='t'+s+'@smoke.invalid',username='t_'+s
+const s=Date.now().toString(36),name='acct-'+s,personalName='personal-'+s,password='Test-'+s+'-pw1',mail='t'+s+'@smoke.invalid',username='t_'+s
 const jar=()=>{const m=new Map();return {take(r){for(const c of r.headers.getSetCookie()){const [k,...v]=c.split(';')[0].split('=');/max-age=0/i.test(c)?m.delete(k):m.set(k,v.join('='))}return r},get header(){return [...m].map(([k,v])=>k+'='+v).join('; ')},m}}
 async function call(j,url,{method='GET',body,headers={},form}={}){
  return j.take(await fetch(url,{method,redirect:'manual',headers:{...j.header?{cookie:j.header}:{},...body?{'content-type':'application/json'}:{},...url.startsWith(api+'users')&&method!=='GET'?{'idempotency-key':Date.now()+'.'+crypto.randomUUID()}:{},...headers},body:form?new URLSearchParams(form):body&&JSON.stringify(body)}))
@@ -19,7 +19,7 @@ const run=(cwd,...a)=>spawnSync('git',['-c','credential.helper=','-c','http.prox
 const as=(u,p)=>git.replace('://','://'+encodeURIComponent(u)+':'+encodeURIComponent(p)+'@')+'/prism/'+name+'.git'
 const admin=jar(),prism=async(p,body)=>{const r=await call(admin,api+'prism/admin/'+p,{method:body?'POST':'GET',body,headers:{...origin,'x-prism':'1'}}),d=await r.json();assert(r.ok,p+' '+JSON.stringify(d));return d}
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'prism-acct-'))
-let id,repo,failed
+let id,repo,personalPath,failed
 const step=t=>console.log('ok',t)
 try{
  await login(admin,'admin@core.local',env.CORE_PASSWORD)
@@ -27,26 +27,41 @@ try{
  assert(made.ok,JSON.stringify(user));id=(user.data||user).id;assert(id)
  const member=jar()
  await login(member,username,password)
- assert.equal((await call(member,api+'prism/portal')).status,403)
+ const first=await call(member,api+'prism/portal')
+ assert.equal(first.status,200)
+ assert.equal((await first.json()).role,'member')
  for(const method of ['GET','POST']){
   const res=await call(member,api+'prism/admin/accounts',{method,headers:{...origin,'x-prism':'1'},body:method==='POST'?{id}:undefined})
   assert.equal(res.status,403)
  }
+ for(const path of ['certs','health','mcp-tokens'])assert.equal((await call(member,api+'prism/admin/'+path,{headers:{...origin,'x-prism':'1'}})).status,403)
+ for(const path of ['state','logs','repos','shares','services'])assert.equal((await call(member,api+'prism/admin/'+path,{headers:{...origin,'x-prism':'1'}})).status,200)
+ assert.equal((await call(member,api+'prism/admin/change',{method:'POST',headers:{...origin,'x-prism':'1'},body:{}})).status,403)
+ assert([401,403].includes((await call(jar(),api+'prism/admin/state',{headers:{'x-prism':'1'}})).status))
  let ready
  for(let n=0;n<25;n++){
   ready=(await prism('accounts?q='+username)).items.find(u=>u.id===id)
   if(ready?.git)break
   await new Promise(f=>setTimeout(f,3000))
  }
- assert(ready?.git&&!ready.managed,'new person gets a Gitea account before portal enrollment')
- step('a new Core account gets a Gitea account by default')
+ assert(ready?.git&&ready.managed,'new person gets unified login and a Gitea account by default')
+ step('a new Core account gets unified login, ordinary role and a Gitea account by default')
  await prism('accounts',{id})
  await prism('accounts',{id})
  const account=(await prism('accounts?q='+username)).items.find(u=>u.id===id)
  assert(account?.managed&&account.git&&!account.admin)
  const identity=await (await call(member,api+'prism/portal')).json()
- assert.equal(identity.id,id);assert.equal(identity.admin,false)
- step('only root can enroll a person, and retrying keeps the same identity')
+ assert.equal(identity.id,id);assert.equal(identity.admin,false);assert.equal(identity.role,'member')
+ await prism('accounts',{id,role:'admin'})
+ const elevated=await (await call(member,api+'prism/portal')).json()
+ assert.equal(elevated.role,'admin');assert.equal(elevated.admin,false,'Prism admin does not become Core root')
+ assert.equal((await call(member,api+'prism/admin/accounts',{headers:{...origin,'x-prism':'1'}})).status,200)
+ assert.equal((await call(member,api+'prism/admin/accounts',{method:'POST',headers:{...origin,'x-prism':'1'},body:{id,role:'root'}})).status,403)
+ assert.equal((await call(member,api+'prism/admin/certs',{headers:{...origin,'x-prism':'1'}})).status,403)
+ await prism('accounts',{id,role:'member'})
+ assert.equal((await (await call(member,api+'prism/portal')).json()).role,'member')
+ assert.equal((await call(member,api+'prism/admin/accounts',{headers:{...origin,'x-prism':'1'}})).status,403)
+ step('the current session follows role promotion and demotion, without Core privilege escalation')
  assert((await prism('developers?q='+username)).some(p=>p.id===id&&p.account===username))
  const got=await prism('repos',{op:'create',name,description:'',members:[{id,name:'冒烟测试',permission:'write'}]});assert.deepEqual(got.failed,[])
  repo=got.list.find(r=>r.url.endsWith('/'+name)).id
@@ -66,6 +81,21 @@ try{
  assert.equal((await (await call(j,git+'/api/v1/user')).json()).is_admin,false)
  step('signs in to Gitea with the Core password')
 
+ // A repository created directly in the member's Gitea account is visible
+ // in the member's workbench even before it is registered for synchronization.
+ r=await call(j,git+'/api/v1/user/repos',{method:'POST',body:{name:personalName,private:true,auto_init:true,default_branch:'main'}})
+ assert.equal(r.status,201,'create a private repository as the ordinary member')
+ personalPath=(await r.json()).full_name
+ const memberRepos=async()=>{
+  const r=await call(member,api+'prism/admin/repos/discover',{headers:{'x-prism':'1'}})
+  assert.equal(r.status,200);return r.json()
+ }
+ let scoped=await memberRepos()
+ assert(scoped.items.some(r=>r.path===personalPath),'member sees their own unsynced private repository')
+ assert(scoped.registered.some(r=>r.id===repo),'member sees registered collaboration')
+ assert(!scoped.items.some(r=>r.path==='prism/template'))
+ step('member repository list contains personal repositories and authorized collaboration')
+
  for(const [k,who] of [username,mail].entries()){const c=run(dir,'clone',as(who,password),'c'+k);assert.equal(c.status,0,c.stderr)}
  assert.notEqual(run(dir,'clone',as(username,'wrong'),'no').status,0)
  fs.writeFileSync(path.join(dir,'c0','hello.txt'),'hi');run(path.join(dir,'c0'),'add','.');run(path.join(dir,'c0'),'commit','-m','hello')
@@ -73,6 +103,10 @@ try{
  await prism('repos',{op:'member',id:repo,person:id,permission:'read'})
  run(path.join(dir,'c0'),'commit','--allow-empty','-m','x');assert.notEqual(run(path.join(dir,'c0'),'push').status,0);assert.equal(run(path.join(dir,'c0'),'pull').status,0)
  step('clones by user name and by e-mail, pushes, and read-only blocks pushing')
+ await prism('repos',{op:'member',id:repo,person:id,permission:null})
+ scoped=await memberRepos()
+ assert(!scoped.registered.some(r=>r.id===repo),'revoked collaboration disappears from the member list')
+ await prism('repos',{op:'member',id:repo,person:id,permission:'read'})
 
  // From the console: already signed in there, so no password is asked, at whatever address Gitea has.
  const g=jar();r=await call(admin,api+'prism/git/open?next=%2Fprism%2F'+name);assert.equal(r.status,302);const enter=r.headers.get('location');assert(enter.startsWith(git+'/main/_git/enter?pass='))
@@ -95,6 +129,7 @@ try{
 }catch(e){failed=e;console.error(e)}finally{
  fs.rmSync(dir,{recursive:true,force:true})
  const root='Basic '+Buffer.from('nbowner:'+env.GIT_PASSWORD).toString('base64')
+ if(personalPath)await fetch(git+'/api/v1/repos/'+personalPath,{method:'DELETE',headers:{Authorization:root}}).then(r=>r.status===204||console.log('cleanup personal repository',r.status))
  if(repo)await prism('repos',{op:'remove',id:repo}).catch(e=>console.log(e.message))
  await fetch(git+'/api/v1/repos/prism/'+name,{method:'DELETE',headers:{Authorization:root}}).then(r=>r.status===204||console.log('cleanup repository',r.status))
  if(id){

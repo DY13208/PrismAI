@@ -5,7 +5,6 @@ import personalSettingsRoutes from './pages/me/routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import {
   defineAppRoutes,
-  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -22,7 +21,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
   },
   {
     auth: 'required',
-    authz: pageAccess('prism'),
+    // All signed-in members may enter Prism; its APIs authorize operations by role.
+    authz: 'skip',
     componentLoader: () => import('./pages/prism/index.js'),
     name: 'prism',
     navigation: { title: 'navigation.prism', icon: Layers },

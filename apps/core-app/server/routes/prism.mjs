@@ -7,6 +7,7 @@ import devkit from './prism-devkit.mjs'
 import {createSync} from './prism-sync.mjs'
 import {createRepos} from './prism-repos.mjs'
 import {createAccounts} from './prism-accounts.mjs'
+import {canPrismRequest} from './prism-role-policy.mjs'
 import {addGate} from './prism-gate.mjs'
 import {createShares,shareOrigin} from './prism-share.mjs'
 import {createMcp} from './prism-mcp.mjs'
@@ -86,11 +87,23 @@ export default defineApiRoutes(app=>{
  mcp.mount(router,api,guarded)
  adminMcp.mount(router,api,guarded)
  const base=api+'/admin'
+ const person=async c=>{
+  const a=c.get('auth')
+  check(a?.user&&!a.credential&&!c.req.header('x-api-key')&&!await auth.isScopedSession(a,c.req.raw),'请使用工作台登录',403)
+  const u=await users.get(a.user.id)
+  check(u?.kind==='person'&&!u.disabledAt,'账号不可用',403)
+  return u
+ }
  router.use(base+'/*',auth.required(),async(c,next)=>{
- const user=c.get('auth')
- if(!user||user.credential||c.req.header('x-api-key')||await auth.isScopedSession(user,c.req.raw))return c.json({error:'需管理员登录'},403)
- if(!await root(user.user.id)||c.req.header('x-prism')!=='1')return c.json({error:'仅 Core 系统管理员可操作棱镜 AI'},403)
- await next()
+  return guarded(c,async()=>{
+   const u=await person(c),role=await accounts.role(u.id)
+   check(c.req.header('x-prism')==='1','请通过棱镜工作台访问',403)
+   // Ordinary members can read the operational pages, not mutate records or download private archives.
+   check(canPrismRequest(role,c.req.method,c.req.path),role==='member'?'普通成员仅有业务页面查看权限':'仅超级管理员可执行此操作',403)
+   c.set('prismRole',role)
+   await next()
+   return c.res
+  })
  })
  const logs=async()=>db('prism.calls').select('id','customer as c','product as p','version','task','ok','ms',db.raw('(extract(epoch from ts)*1000)::float8 as t')).orderBy('id','desc').limit(50000)
  router.get(base+'/logs',c=>guarded(c,async()=>c.json(await logs())))
@@ -126,21 +139,18 @@ export default defineApiRoutes(app=>{
  c.header('Content-Type','application/zip')
  return c.body(Buffer.from(devkit,'base64'))
  }))
- router.get(base+'/repos',c=>guarded(c,async()=>c.json(await sync.list())))
+ router.get(base+'/repos',c=>guarded(c,async()=>c.json(c.get('prismRole')==='member'?(await repos.forPerson(c.get('auth').user.id)).registered:await sync.list())))
+ router.get(base+'/repos/discover',c=>guarded(c,async()=>c.json(c.get('prismRole')==='member'?await repos.forPerson(c.get('auth').user.id):await repos.discover(c.get('prismRole')==='root'))))
  router.get(base+'/repos/:id/members',c=>guarded(c,async()=>c.json(await repos.members(Number(c.req.param('id'))))))
-// Only explicitly enrolled people may use the portal's downstream identities.
- const members=()=>db('prism.portal_members')
+ // Every active Core person can enter the workbench. Business operations are checked separately.
  router.get(api+'/portal',auth.required(),c=>guarded(c,async()=>{
-  const a=c.get('auth')
-  check(a?.user&&!a.credential&&!c.req.header('x-api-key')&&!await auth.isScopedSession(a,c.req.raw),'请使用工作台登录',403)
-  const u=await users.get(a.user.id)
-  check(u?.kind==='person'&&!u.disabledAt,'账号不可用',403)
-  await accounts.ready()
-  const admin=await root(u.id)
-  check(admin||await members().where({person:u.id}).first(),'尚未开通统一账号',403)
+  const u=await person(c)
+  await accounts.enroll(u.id)
+  const role=await accounts.role(u.id)
   // The workbench stays available when Gitea is briefly unreachable; the next sync retries the account.
   accounts.ensure(u.id).catch(e=>console.error('Prism accounts skipped',e.name,e.code,e.message?.slice(0,150)))
-  return c.json({id:u.id,name:u.name,admin,verifiedEmail:u.emailVerified?u.email:null})
+  // The legacy admin flag is intentionally Core root only (used by Studio/Sheets SSO).
+  return c.json({id:u.id,name:u.name,admin:role==='root',role,verifiedEmail:u.emailVerified?u.email:null})
  }))
  router.get(base+'/accounts',c=>guarded(c,async()=>{
   await accounts.ready()
@@ -151,21 +161,20 @@ export default defineApiRoutes(app=>{
   // A Core account that is already there still needs its Gitea account if monitoring finds none.
   const skipped=e=>console.error('Prism accounts skipped',e.name,e.code,e.message?.slice(0,150))
   await Promise.all(ids.map(id=>accounts.ensure(id).catch(skipped)))
-  const enrolled=new Set(await members().whereIn('person',ids).pluck('person'))
   const synced=new Set(await db('prism.git_accounts').whereIn('person',ids).pluck('person'))
-  const items=await Promise.all(result.items.map(async u=>({
+  const items=await Promise.all(result.items.map(async u=>{const role=await accounts.role(u.id);return {
    id:u.id,name:u.name,username:u.username,email:u.email,disabled:!!u.disabledAt,
-   admin:await root(u.id),managed:enrolled.has(u.id),git:synced.has(u.id)
-  })))
+   role,admin:role!=='member',managed:!u.disabledAt,git:synced.has(String(u.id))
+  }}))
   return c.json({items,total:result.total,pageSize})
  }))
  router.post(base+'/accounts',c=>guarded(c,async()=>{
-  const {id}=await c.req.json()
+  const {id,role}=await c.req.json()
   check(typeof id==='string'&&/^(?:[0-9]{1,24}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(id),'账号编号无效')
   const u=await users.get(id)
-  check(u?.kind==='person'&&!await root(id),'仅支持普通成员')
-  await accounts.ready()
-  if(!u.disabledAt)await members().insert({person:id}).onConflict('person').ignore()
+  check(u?.kind==='person'&&!await root(id),'超级管理员账号受保护',403)
+  if(role!==undefined)await accounts.setRole(id,role)
+  if(!u.disabledAt)await accounts.enroll(id)
   await accounts.ensure(id)
   return c.json({ok:true})
  }))
@@ -198,7 +207,10 @@ export default defineApiRoutes(app=>{
   const next=b.op==='revoke'?await adminMcp.revoke(person,String(b.id||'')):await adminMcp.issue(person)
   return c.json({address:adminMcp.address(c),...next})
  }))
- router.get(base+'/services',c=>guarded(c,async()=>c.json(await mcp.list())))
+ router.get(base+'/services',c=>guarded(c,async()=>{
+  const info=await mcp.list()
+  return c.json(c.get('prismRole')==='member'?{address:info.address,skill:info.skill,services:[]}:info)
+ }))
  router.post(base+'/services',c=>guarded(c,async()=>c.json(await mcp.save(await c.req.json(),String(c.get('auth').user.id)))))
  router.get(base+'/shares',c=>guarded(c,async()=>c.json(await shares.list())))
  router.get(base+'/shares/:id/log',c=>guarded(c,async()=>c.json(await shares.log(c.req.param('id')))))

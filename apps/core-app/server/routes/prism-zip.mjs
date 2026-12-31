@@ -8113,8 +8113,8 @@ function packageKind(paths) {
   if (files.some((p) => /(^|\/)(agents|soul|prompt)\.md$/i.test(p))) return 1;
   return 0;
 }
-async function inspect(file, type = 2, onKind, { manualUpload = false } = {}) {
-  let sensitive = false, executable = false;
+async function inspect(file, type = 2, onKind, _options = {}) {
+  let sensitive = false, executable = false, archive = false;
   if (!file.size || file.size > 20 * 1024 * 1024) throw Error("\u8BF7\u4F7F\u7528 20 MB \u4EE5\u5185\u7684\u975E\u7A7A ZIP\u3002");
   const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false, checkSignature: true, checkOverlappingEntry: true });
   let total = 0, md = "", path = "", py = false, js = false, files = 0;
@@ -8130,10 +8130,9 @@ async function inspect(file, type = 2, onKind, { manualUpload = false } = {}) {
       paths.add(canonical);
       if (item.directory) continue;
       if (/(^|\/)\.git\//i.test(f2)) throw Error("\u8BF7\u79FB\u9664 .git \u76EE\u5F55\uFF1A" + f2);
-      if (/\.(zip|rar|7z)$/i.test(f2)) throw Error("\u8BF7\u79FB\u9664\u5D4C\u5957\u538B\u7F29\u5305\uFF1A" + f2);
+      archive ||= /\.(zip|rar|7z|tar|gz|tgz|bz2|xz)$/i.test(f2);
       sensitive ||= /(^|\/)(\.env($|\.)|id_rsa$)|\.(pem|pfx|key)$/i.test(f2);
       executable ||= /\.(exe|dll|msi|scr|bat|cmd)$/i.test(f2);
-      if ((type !== 2 || !manualUpload) && (sensitive || executable)) throw Error("\u8BF7\u79FB\u9664" + (sensitive ? "\u654F\u611F\u6587\u4EF6" : "\u53EF\u6267\u884C\u6587\u4EF6") + "\uFF1A" + f2);
       total += item.uncompressedSize;
       if (total > 64 * 1024 * 1024) throw Error("\u89E3\u538B\u603B\u91CF\u8D85\u8FC7 64 MB\u3002");
       const score = priority(type, f2);
@@ -8167,7 +8166,13 @@ async function inspect(file, type = 2, onKind, { manualUpload = false } = {}) {
   }
   onKind?.(packageKind(seen) || (mcpSource ? 3 : 0));
   if (multiple) throw Error("\u68C0\u6D4B\u5230\u591A\u4E2A SKILL.md\uFF0C\u8BF7\u6BCF\u6B21\u53EA\u5BFC\u5165\u4E00\u4E2A\u6280\u80FD\u3002");
-  const finish = (info) => ({ ...info, review: review(info, seen, [md, ...docs.filter((d) => d.path !== path && /\.md$/i.test(d.path)).map((d) => d.text)].join("\n")) });
+  const finish = (info) => {
+    const notes2 = [...info.notes || []];
+    if (sensitive) notes2.push("\u53EF\u80FD\u542B\u654F\u611F\u914D\u7F6E\u6216\u5BC6\u94A5\uFF0C\u5C06\u968F\u5305\u4FDD\u5B58\u5E76\u4EA4\u4ED8\uFF0C\u8BF7\u6838\u5BF9\u63A5\u6536\u4EBA");
+    if (executable) notes2.push("\u542B\u53EF\u6267\u884C\u6587\u4EF6\uFF0C\u8BF7\u786E\u8BA4\u6765\u6E90\u53EF\u4FE1");
+    if (archive) notes2.push("\u542B\u5185\u5D4C\u538B\u7F29\u5305\uFF0C\u5C06\u4FDD\u7559\u539F\u6587\u4EF6\uFF0C\u4E0D\u81EA\u52A8\u89E3\u538B");
+    return { ...info, notes: notes2, review: review(info, seen, [md, ...docs.filter((d) => d.path !== path && /\.md$/i.test(d.path)).map((d) => d.text)].join("\n")) };
+  };
   if (type !== 2) return finish(projectMeta(file, files, path, md, type, docs, seen));
   if (!path) throw Error("\u672A\u627E\u5230 SKILL.md\uFF0C\u8BF7\u653E\u5728\u6839\u76EE\u5F55\u6216\u4E00\u4E2A\u6280\u80FD\u6587\u4EF6\u5939\u4E2D\u3002");
   const match = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n([\s\S]*)$/.exec(md);
@@ -8185,10 +8190,7 @@ async function inspect(file, type = 2, onKind, { manualUpload = false } = {}) {
   if (displayName != null && typeof displayName !== "string" && (typeof displayName !== "object" || Array.isArray(displayName))) throw Error('displayName \u987B\u4E3A {"zh":"\u4E2D\u6587\u540D","en":"English name"}\u3002');
   const version = String(meta.metadata?.version ?? meta.version ?? "").replace(/^v/i, "");
   const notes = displayName != null && !zh(displayName) ? ["displayName \u9700\u8981 zh \u6216 en"] : [];
-  const result = finish({ name: titled(displayName, name), slug: name, display: !!zh(displayName), description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6", notes });
-  if (sensitive) notes.push("\u53EF\u80FD\u542B\u654F\u611F\u914D\u7F6E\u6216\u5BC6\u94A5\uFF0C\u5C06\u968F\u5305\u4FDD\u5B58\u5E76\u4EA4\u4ED8\uFF0C\u8BF7\u6838\u5BF9\u63A5\u6536\u4EBA");
-  if (executable) notes.push("\u542B\u53EF\u6267\u884C\u6587\u4EF6\uFF0C\u8BF7\u786E\u8BA4\u6765\u6E90\u53EF\u4FE1");
-  return result;
+  return finish({ name: titled(displayName, name), slug: name, display: !!zh(displayName), description, version, files, path, from: [path], runtime: py && js ? "Python + Node.js" : py ? "Python" : js ? "Node.js" : "\u5176\u4ED6", notes });
 }
 
 // discover.mjs

@@ -18,8 +18,10 @@ export function packageKind(paths){
  return 0
 }
 
-export async function inspect(file,type=2,onKind,{manualUpload=false}={}){
- let sensitive=false,executable=false
+// Repository sync and direct ZIP uploads intentionally use the same file-type policy.
+// Keep the fourth argument compatible with older callers.
+export async function inspect(file,type=2,onKind,_options={}){
+ let sensitive=false,executable=false,archive=false
  if(!file.size||file.size>20*1024*1024)throw Error('请使用 20 MB 以内的非空 ZIP。')
  const reader=new ZipReader(new BlobReader(file),{useWebWorkers:false,checkSignature:true,checkOverlappingEntry:true})
  let total=0,md='',path='',py=false,js=false,files=0
@@ -35,10 +37,9 @@ export async function inspect(file,type=2,onKind,{manualUpload=false}={}){
    paths.add(canonical)
    if(item.directory)continue
    if(/(^|\/)\.git\//i.test(f))throw Error('请移除 .git 目录：'+f)
-   if(/\.(zip|rar|7z)$/i.test(f))throw Error('请移除嵌套压缩包：'+f)
+   archive ||= /\.(zip|rar|7z|tar|gz|tgz|bz2|xz)$/i.test(f)
    sensitive ||= /(^|\/)(\.env($|\.)|id_rsa$)|\.(pem|pfx|key)$/i.test(f)
    executable ||= /\.(exe|dll|msi|scr|bat|cmd)$/i.test(f)
-   if((type!==2||!manualUpload)&&(sensitive||executable))throw Error('请移除'+(sensitive?'敏感文件':'可执行文件')+'：'+f)
    total+=item.uncompressedSize
    if(total>64*1024*1024)throw Error('解压总量超过 64 MB。')
    const score=priority(type,f)
@@ -67,7 +68,13 @@ export async function inspect(file,type=2,onKind,{manualUpload=false}={}){
  }finally{await reader.close()}
  onKind?.(packageKind(seen)||(mcpSource?3:0))
  if(multiple)throw Error('检测到多个 SKILL.md，请每次只导入一个技能。')
- const finish=info=>({...info,review:review(info,seen,[md,...docs.filter(d=>d.path!==path&&/\.md$/i.test(d.path)).map(d=>d.text)].join('\n'))})
+ const finish=info=>{
+  const notes=[...info.notes||[]]
+  if(sensitive)notes.push('可能含敏感配置或密钥，将随包保存并交付，请核对接收人')
+  if(executable)notes.push('含可执行文件，请确认来源可信')
+  if(archive)notes.push('含内嵌压缩包，将保留原文件，不自动解压')
+  return {...info,notes,review:review(info,seen,[md,...docs.filter(d=>d.path!==path&&/\.md$/i.test(d.path)).map(d=>d.text)].join('\n'))}
+ }
  if(type!==2)return finish(projectMeta(file,files,path,md,type,docs,seen))
  if(!path)throw Error('未找到 SKILL.md，请放在根目录或一个技能文件夹中。')
  const match=/^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n([\s\S]*)$/.exec(md)
@@ -81,8 +88,5 @@ export async function inspect(file,type=2,onKind,{manualUpload=false}={}){
  if(displayName!=null&&typeof displayName!=='string'&&(typeof displayName!=='object'||Array.isArray(displayName)))throw Error('displayName 须为 {"zh":"中文名","en":"English name"}。')
  const version=String(meta.metadata?.version??meta.version??'').replace(/^v/i,'')
  const notes=displayName!=null&&!zh(displayName)?['displayName 需要 zh 或 en']:[]
- const result=finish({name:titled(displayName,name),slug:name,display:!!zh(displayName),description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他',notes})
- if(sensitive)notes.push('可能含敏感配置或密钥，将随包保存并交付，请核对接收人')
- if(executable)notes.push('含可执行文件，请确认来源可信')
- return result
+ return finish({name:titled(displayName,name),slug:name,display:!!zh(displayName),description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他',notes})
 }

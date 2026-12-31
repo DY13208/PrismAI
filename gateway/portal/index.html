@@ -101,7 +101,7 @@ async function syncLogin(){
    for(const id of linked){
      const item=entries.get(id);
      if(!item)continue;
-     item.button.hidden=!granted||(!admin&&['data','prism'].includes(id));
+     item.button.hidden=!granted||(!admin&&id==='data');
      if(item.button.hidden&&item.frame.hasAttribute('src'))item.frame.removeAttribute('src');
    }
    if(previous&&!granted){location.replace('/#'+home);location.reload();return}

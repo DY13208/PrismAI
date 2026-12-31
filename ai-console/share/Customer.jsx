@@ -11,6 +11,7 @@ import { CopyButton } from './ui.jsx'
 const base = '/s/' + location.pathname.split('/')[2]
 const spectrum = ['#f0473c', '#f39a1d', '#1fae6b', '#2b83f6', '#7d5cf0']
 const date = t => new Date(t).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+const deadline = t => new Date(t).toLocaleString('zh-CN', {year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false,timeZoneName:'short'})
 const size = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
 
 function ProductTitle({share}) {
@@ -100,8 +101,9 @@ export default function Customer() {
     } catch (e) { refused(e instanceof TypeError ? Error('网络连接失败，请稍后再试。') : e) } finally { setBusy(false) }
   }
   const prompt = async () => {
-    const { url } = await call('/ticket', { item: null, ai: true })
-    return `请帮我安装「${share.name}」v${share.version}。\n下载地址（24 小时内有效）：${url}\n下载后解压，先阅读里面的说明，再安装到你当前使用的客户端，完成后告诉我怎么开始使用。`
+    const { url, expiresAt } = await call('/ticket', { item: null, ai: true })
+    const validity = expiresAt === null ? '永久有效' : expiresAt === undefined ? '24 小时内有效' : '有效至 '+deadline(expiresAt)
+    return `请帮我安装「${share.name}」v${share.version}。\n下载地址（${validity}）：${url}\n下载后解压，先阅读里面的说明，再安装到你当前使用的客户端，完成后告诉我怎么开始使用。`
   }
 
   const name = share?.mode === 'key' ? '授权 key' : '提取码'
@@ -140,7 +142,7 @@ export default function Customer() {
               <span className="statusIcon"><BadgeCheck /></span>
               <div>
                 <h2 ref={heading} tabIndex={-1}>{share.client ? `已授权给${share.client}` : '已解锁'}</h2>
-                <p><CalendarDays />{share.client || way === 'visit' ? share.ends === null ? "永久有效" : `有效期至 ${date(share.ends)}` : share.ends === null ? share.left === null ? '可以下载，不限期' : share.left > 0 ? `还可以下载 ${share.left} 次，不限期` : '下载次数已用完，需要再次下载请联系发送方' : share.left === null ? `${date(share.ends)} 前可以下载` : share.left > 0 ? `${date(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
+                <p><CalendarDays />{share.client || way === 'visit' ? share.ends === null ? "永久有效" : `有效期至 ${deadline(share.ends)}` : share.ends === null ? share.left === null ? '可以下载，不限期' : share.left > 0 ? `还可以下载 ${share.left} 次，不限期` : '下载次数已用完，需要再次下载请联系发送方' : share.left === null ? `${deadline(share.ends)} 前可以下载` : share.left > 0 ? `${deadline(share.ends)} 前还可以下载 ${share.left} 次` : '下载次数已用完，需要再次下载请联系发送方'}</p>
               </div>
             </div>
             {ways.length > 1 && <div className="ways" role="group" aria-label="使用方式">

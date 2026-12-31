@@ -89,7 +89,7 @@ export function createSync(db,{versions,fresh,report}){
   try{
    const at=await locate({url:repo.url,ref:repo.ref})
    if(!force&&at.commit===repo.commit){
-    await db('prism.repos').where({id}).update({checked:now,data:{...repo.data,error:''}})
+    await db('prism.repos').where({id}).update({checked:now,data:db.raw('data || ?::jsonb',[JSON.stringify({error:''})])})
     return
    }
    const found=discover(await tree(await archive(at)))
@@ -100,10 +100,10 @@ export function createSync(db,{versions,fresh,report}){
     if(!r.deleted&&r.repo&&same(r.repo.url,repo.url)&&!paths.has(r.repo.path||''))items.push({path:r.repo.path||'',type:r.type,name:r.name,version:r.version,product:r.id,state:'gone',text:'仓库中已没有这个文件夹，平台保留原产品'})
    // A failed read of one folder is tried again next time only if it could succeed without a new push.
    const error=items.length?'':'还没有技能、专家或 MCP。按 skills/、experts/、mcp/ 放好并推送后，会自动出现在这里'
-   await db('prism.repos').where({id}).update({commit:at.commit,checked:now,synced:now,data:{items,error,ref:at.ref,author:at.author,managed:at.managed}})
+   await db('prism.repos').where({id}).update({commit:at.commit,checked:now,synced:now,data:db.raw('data || ?::jsonb',[JSON.stringify({items,error,ref:at.ref,author:at.author,managed:at.managed})])})
   }catch(e){
    if(!e.public)console.error('Prism sync failed',e.name,e.code,e.message?.slice(0,150))
-   await db('prism.repos').where({id}).update({checked:now,data:{...repo.data,error:readable(e,'无法读取仓库，请稍后重试')}})
+   await db('prism.repos').where({id}).update({checked:now,data:db.raw('data || ?::jsonb',[JSON.stringify({error:readable(e,'无法读取仓库，请稍后重试')})])})
   }
  }
  function run(id,force=false){
@@ -138,7 +138,7 @@ export function createSync(db,{versions,fresh,report}){
    const row=await db('prism.repos').where({id}).first()
    check(row,'仓库记录不存在',404)
    const assigned=await customerId(customer)
-   await db('prism.repos').where({id}).update({data:{...row.data,customer:assigned}})
+   await db('prism.repos').where({id}).update({data:db.raw('data || ?::jsonb',[JSON.stringify({customer:assigned})])})
   },
   async remove(id){await ready();check(await db('prism.repos').where({id}).del(),'仓库记录不存在',404)},
   async tick(){

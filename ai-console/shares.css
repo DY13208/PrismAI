@@ -61,6 +61,71 @@
 .shareDialog .sharePills label{position:relative;cursor:pointer}
 .sharePills span{display:block;border:1px solid #dce2eb;border-radius:8px;padding:7px 14px;color:#141c2e}
 .sharePills :checked+span{background:#101727;border-color:#101727;color:white}
+.shareDialog .shareExpiry .shareTip{margin:8px 0 0}
+.shareDialog .shareExpiryDate{display:grid;gap:7px;margin:13px 0 0;font-size:13px;color:#475569}
+.shareDateLabel{font-weight:500}
+.shareDialog .shareDateTrigger{display:flex;align-items:center;gap:8px;width:100%;min-width:0;height:44px;padding:0 13px;border:1px solid #dfe2e7;border-radius:11px;background:#fff;color:#111722;font-size:14px;font-weight:550;font-variant-numeric:tabular-nums;transition:border-color .15s,background .15s,box-shadow .15s}
+.shareDateTrigger>svg{color:#657184;flex:none}
+.shareDateTrigger>span:not(.shareDateDivider){white-space:nowrap}
+.shareDateTrigger>.placeholder{color:#6b7280}
+.shareDateTrigger .shareDateChevron{margin-left:auto;transition:transform .2s}
+.shareDateTrigger[data-state=open] .shareDateChevron{transform:rotate(180deg)}
+.shareDateTrigger .shareDateDivider{height:20px;width:1px;background:#e7e9ed;margin:0 2px;flex:none}
+.shareDialog .shareDateTrigger:hover,.shareDialog .shareDateTrigger[data-state=open]{border-color:#8b93a0;color:#0b1019;background:#fcfcfd;box-shadow:0 0 0 3px #1118270a}
+.shareDialog .shareDateTrigger[data-state=open] .shareDateChevron{color:#111722}
+.shareDatePopover{z-index:30;width:min(468px,calc(100vw - 24px));box-sizing:border-box;max-height:var(--radix-popover-content-available-height,95vh);overflow:auto;background:#fff;border:1px solid #e3e5e9;border-radius:16px;box-shadow:0 18px 50px #11182721,0 2px 6px #1118270a;color:#151a23;font-size:13px;outline:none;transform-origin:var(--radix-popover-content-transform-origin)}
+.shareDatePicker{display:grid;grid-template-columns:minmax(0,1fr) 148px;padding:16px 14px 14px;gap:14px}
+.shareCalendar{min-width:0}
+.shareCalendarHead{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:0 0 8px;height:30px}
+.shareCalendarMonth{line-height:1.2;font-size:14px;color:#5a6372;font-weight:500;white-space:nowrap;letter-spacing:.02em}
+.shareCalendarMonth b{font-size:16px;color:#111722;font-weight:650;margin-left:2px}
+.shareCalendarNav{display:flex;align-items:center;gap:2px;padding:2px;border:1px solid #e8eaee;border-radius:9px;background:#fafafa}
+.shareCalendarNav button{width:26px;height:26px;display:grid;place-items:center;border:0;border-radius:6px;color:#3a4452}
+.shareCalendarNav button:hover:not(:disabled){background:#111722;color:#fff}
+.shareCalendarNav button:disabled{opacity:.32;cursor:default}
+.shareCalendarWeek,.shareCalendarDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.shareCalendarWeek span{text-align:center;color:#8d95a2;font-size:11px;font-weight:500;padding:2px 0 6px}
+.shareCalendarDays button{position:relative;display:grid;place-items:center;aspect-ratio:1.18;border-radius:8px;min-width:0;min-height:32px;font-size:12.5px;font-variant-numeric:tabular-nums;color:#26303d;transition:background .13s,color .13s,transform .13s}
+.shareCalendarDays button[data-outside=true]{color:#b1b7c1}
+.shareCalendarDays button:disabled{opacity:.4;color:#9aa1ac;cursor:default}
+.shareCalendarDays button[data-today=true]:not([aria-pressed=true]):after{content:"";position:absolute;height:3px;width:3px;bottom:4px;left:calc(50% - 1.5px);border-radius:50%;background:#111722}
+.shareCalendarDays button:hover:not(:disabled):not([aria-pressed=true]){background:#f1f2f4;color:#0b1019}
+.shareCalendarDays button[aria-pressed=true]{background:#111722;color:#fff;font-weight:650;box-shadow:0 2px 6px #11172233}
+.shareTime{border-left:1px solid #eef0f2;padding-left:14px;display:flex;flex-direction:column;min-width:0}
+.shareTimeHead{display:flex;align-items:center;gap:6px;height:30px;color:#111722;font-weight:600;font-size:13px;margin-bottom:8px}
+.shareTimeHead svg{color:#7b8492}
+.shareTimeHead span{margin-left:auto;font-size:10px;font-weight:500;color:#98a0ab;letter-spacing:.04em}
+.shareTimeWheels{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr);gap:4px;align-items:center;width:100%;font-variant-numeric:tabular-nums}
+.shareWheel{min-width:0;text-align:center}
+.shareWheelLabel{color:#8a929e;font-size:10.5px;font-weight:500;line-height:18px;letter-spacing:.12em;margin-bottom:3px}
+.shareWheelWindow{height:168px;position:relative;border-radius:11px;background:#f6f7f8;border:1px solid #eceef1;overflow:hidden}
+.shareWheelBand{position:absolute;pointer-events:none;inset:66px 4px auto;height:36px;border-radius:8px;border:1px solid #dfe2e7;background:#fff;box-shadow:0 1px 4px #1118270f}
+.shareWheelScroll{height:168px;overflow-y:auto;overflow-x:hidden;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;padding:66px 0;position:relative;cursor:grab;mask-image:linear-gradient(to bottom,transparent,#000 16%,#000 50%,#000 84%,transparent)}
+.shareWheel{--wheel-h:168px}
+.shareWheelScroll::-webkit-scrollbar{display:none}
+.shareWheelScroll button{box-sizing:border-box;height:36px;min-height:36px;max-height:36px;padding:0;border:0;background:none;width:100%;display:grid;place-items:center;scroll-snap-align:center;color:#8a929e;font-size:15px;line-height:36px;font-weight:500}
+.shareWheelScroll button[data-selected=true]{font-size:18px;font-weight:700;color:#0d131d}
+.shareWheelScroll button:hover{color:#3a4452}
+.shareTimeColon{margin-top:21px;font-size:15px;font-weight:600;text-align:center;color:#a2a8b2}
+.shareTimeNow{align-self:stretch;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;height:29px;border:1px solid #e4e6ea;border-radius:8px;background:#fff;color:#3a4452;font-size:12px;font-weight:500}
+.shareTimeNow:hover:not(:disabled){border-color:#111722;color:#111722}
+.shareTimeNow:disabled{opacity:.4;cursor:default}
+.shareDateBottom{display:flex;align-items:center;gap:7px;padding:11px 14px;border-top:1px solid #eef0f2;background:#fafafa}
+.shareDateSummary{display:grid;gap:2px;flex:1;min-width:0;line-height:1.35}
+.shareDateSummary>span{font-size:11px;color:#808997}
+.shareDateSummary b{font-size:12px;font-weight:600;color:#303847;white-space:nowrap;font-variant-numeric:tabular-nums}
+.shareDateSummary b span{display:inline-block;padding:0 5px;margin-left:4px;border-radius:5px;background:#111722;color:#fff;font-weight:650}
+.shareDateSummary .shareDateError{color:#b42318;font-size:12px}
+.shareDateBottom button{height:34px;padding:0 13px;justify-content:center;white-space:nowrap;border-radius:8px;font-size:12.5px;font-weight:600}
+.shareDateCancel{border:1px solid #e1e4e8;background:white;color:#47505d}
+.shareDateCancel:hover{background:#f0f1f3;color:#111722}
+.shareDateApply{background:#111722;color:white;gap:5px}
+.shareDateApply:hover:not(:disabled){background:#2c3441;color:white}
+.shareDateApply:disabled{opacity:.4}
+.shareDatePopover button:focus-visible,.shareDatePopover [role=spinbutton]:focus-visible,.shareDateTrigger:focus-visible{outline:2px solid #60728a;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.shareDatePopover[data-state=open]{animation:shareDateIn .16s cubic-bezier(.2,.75,.3,1)}@keyframes shareDateIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}}
+@media(max-width:420px){.shareDatePopover{width:min(468px,calc(100vw - 36px))}.shareDatePicker{grid-template-columns:minmax(0,1fr) 116px;gap:10px;padding:12px 11px 11px}.shareTime{padding-left:10px}.shareTimeHead span{display:none}.shareCalendarMonth{font-size:13px}.shareCalendarMonth b{font-size:14px}.shareCalendarDays button{min-height:30px;font-size:11.5px}.shareWheelWindow,.shareWheelScroll{height:156px}.shareWheelScroll{padding:60px 0}.shareWheelBand{inset:60px 3px auto;height:36px}.shareTimeWheels{gap:1px}.shareDateBottom{padding:10px 11px}.shareDateBottom button{padding:0 10px}.shareDateSummary b{font-size:11.5px}}
+@media(max-width:340px){.shareDatePicker{grid-template-columns:1fr}.shareTime{border-left:none;border-top:1px solid #eef0f2;padding:10px 0 0}.shareTimeNow{margin:8px 0 0}.shareDateSummary b{white-space:normal}.shareDateTrigger>span:not(.shareDateDivider){font-size:12px}}
 .shareMore summary{cursor:pointer;font-size:13px;color:#475569;margin-bottom:12px}
 .sharePicker{list-style:none;margin:0 0 12px;padding:0;border:1px solid #e3e7ee;border-radius:10px;max-height:320px;overflow:auto}
 .sharePicker>li{border-top:1px solid #eef1f5}

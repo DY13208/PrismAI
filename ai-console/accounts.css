@@ -69,6 +69,7 @@
 .acctEditor .acctForm .acctField input{min-width:0;flex:1;height:36px;margin:0;padding:0;border:none;box-shadow:none;background:transparent}
 .acctForm label input{font-size:14px;font-weight:400;color:#181b23}
 .acctForm input::placeholder{color:#959ca8}
+.acctEditor .acctForm label>select{margin:6px 0 0;width:100%;height:40px;padding:0 12px;border:1px solid #dfe2e7;border-radius:10px;background:white;color:#181b23;font-size:14px;box-shadow:0 1px 2px #11182708}
 .acctEditor .acctForm label>input:read-only,.acctField:has(input:read-only){background:#f6f7f9}
 .acctForm label input:read-only{color:#757a83}
 .acctField button{width:30px;margin-right:-7px;color:#777d87}

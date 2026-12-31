@@ -14,6 +14,14 @@
 .syncAdd .primary{flex:none}
 .sync form pre{margin:0;padding:12px 16px;border-left:2px solid #dce1e8;font:12px/1.9 Consolas,"Microsoft YaHei",monospace;color:#485366;white-space:pre-wrap}
 .syncRepo{border-top:1px solid #edf0f4;padding:14px 18px}
+.syncDiscovery{border-top:1px solid #edf0f4;padding:14px 18px}
+.syncDiscoveryTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.syncDiscoveryTitle b{display:block;font-size:14px;color:#101727;font-weight:600}
+.syncDiscoveryTitle small{display:block;margin-top:4px}
+.syncDiscoveryTitle button{display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border:1px solid #e3e6eb;border-radius:8px;font-size:13px}
+.syncDiscoveryNotice{margin:12px 0 0;color:#758094;font-size:13px}
+.syncDiscoveredRepo{border-top:1px solid #edf0f4;margin-top:12px;padding-top:12px}
+.syncDiscoveredRepo small{display:block;margin-top:4px}
 .syncHead{display:flex;align-items:center;gap:12px}
 .syncHead>svg{color:#485366}
 .syncHead a{display:inline-flex;align-items:center;gap:4px;color:#101727;font-weight:600;text-decoration:none;overflow-wrap:anywhere}

@@ -5,6 +5,7 @@ import {check,get,sha,token} from './prism-storage.mjs'
 import {httpsOrigin} from './prism-certs.mjs'
 import {compareVersions,pack,unpack,pathsOf,changes} from './prism-zip.mjs'
 import {protectedFiles,packageBytes} from './prism-guard.mjs'
+import {day,shareEnd,effectiveEnd,ticketExpiry} from './prism-share-expiry.mjs'
 
 const inventories=new Map()
 function inventory(hash){
@@ -27,7 +28,6 @@ const shareHome=(()=>{
 export const shareOrigin=()=>httpsOrigin('share',process.env.SHARE_HOST,shareHome)
 export const shareUrl=shareHome
 const labels=['','专家','技能','MCP','','系统'],folders=['','experts','skills','mcp']
-const day=86400000
 const pick=(letters,n)=>Array.from({length:n},()=>letters[randomInt(letters.length)]).join('')
 const newCode=()=>{const c=pick('23456789ABCDEFGHJKMNPQRSTUVWXYZ',8);return c.slice(0,4)+'-'+c.slice(4)}
 const plain=s=>s.toUpperCase().replace(/[\s-]/g,'')
@@ -61,6 +61,7 @@ export function createShares(db,{versions}){
 CREATE TABLE IF NOT EXISTS prism.bundles(id integer generated always as identity primary key, data jsonb not null, updated timestamptz not null default now());
 CREATE TABLE IF NOT EXISTS prism.links(id text primary key, target text not null, license text references prism.licenses, digest text, uses integer not null default 0, max integer, ends timestamptz, stopped boolean not null default false, data jsonb not null, created timestamptz not null default now(), CHECK((license is null)<>(digest is null)));
 CREATE TABLE IF NOT EXISTS prism.passes(digest text primary key, link text not null references prism.links on delete cascade, kind text not null, item integer, expires timestamptz not null);
+ALTER TABLE prism.passes ALTER COLUMN expires DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS prism.visits(id bigint generated always as identity primary key, link text not null references prism.links on delete cascade, event text not null, ts timestamptz not null default now());
 CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e=>{setup=undefined;throw e})
  /** MCP products whose service is connected, see prism-mcp.mjs. Skills and experts can always be used online. */
@@ -105,7 +106,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   const items=c.items.filter(i=>(!key||i.grants.includes(link.license))&&(i.type!==5||link.data.ways.includes(i.systemUrl?'visit':'download'))).map(({grants,...i})=>({...i,online:i.online&&link.data.ways.includes('online')}))
   // A service may have been disconnected since the link was made.
   const ways=link.data.ways.filter(w=>w!=='online'||items.some(i=>i.online))
-  const ends=key?key.license.end:link.ends==null?null:+link.ends,left=link.max===null?null:Math.max(0,link.max-link.uses)
+  const ends=effectiveEnd(link.ends,key?.license.end),left=link.max===null?null:Math.max(0,link.max-link.uses)
   const state=link.stopped?'stopped':key&&(key.license.paused||key.customer.deleted)?'paused':ends!==null&&!(ends>Date.now())?'expired':!items.length||!ways.length?'empty':left===0?'used':'open'
   return {...c,items,ways,key,ends,left,state}
  }
@@ -198,13 +199,14 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    check(link.data.ways.includes('download'),'这个分享只提供在线使用',403)
    check(b.item===null||s.items.some(i=>i.id===b.item),'内容不存在',404)
    const ticket=token()
-   await db('prism.passes').insert({digest:sha(ticket),link:link.id,kind:b.ai?'ai':'file',item:b.item,expires:new Date(Date.now()+(b.ai?day:600000))})
+   const {expires,expiresAt}=ticketExpiry(!!b.ai,link.data.aiExpiry==='share',s.ends)
+   await db('prism.passes').insert({digest:sha(ticket),link:link.id,kind:b.ai?'ai':'file',item:b.item,expires})
    const path='/s/'+link.id+'/file/'+ticket
-   return c.json({path,url:shareOrigin()+path})
+   return c.json({path,url:shareOrigin()+path,expiresAt})
   }))
   router.get(at+'/file/:ticket',c=>guarded(c,async()=>{
    const link=await find(c.req.param('id'))
-   const pass=await db('prism.passes').where({digest:sha(c.req.param('ticket')),link:link.id}).whereIn('kind',['ai','file']).where('expires','>',db.fn.now()).first()
+   const pass=await db('prism.passes').where({digest:sha(c.req.param('ticket')),link:link.id}).whereIn('kind',['ai','file']).where(q=>q.where('expires','>',db.fn.now()).orWhere(q=>q.where({kind:'ai'}).whereNull('expires'))).first()
    check(pass,'下载地址已失效，请回到分享页重新获取',404)
    const s=await resolve(link)
    check(s.state==='open',closed[s.state],403)
@@ -243,7 +245,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   const links=await db('prism.links').orderBy('created','desc'),out=[]
   for(const l of links){
    const s=await resolve(l)
-   out.push({id:l.id,target:l.target,name:s.name,label:s.label,license:l.license,client:s.key?.customer.name,note:l.data.note||'',uses:l.uses,max:l.max,ends:s.ends,state:s.state,ways:l.data.ways,missing:s.total-s.items.length,created:+l.created})
+   out.push({id:l.id,target:l.target,name:s.name,label:s.label,license:l.license,client:s.key?.customer.name,note:l.data.note||'',uses:l.uses,max:l.max,ends:s.ends,shareEnds:l.ends==null?null:+l.ends,aiExpiry:l.data.aiExpiry==='share'?'share':'24h',state:s.state,ways:l.data.ways,missing:s.total-s.items.length,created:+l.created})
   }
   const rows=await db('prism.products').orderBy('id'),running=await served(db)
   const counts=new Map()
@@ -257,7 +259,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   return change(actor,async tx=>{
    const c=await content(String(b.target),tx)
    check(c.items.length===c.total,'内容里有产品未发布或已下架，请先处理')
-   const data={note:words(b.note,40,'备注'),ask:words(b.ask,200,'客户提问'),answer:words(b.answer,600,'AI 回答')}
+   const data={note:words(b.note,40,'备注'),ask:words(b.ask,200,'客户提问'),answer:words(b.answer,600,'AI 回答'),aiExpiry:'share'}
    check(!data.ask===!data.answer,'效果示例要同时填写提问和回答')
    // Using something online needs a license; a code only downloads.
    const system=c.items.length===1&&c.items[0].type===5
@@ -266,7 +268,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
    check(!data.ways.includes('online')||c.items.some(i=>i.online),'「'+c.name+'」还没有连接在线服务。请在产品详情中连接，或只提供下载')
    const offline=system||data.ways.includes('download')?[]:c.items.filter(i=>!i.online)
    check(!offline.length,offline.map(i=>'「'+i.name+'」').join('')+'还没有连接在线服务。请在产品详情中连接，或同时提供下载')
-   const row={id:pick('23456789abcdefghjkmnpqrstuvwxyz',10),target:String(b.target)}
+   const row={id:pick('23456789abcdefghjkmnpqrstuvwxyz',10),target:String(b.target),ends:shareEnd(b)}
    let code,who='提取码'
    if(b.mode==='key'){
     const k=await tx('prism.licenses as l').join('prism.customers as c','c.id','l.customer').where('l.id',String(b.license||'')).select('l.data as license','c.data as customer').first()
@@ -277,10 +279,9 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
     await grant(tx,row.license,c.items,c.name)
    }else{
     check(b.mode==='code','请选择打开方式')
-    check(b.days===null||(Number.isInteger(b.days)&&b.days>=1&&b.days<=365),'有效期为 1 至 365 天，或永久')
-    check(b.max===null||(Number.isInteger(b.max)&&b.max>=1&&b.max<=1000),'下载次数为 1 至 1000 次')
+    check(b.max==null||(Number.isInteger(b.max)&&b.max>=1&&b.max<=1000),'下载次数为 1 至 1000 次')
     code=newCode()
-    Object.assign(row,{digest:sha(plain(code)),max:data.ways.includes('visit')?null:b.max,ends:b.days===null?null:new Date(Date.now()+b.days*day)})
+    Object.assign(row,{digest:sha(plain(code)),max:data.ways.includes('visit')?null:b.max??null})
    }
    await tx('prism.links').insert({...row,data})
    return {id:row.id,code,event:'创建分享 · '+c.name+' · '+who}
@@ -292,6 +293,10 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
   await change(actor,async tx=>{
    const at=tx('prism.links').where({id:link.id})
    if(b.op==='stop'||b.op==='resume')await at.update({stopped:b.op==='stop'})
+   else if(b.op==='expiry'){
+    const current=await tx('prism.links').where({id:link.id}).forUpdate().first()
+    await at.update({ends:shareEnd(b),data:{...current.data,aiExpiry:'share'}})
+   }
    else if(b.op==='more'){check(link.max!==null,'这个分享不限次数');await at.increment('max',5)}
    else{
     check(b.op==='code'&&link.digest,'未知操作')
@@ -299,7 +304,7 @@ CREATE INDEX IF NOT EXISTS prism_visits ON prism.visits(link,id DESC);`).catch(e
     await at.update({digest:sha(plain(code))})
     await tx('prism.passes').where({link:link.id}).del()
    }
-   return {event:({stop:'停用分享',resume:'恢复分享',more:'增加下载次数',code:'更换提取码'})[b.op]+' · '+link.id}
+   return {event:({stop:'停用分享',resume:'恢复分享',more:'增加下载次数',code:'更换提取码',expiry:'修改分享有效期'})[b.op]+' · '+link.id}
   })
   return {code}
  }

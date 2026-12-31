@@ -5,6 +5,7 @@ import {motion,useReducedMotion} from 'motion/react'
 import {KeyRound,Check,X,Pause,Clock3,Infinity as Forever,Copy,ChevronDown} from 'lucide-react'
 import {Connect} from './Access'
 import {copyText} from './RepoDialogs'
+import {canWrite} from './live'
 import './AgentGate.css'
 
 // Adapted from React Bits AgentGate. A null end marks a permanent license.
@@ -112,7 +113,7 @@ export function AgentGate({current,clients,customer,name,live,secret,masked,noti
    </div>
    {live&&<details className="keyConnect"><summary>在线接入配置（MCP，可选）</summary><Connect secret={secret}/></details>}
    {notice&&<div role="status" className="ag-notice">{notice}</div>}
-   {confirming?<div className="ag-confirm">
+   {!canWrite()?<div className="agent-gate__actions"><D.Close className="agent-gate__tap agent-gate__allow">完成</D.Close></div>:confirming?<div className="ag-confirm">
     <div role="alert">{secret&&"请确认已复制密钥。"}确定设为永久有效？{current.paused?"该授权仍会保持暂停。":expired?"该授权将重新生效。":"该授权将不再自动到期。"}</div>
     <div className="agent-gate__actions"><button className="agent-gate__tap agent-gate__deny" disabled={saving} onClick={()=>confirm(false)}>取消</button><button className="agent-gate__tap agent-gate__allow" disabled={saving} onClick={()=>{confirm(false);save({...current,end:null})}}>确认设为永久</button></div>
    </div>:<>

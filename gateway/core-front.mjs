@@ -25,7 +25,9 @@ function rewriteText(value) {
 
 function rewriteHeaders(headers) {
   const out = { ...headers };
-  if (out.location) out.location = rewriteText(out.location);
+  // Only a Core-local absolute path needs the portal mount prefix. An absolute
+  // URL (notably the Gitea SSO destination) belongs to its own host and path.
+  if (out.location) out.location = out.location.replace(/^\/main(?=\/|\?|#|$)/, prefix + "/main");
   if (out["set-cookie"]) {
     const cookies = Array.isArray(out["set-cookie"]) ? out["set-cookie"] : [out["set-cookie"]];
     // Path=/core keeps the Core cookie off Studio's /main paths, which use the same cookie name on this host.
@@ -50,7 +52,11 @@ const server = http.createServer((req, res) => {
     incoming.on("end", () => {
       const raw = Buffer.concat(chunks);
       const type = incoming.headers["content-type"] || "";
-      const body = textType(type) ? Buffer.from(rewriteText(raw.toString("utf8"))) : raw;
+      // Prism API JSON contains repository paths, external URLs and arbitrary
+      // user content, rather than Core's mount-relative asset URLs. Do not
+      // turn a repo or branch called "main" into a fabricated "core/main".
+      const prismJson = /^\/main\/api\/prism(?:\/|\?|$)/.test(path) && /json/i.test(type);
+      const body = textType(type) && !prismJson ? Buffer.from(rewriteText(raw.toString("utf8"))) : raw;
       const out = rewriteHeaders(incoming.headers);
       out["content-length"] = String(body.length);
       res.writeHead(incoming.statusCode || 502, out);
@@ -81,4 +87,4 @@ server.on("upgrade", (req, socket, head) => {
   socket.on("error", () => upstream.destroy());
 });
 
-server.listen(8081, "0.0.0.0");
+server.listen(Number(process.env.CORE_FRONT_PORT || 8081), "0.0.0.0");
