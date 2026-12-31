@@ -73,7 +73,7 @@ export function evaluate(v,type){
 }
 export async function scan(v,type){
  try{
- const result=await inspect(new File([await get(v.pack.hash)],v.pack.file||'product.zip'),type)
+ const result=await inspect(new File([await get(v.pack.hash)],v.pack.file||'product.zip'),type,undefined,{manualUpload:!v.repo})
  check(!result.version||result.version===v.version,'包内版本与产品版本不一致')
  return result
  }catch(e){check(false,e.public?e.message:'ZIP 检查失败，请核对文件与入口配置')}

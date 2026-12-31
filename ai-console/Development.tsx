@@ -96,7 +96,7 @@ export function Development(props:Props){
     const file=await storePackage(v.pack.hash).catch(()=>{throw Error('找不到本机 ZIP，请在原浏览器检查。')})
     const hash=await packageHash(file)
     if(hash!==v.pack.hash)throw Error('文件指纹与绑定时不一致。')
-    const report=await inspect(file,r.type)
+    const report=await inspect(file,r.type,undefined,{manualUpload:!v.repo})
     if(report.version&&report.version!==v.version)throw Error('配置版本与绑定版本不一致。')
     reason='已核对文件指纹、压缩包完整性、路径及入口文件 '+report.path+'，共 '+report.files+' 个文件。'
    }else if(v.repo){

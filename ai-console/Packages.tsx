@@ -64,7 +64,7 @@ export function PackageInput({r,set,update,busy,found,report,products,switchType
   if(!report)suggest({type:detected,file})
   if(type===1&&detected===2)return
   throw Error('识别为'+labels[detected]+'包，'+(report?'请在对应产品列表新增。':'请切换类型后继续。'))
- })
+ },{manualUpload:true})
  if(type!==r.type){
   original.current=empty(type,r.id)
   switchType(type)

@@ -18,7 +18,8 @@ export function packageKind(paths){
  return 0
 }
 
-export async function inspect(file,type=2,onKind){
+export async function inspect(file,type=2,onKind,{manualUpload=false}={}){
+ let sensitive=false,executable=false
  if(!file.size||file.size>20*1024*1024)throw Error('请使用 20 MB 以内的非空 ZIP。')
  const reader=new ZipReader(new BlobReader(file),{useWebWorkers:false,checkSignature:true,checkOverlappingEntry:true})
  let total=0,md='',path='',py=false,js=false,files=0
@@ -33,7 +34,11 @@ export async function inspect(file,type=2,onKind){
    if(paths.has(canonical))throw Error('文件路径重复：'+f)
    paths.add(canonical)
    if(item.directory)continue
-   if(/(^|\/)(\.env($|\.)|id_rsa$|\.git\/)|\.(pem|pfx|key|exe|dll|msi|scr|bat|cmd|zip|rar|7z)$/i.test(f))throw Error('请移除敏感文件、可执行文件或嵌套压缩包：'+f)
+   if(/(^|\/)\.git\//i.test(f))throw Error('请移除 .git 目录：'+f)
+   if(/\.(zip|rar|7z)$/i.test(f))throw Error('请移除嵌套压缩包：'+f)
+   sensitive ||= /(^|\/)(\.env($|\.)|id_rsa$)|\.(pem|pfx|key)$/i.test(f)
+   executable ||= /\.(exe|dll|msi|scr|bat|cmd)$/i.test(f)
+   if((type!==2||!manualUpload)&&(sensitive||executable))throw Error('请移除'+(sensitive?'敏感文件':'可执行文件')+'：'+f)
    total+=item.uncompressedSize
    if(total>64*1024*1024)throw Error('解压总量超过 64 MB。')
    const score=priority(type,f)
@@ -76,5 +81,8 @@ export async function inspect(file,type=2,onKind){
  if(displayName!=null&&typeof displayName!=='string'&&(typeof displayName!=='object'||Array.isArray(displayName)))throw Error('displayName 须为 {"zh":"中文名","en":"English name"}。')
  const version=String(meta.metadata?.version??meta.version??'').replace(/^v/i,'')
  const notes=displayName!=null&&!zh(displayName)?['displayName 需要 zh 或 en']:[]
- return finish({name:titled(displayName,name),slug:name,display:!!zh(displayName),description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他',notes})
+ const result=finish({name:titled(displayName,name),slug:name,display:!!zh(displayName),description,version,files,path,from:[path],runtime:py&&js?'Python + Node.js':py?'Python':js?'Node.js':'其他',notes})
+ if(sensitive)notes.push('可能含敏感配置或密钥，将随包保存并交付，请核对接收人')
+ if(executable)notes.push('含可执行文件，请确认来源可信')
+ return result
 }

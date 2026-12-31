@@ -126,6 +126,7 @@ export function EntryPanel({switchType,people,entry,mode,all,change,commit,cance
  {!customer&&<CustomerPicker people={people} selected={r.customerIds||[]} disabled={busy} update={customerIds=>set({...r,customerIds})}/>}
  {t===5&&<div className="devHint">绑定内部 Git 仓库，或上传 ZIP 归档到私有仓库。读取后选择交付方式。</div>}
  {!customer&&<PackageInput switchType={switchType} products={all} r={r} set={set} busy={busy} report={!fresh} found={i=>{see(i);if(!i)open(false)}} update={(f,b,bad)=>{upload(f);wait(b);block(!!bad);warn('')}}/>}
+ {!card&&!!found?.notes?.length&&<ul className="foundNotes" aria-label="提醒">{found.notes.map(n=><li key={n}>{n}</li>)}</ul>}
  {card&&<section className="found" aria-label="识别结果">
  <header><CircleCheck size={16}/><span>基础检查通过 · {found.files} 个文件</span><button type="button" disabled={busy} onClick={()=>open(true)}><Pencil size={13}/>修改</button></header>
  <h3>{r.name}</h3>

@@ -3,10 +3,10 @@ import {ZipWriter,TextReader,BlobWriter} from '@zip.js/zip.js'
 import assert from 'node:assert/strict'
 import {inspect} from './inspect.mjs'
 import {identify} from './project-meta.mjs'
-async function read(type,files,name='upload.zip'){
+async function read(type,files,name='upload.zip',options){
  const zip=new ZipWriter(new BlobWriter())
  for(const [path,text] of Object.entries(files))await zip.add(path,new TextReader(text))
- return inspect(new File([await zip.close()],name),type)
+ return inspect(new File([await zip.close()],name),type,undefined,options)
 }
 const has=async(label,got,want)=>{const r=await got;for(const k in want)assert.deepEqual(r[k],want[k],label+' · '+k+': '+JSON.stringify(r[k]));console.log('ok',label)}
 await has('skill',read(2,{'SKILL.md':'---\nname: order-report\ndescription: 汇总订单\nmetadata:\n  version: "1.2.0"\n---\n# 订单','scripts/a.py':'1'}),{name:'order-report',slug:'order-report',display:false,description:'汇总订单',version:'1.2.0',runtime:'Python'})
@@ -25,6 +25,17 @@ await has('mcp, readme naming one transport',read(3,{'main.py':'print(1)','READM
 await assert.rejects(read(2,{'a/SKILL.md':'x','b/SKILL.md':'y'}),/多个 SKILL/)
 const basic='---\nname: example-skill\ndescription: 示例用途\n---\n# Example\n'
 const sparse=await read(2,{'SKILL.md':basic+'仅供演示。'})
+const upload=(files,type=2)=>read(type,files,'upload.zip',{manualUpload:true})
+const delivery={'wcpd-cli-setup/SKILL.md':basic.replace('example-skill','wcpd-cli-setup'),'wcpd-cli-setup/WCPD-Setup.exe':'MZ','wcpd-cli-setup/.env.local':'TEST=private-value','wcpd-cli-setup/client.key':'dummy'}
+const checked=await upload(delivery)
+assert.equal(checked.files,4)
+assert.equal(checked.notes.length,2)
+assert(!JSON.stringify(checked).includes('private-value'))
+await assert.rejects(read(2,delivery),/可执行文件/)
+await assert.rejects(upload(delivery,3),/可执行文件/)
+await assert.rejects(upload({...delivery,'inner.zip':'x'}),/嵌套压缩包/)
+await assert.rejects(upload({...delivery,'../key.pem':'x'}),/异常路径|Unsafe filename/)
+await assert.rejects(upload({...delivery,'.git/config':'x'}),/\.git/)
 const detailed=await read(2,{'SKILL.md':basic+'请在授权后脱敏，注意事项。输入文件，输出结果。异常时重试并检查。预期结果示例。','tests/private.test.py':'private-test-body'})
 assert.deepEqual(detailed.review.checks.map(a=>a.length),[5,5,5,5,5])
 assert(detailed.review.checks.flat().filter(Boolean).length>sparse.review.checks.flat().filter(Boolean).length)
